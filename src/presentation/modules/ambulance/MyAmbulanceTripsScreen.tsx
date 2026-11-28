@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Ambulance, ArrowRight, Check, CheckCircle2, Clock3, Download, PhoneCall, Plus, Share2, Star, Users, X } from 'lucide-react';
+import { AlertTriangle, Ambulance, ArrowRight, Check, CheckCircle2, Clock3, Download, PhoneCall, Plus, Share2, Star, Users, X } from 'lucide-react';
 import MediaImage from '../../components/MediaImage';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import VizitoPagination from '../../components/navigation/VizitoPagination';
-import TransferNoteSection from './TransferNoteSection';
 import TripTrackingMap from './TripTrackingMap';
-import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
+import { toast } from 'sonner';
+import { payOnline, PaymentCancelled, paymentErrorText, type PaidOnline } from '../../../services/razorpayCheckout';
+import './scheduled/Payment.css';
+import { PAYMENTS_SIMULATED } from '../../../config/payments';
 import {
-  ambulanceError, cancelScheduledApi, cancelTripApi, myScheduledApi, myTripApi, myTripsPageApi, newIdempotencyKey,
-  payTripApi, rateTripApi, ratesText, rupees, scheduledNoteApi, shareScheduledNoteApi, tripReceiptApi, validateAmbulanceFile,
-  type DriverLocation, type MyTrip, type ScheduledBooking, type TripReceipt, type TransferNote,
+  ambulanceError, cancelPreviewApi, cancelScheduledApi, cancelTripApi, refundChip, refundInfo, myScheduledApi, myTripApi, myTripsPageApi, newIdempotencyKey,
+  payTripApi, rateTripApi, ratesText, rupees, tripReceiptApi,
+  type CancelPreview, type DriverLocation, type RefundInfo, type MyTrip, type ScheduledBooking, type TripReceipt,
 } from '../../../services/ambulanceHelper';
 import { dateText } from './JourneyParts';
 import { destinationAddress, timelineTime, trackingSubtitle, trackingTitle } from './TrackingDetails';
@@ -22,6 +24,13 @@ import {
 const CLOSED = ['COMPLETED', 'CANCELLED', 'DECLINED', 'EXPIRED'];
 const CANCELLED = ['CANCELLED', 'DECLINED', 'EXPIRED'];
 const RATING_TAGS = ['Ambulance time', 'Cleanliness', 'Crew behaviour', 'Good communication', 'Fair price'];
+const confirmationTone = (trip: MyTrip) => trip.confirmation?.state === 'CONFIRMED' ? 'COMPLETED' : trip.confirmation?.state === 'AT_RISK' ? 'REQUESTED' : trip.status;
+// Prepaid trips are paid at booking; the pay-after-trip card stays only for old trips.
+const payDue = (trip: MyTrip) => !!trip.can_pay_online && !trip.prepaid;
+const PREPAID_CANCELLABLE = ['REQUESTED', 'ACCEPTED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP'];
+const CANCEL_REASONS = ['Plans changed', 'Found another ambulance', 'Patient recovered', 'Other'];
+const canCancel =(trip: MyTrip) => trip.can_cancel || (!!trip.prepaid && PREPAID_CANCELLABLE.includes(trip.status));
+const confirmationLabel = (trip: MyTrip) => trip.confirmation?.label || trip.status_label;
 
 export default function MyAmbulanceTripsScreen() {
   const [params, setParams] = useSearchParams();
@@ -76,6 +85,13 @@ export default function MyAmbulanceTripsScreen() {
         <Link className="amb2-btn" to="/book-ambulance"><Plus size={16} aria-hidden="true" />Book an ambulance</Link>
       </div>
 
+      {rows?.filter(payDue).slice(0, 3).map((t) => (
+        <section key={t.id} className="amb2-card amb2-pay-due" role="status">
+          <div><b>Payment due: {rupees(t.final_fare)}</b><p className="amb2-muted">Trip {t.trip_number} is complete. Pay online to close it.</p></div>
+          <Link className="amb2-btn" to={`/ambulance-trips?open=${encodeURIComponent(t.id)}`}>Pay now</Link>
+        </section>
+      ))}
+
       <AwaitingDriver highlight={params.get('scheduled')} />
 
       <section className="amb2-card amb2-trips" aria-labelledby="amb2-trip-history">
@@ -103,11 +119,11 @@ export default function MyAmbulanceTripsScreen() {
                       <b><Ambulance size={13} aria-hidden="true" /><span>{trip.pickup_address}</span></b>
                       <small><ArrowRight size={12} aria-hidden="true" /><span>{destinationAddress(trip.drop_address)}</span></small>
                     </span>
-                    <span><StatusPill status={trip.status} label={trip.status_label} /></span>
+                    <span><StatusPill status={confirmationTone(trip)} label={confirmationLabel(trip)} />{trip.confirmation?.detail && <small className="amb2-muted">{trip.confirmation.detail}</small>}</span>
                     <span className="amb2-trip-service">{trip.vehicle_type_label}{trip.is_urgent && <small>Emergency</small>}</span>
                     <span className="amb2-trip-fare">
                       {CANCELLED.includes(trip.status)
-                        ? '—'
+                        ? (() => { const info = refundInfo(trip); return <span className={`amb2-refund-chip amb2-refund-chip--${info.state.toLowerCase()}`}>{refundChip(info)}</span>; })()
                         : trip.final_fare !== null && trip.final_fare !== undefined
                           ? rupees(trip.final_fare)
                           : trip.estimated_fare !== null && trip.estimated_fare !== undefined
@@ -136,14 +152,25 @@ function TripDetails({ id, onChanged }: { id: string; onChanged: () => void }) {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+  const liveStatus = trip?.status;
   useEffect(() => {
-    if (!trip || CLOSED.includes(trip.status)) return;
+    if (!liveStatus || CLOSED.includes(liveStatus)) return;
     const timer = window.setInterval(load, 5000);
     return () => window.clearInterval(timer);
-  }, [load, trip?.status]);
+  }, [load, liveStatus]);
 
   const handleLocation = useCallback((next: DriverLocation | null) => setLocation(next), []);
   const changed = useCallback(() => { load(); onChanged(); }, [load, onChanged]);
+  // The cancel response is the cancelled trip: show it at once with a confirmation banner.
+  const [justCancelled, setJustCancelled] = useState(false);
+  const cancelled = useCallback((next: MyTrip) => { setTrip(next); setJustCancelled(true); onChanged(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [onChanged]);
+  // The refund settles shortly after cancelling (worker): refresh a few times while it is still in progress.
+  const refundPending = !!trip && CANCELLED.includes(trip.status) && !!trip.prepaid && (!trip.refund_status || trip.refund_status === 'PENDING');
+  useEffect(() => {
+    if (!refundPending) return;
+    const timer = window.setInterval(load, 10000);
+    return () => window.clearInterval(timer);
+  }, [load, refundPending]);
 
   if (!trip) {
     return (
@@ -156,8 +183,8 @@ function TripDetails({ id, onChanged }: { id: string; onChanged: () => void }) {
   }
 
   if (trip.status === 'COMPLETED') return <CompletedTrip trip={trip} onChanged={changed} error={error} />;
-  if (CANCELLED.includes(trip.status)) return <CancelledTrip trip={trip} />;
-  return <LiveTrip trip={trip} location={location} onLocation={handleLocation} onChanged={changed} error={error} />;
+  if (CANCELLED.includes(trip.status)) return <CancelledTrip trip={trip} justCancelled={justCancelled} />;
+  return <LiveTrip trip={trip} location={location} onLocation={handleLocation} onChanged={changed} onCancelled={cancelled} error={error} />;
 }
 
 function TripFacts({ trip }: { trip: MyTrip }) {
@@ -194,15 +221,17 @@ function CrewList({ crew }: { crew: MyTrip['crew'] }) {
   );
 }
 
-function LiveTrip({ trip, location, onLocation, onChanged, error }: {
+function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }: {
   trip: MyTrip;
   location: DriverLocation | null;
   onLocation: (location: DriverLocation | null) => void;
   onChanged: () => void;
+  onCancelled: (trip: MyTrip) => void;
   error: string | null;
 }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [reasonChip, setReasonChip] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
@@ -229,14 +258,24 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
     }
   };
 
+  // What cancelling now costs (server rules), shown before the patient confirms.
+  const [preview, setPreview] = useState<CancelPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const openCancel = () => {
+    setCancelOpen(true); setPreview(null); setPreviewError(null); setActionError(null);
+    cancelPreviewApi(trip.id).then(setPreview).catch((e) => setPreviewError(ambulanceError(e, 'Could not work out the refund. You can still cancel; the refund follows the policy.')));
+  };
+
   const cancel = async () => {
-    if (!reason.trim()) { setActionError('Add a short reason to cancel.'); return; }
+    const note = reason.trim();
+    if (!reasonChip) { setActionError('Choose a reason to cancel.'); return; }
+    if (reasonChip === 'Other' && !note) { setActionError('Tell us why you are cancelling.'); return; }
     setBusy(true);
     setActionError(null);
     try {
-      await cancelTripApi(trip.id, reason.trim());
+      const result = await cancelTripApi(trip.id, note ? `${reasonChip}: ${note}` : reasonChip);
       setCancelOpen(false);
-      onChanged();
+      if (result && CANCELLED.includes(result.status)) onCancelled(result); else onChanged();
     } catch (e) {
       setActionError(ambulanceError(e, 'Could not cancel this trip.'));
     } finally {
@@ -260,9 +299,11 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
         <section className="amb2-card amb2-track-card" aria-labelledby="amb2-live-title">
           <div className="amb2-track-head">
             <div>
-              <StatusPill status={trip.status} label={trip.status_label} />
+              <StatusPill status={confirmationTone(trip)} label={confirmationLabel(trip)} />
               <h1 id="amb2-live-title">{trackingTitle(trip.status, trip.status_label)}</h1>
-              <p>{trackingSubtitle(trip.status)}</p>
+              {!trip.confirmation?.detail && <p>{trackingSubtitle(trip.status)}</p>}
+              {trip.confirmation?.detail && <p className="amb2-muted">{trip.confirmation.detail}</p>}
+              {trip.confirm_by && <p className="amb2-muted">The operator confirms by {dateText(trip.confirm_by)}</p>}
               {trip.status_reason && <p className="amb2-muted">{trip.status_reason}</p>}
             </div>
             {route?.eta_minutes !== null && route?.eta_minutes !== undefined && (
@@ -270,9 +311,22 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
             )}
           </div>
 
-          <div className="amb2-map-wrap">
-            <TripTrackingMap tripId={trip.id} onLocation={onLocation} showEta={false} />
-          </div>
+          {trip.tracking === 'STARTS_WHEN_DRIVER_SETS_OFF' ? (
+            <div className="amb2-map-wrap amb2-card" role="status"><p className="amb2-muted">Live tracking starts when the driver sets off</p></div>
+          ) : (
+            <div className="amb2-map-wrap"><TripTrackingMap tripId={trip.id} onLocation={onLocation} showEta={false} /></div>
+          )}
+
+          {trip.confirmation?.state === 'AT_RISK' && (
+            <div className="amb2-card" role="alert">
+              <h2>{trip.confirmation.label}</h2>
+              <p className="amb2-muted">{trip.confirmation.detail}</p>
+              <div className="amb2-actions-row">
+                {trip.operator.phone && <a className="amb2-btn amb2-btn--ghost" href={`tel:${trip.operator.phone}`}><PhoneCall size={15} aria-hidden="true" />Call operator</a>}
+                {canCancel(trip) && <button type="button" className="amb2-btn amb2-btn--danger" onClick={openCancel}>{trip.prepaid ? 'Cancel booking' : 'Cancel free'}</button>}
+              </div>
+            </div>
+          )}
 
           <div className="amb2-driver-card">
             <div className="amb2-driver-row">
@@ -299,10 +353,10 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
           <div className="amb2-actions-row amb2-live-actions">
             <button type="button" className="amb2-btn amb2-btn--ghost" onClick={share}><Share2 size={15} aria-hidden="true" />Share trip link</button>
             {trip.operator.phone && <a className="amb2-btn amb2-btn--ghost" href={`tel:${trip.operator.phone}`}><PhoneCall size={15} aria-hidden="true" />Call operator</a>}
-            <button type="button" className="amb2-btn amb2-btn--danger" disabled={!trip.can_cancel || busy} aria-describedby={!trip.can_cancel ? `amb2-cancel-why-${trip.id}` : undefined} onClick={() => setCancelOpen(true)}>Cancel booking</button>
+            <button type="button" className="amb2-btn amb2-btn--danger" disabled={!canCancel(trip) || busy} aria-describedby={!canCancel(trip) ? `amb2-cancel-why-${trip.id}` : undefined} onClick={openCancel}>Cancel booking</button>
           </div>
           {shareMsg && <p role="status" className="amb2-share-status">{shareMsg}</p>}
-          {!trip.can_cancel && <p id={`amb2-cancel-why-${trip.id}`} className="amb2-actions-note">{cancelReason}</p>}
+          {!canCancel(trip) && <p id={`amb2-cancel-why-${trip.id}`} className="amb2-actions-note">{cancelReason}</p>}
           <ErrorNote error={actionError} />
         </section>
 
@@ -322,12 +376,12 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
 
           <section className="amb2-card">
             <h2>Payment</h2>
+            {trip.prepaid ? <p className="amb2-muted"><b>Paid {rupees(trip.paid_amount)} online.</b> Nothing more is charged for this trip.</p> : <>
             <div className="amb2-payment-state"><span>Status</span><StatusPill status={trip.payment_status} label={paymentText(trip.payment_status)} /></div>
-            <p className="amb2-muted">{trip.final_fare !== null && trip.final_fare !== undefined ? `Final fare ${rupees(trip.final_fare)}.` : 'The final fare is calculated after the trip from the actual distance and waiting time.'}</p>
-            {trip.can_pay_online && <PayOnline trip={trip} onPaid={onChanged} />}
+            <p className="amb2-muted">{trip.final_fare !== null && trip.final_fare !== undefined ? `Final fare ${rupees(trip.final_fare)}.` : 'You pay online in the app after the trip, for the actual distance. No cash.'}</p>
+            {payDue(trip) && <PayOnline trip={trip} onPaid={onChanged} />}
+            </>}
           </section>
-
-          <TransferNoteSection tripId={trip.id} editable={!CLOSED.includes(trip.status)} />
 
           <section className="amb2-card">
             <h2>Need help?</h2>
@@ -344,28 +398,130 @@ function LiveTrip({ trip, location, onLocation, onChanged, error }: {
 
       {cancelOpen && (
         <VizitoDialog
-          title="Cancel this trip"
+          title="Cancel this trip?"
+          className="amb2-cancel-dialog"
           onClose={() => { if (!busy) setCancelOpen(false); }}
           footer={<>
-            <button type="button" className="amb2-btn amb2-btn--ghost" onClick={() => setCancelOpen(false)} disabled={busy}>Keep trip</button>
-            <button type="button" className="amb2-btn amb2-btn--danger" onClick={cancel} disabled={busy || !reason.trim()}>{busy ? 'Cancelling…' : 'Confirm cancellation'}</button>
+            <button type="button" className="amb2-btn amb2-btn--danger" onClick={cancel} disabled={busy} aria-busy={busy}>{busy ? 'Cancelling…' : 'Cancel trip'}</button>
+            <button type="button" className="amb2-btn" onClick={() => setCancelOpen(false)} disabled={busy} autoFocus>Keep trip</button>
           </>}
         >
-          <p>This tells the operator to stop the ambulance. {trip.cancellation_terms?.summary || 'Cancellation terms apply to this trip.'}</p>
-          <label className="field">Reason for cancelling
-            <textarea aria-label="Reason for cancelling" maxLength={300} value={reason} onChange={event => setReason(event.target.value)} />
-          </label>
-          {!reason.trim() && <p className="amb2-muted">Add a short reason to confirm the cancellation.</p>}
-          <ErrorNote error={actionError} />
+          <header className="amb2-cx-head">
+            <span className="amb2-cx-icon" aria-hidden="true"><AlertTriangle size={20} /></span>
+            <h2>Cancel this trip?</h2>
+          </header>
+          <p className="amb2-cx-summary">
+            <b>Trip {trip.trip_number}</b>
+            {trip.scheduled_at && <> · Pickup {dateText(trip.scheduled_at)}</>}
+            {(trip.vehicle_model || trip.vehicle_type_label) && <> · {trip.vehicle_model || trip.vehicle_type_label}</>}
+          </p>
+          <p className="amb2-cx-note">This tells the operator to stop the ambulance.{trip.prepaid ? '' : ` ${trip.cancellation_terms?.summary || 'Cancellation terms apply to this trip.'}`}</p>
+          {trip.prepaid && (preview ? (
+            <div className="amb2-cancel-preview amb2-cx-refund" role="status">
+              <span>Refund</span>
+              <b>{rupees(preview.refund)}</b>
+              <p>Back to your original payment method{PAYMENTS_SIMULATED ? ' (test mode, no real money moves)' : ''}.</p>
+              {preview.charge > 0 && <p className="amb2-muted">{rupees(preview.charge)} cancellation charge: {preview.reason}</p>}
+            </div>
+          ) : previewError ? <p className="amb2-muted" role="alert">{previewError}</p> : <p className="amb2-muted" role="status">Working out your refund…</p>)}
+          <fieldset className="amb2-cx-reason" disabled={busy}>
+            <legend>Why are you cancelling?</legend>
+            <div className="amb2-cx-chips">
+              {CANCEL_REASONS.map(label => (
+                <button key={label} type="button" className="amb2-cx-chip" aria-pressed={reasonChip === label}
+                  aria-describedby={actionError ? 'amb2-cx-error' : undefined}
+                  onClick={() => { setReasonChip(label); setActionError(null); }}>{label}</button>
+              ))}
+            </div>
+            <label className="amb2-cx-field" htmlFor="amb2-cx-text">
+              <span>{reasonChip === 'Other' ? 'Tell us why (required)' : 'Add a note (optional)'}</span>
+              <textarea id="amb2-cx-text" rows={3} maxLength={300} value={reason}
+                aria-invalid={!!actionError && reasonChip === 'Other'} aria-describedby={`amb2-cx-count${actionError ? ' amb2-cx-error' : ''}`}
+                onChange={event => { setReason(event.target.value); setActionError(null); }} />
+              <small id="amb2-cx-count" className="amb2-cx-count">{reason.length}/300</small>
+            </label>
+            {actionError && <p id="amb2-cx-error" className="amb2-cx-error" role="alert">{actionError}</p>}
+          </fieldset>
         </VizitoDialog>
       )}
     </div>
   );
 }
 
-function CancelledTrip({ trip }: { trip: MyTrip }) {
+const TEST_SUFFIX = PAYMENTS_SIMULATED ? ' (test payment)' : '';
+
+/** One line on where the money stands, for the banner right after cancelling and the refund card heading. */
+function refundHeadline(info: RefundInfo) {
+  switch (info.state) {
+    case 'REFUNDED': return `${rupees(info.amount)} refunded to your original payment method${TEST_SUFFIX}.`;
+    case 'PENDING': return `${rupees(info.amount)} refund started — back in 5–7 working days${TEST_SUFFIX}.`;
+    case 'NEEDS_SUPPORT': return `Vizito support is completing your ${rupees(info.amount)} refund.`;
+    case 'NONE': return `No refund — the ${rupees(info.charge)} cancellation charge covers the amount paid.`;
+    default: return 'You were not charged, so there is nothing to refund.';
+  }
+}
+
+function CancelBanner({ trip }: { trip: MyTrip }) {
+  const info = refundInfo(trip);
+  return (
+    <div className="amb2-refund-banner" role="status" aria-live="polite">
+      <CheckCircle2 size={20} aria-hidden="true" />
+      <p><b>Trip cancelled.</b> {refundHeadline(info)}</p>
+    </div>
+  );
+}
+
+function RefundCard({ trip }: { trip: MyTrip }) {
+  const info = refundInfo(trip);
+  const tone = info.state === 'REFUNDED' ? 'ok' : info.state === 'NEEDS_SUPPORT' ? 'warn' : info.state === 'PENDING' ? 'pending' : 'plain';
+  // Cancelled → Refund started → Credited (shown only when money is coming back).
+  const steps: [string, string | null][] = [['Cancelled', null], ['Refund started', null], ['Credited', trip.refunded_at ? dateText(trip.refunded_at) : null]];
+  const reached = info.state === 'REFUNDED' ? 2 : info.state === 'PENDING' || info.state === 'NEEDS_SUPPORT' ? 1 : 0;
+  return (
+    <section className={`amb2-card amb2-refund amb2-refund--${tone}`} aria-labelledby="amb2-refund-title">
+      <h2 id="amb2-refund-title">Refund</h2>
+      <p className="amb2-refund-head">
+        <span className="amb2-refund-icon" aria-hidden="true">
+          {info.state === 'REFUNDED' ? <CheckCircle2 size={20} /> : info.state === 'NEEDS_SUPPORT' ? <AlertTriangle size={20} /> : <Clock3 size={20} />}
+        </span>
+        <b>{refundHeadline(info)}</b>
+      </p>
+      {info.state === 'REFUNDED' && (trip.refunded_at || trip.refund_reference) && (
+        <p className="amb2-muted">
+          {trip.refunded_at && <>Refunded {dateText(trip.refunded_at)}</>}
+          {trip.refunded_at && trip.refund_reference && ' · '}
+          {trip.refund_reference && <>Reference <span className="amb2-refund-ref">{trip.refund_reference}</span></>}
+        </p>
+      )}
+      {info.state === 'NEEDS_SUPPORT' && <p className="amb2-muted">The automatic refund did not go through. Vizito support will complete it; you do not need to do anything. <Link className="amb2-link" to="/help">Contact support</Link></p>}
+      {info.state !== 'NOT_CHARGED' && <>
+        <dl className="amb2-refund-lines">
+          <div><dt>Paid</dt><dd>{rupees(info.paid)}</dd></div>
+          <div><dt>Cancellation charge</dt><dd>{info.charge > 0 ? `− ${rupees(info.charge)}` : rupees(0)}</dd></div>
+          <div className="amb2-refund-total"><dt>Refund</dt><dd>{rupees(info.amount)}</dd></div>
+        </dl>
+        {info.charge > 0 && trip.cancel_reason && <p className="amb2-muted">{trip.cancel_reason}</p>}
+        {info.amount > 0 && (
+          <ol className="amb2-refund-steps" aria-label="Refund progress">
+            {steps.map(([label, at], index) => (
+              <li key={label} className={index <= reached ? 'done' : ''} aria-current={index === reached ? 'step' : undefined}>
+                <span className="amb2-refund-dot">{index <= reached ? <Check size={12} aria-hidden="true" /> : index + 1}</span>
+                <b>{label}</b>
+                {at && <small>{at}</small>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </>}
+    </section>
+  );
+}
+
+function CancelledTrip({ trip, justCancelled }: { trip: MyTrip; justCancelled?: boolean }) {
   return (
     <div className="amb2-stack">
+      {justCancelled && <CancelBanner trip={trip} />}
+      <RefundCard trip={trip} />
       <section className="amb2-card">
         <StateCard
           title={trip.status_label || 'Trip cancelled'}
@@ -421,6 +577,8 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
         <StatusPill status={trip.status} label={trip.status_label} />
       </div>
 
+      {payDue(trip) && <PayOnline trip={trip} onPaid={onChanged} prominent />}
+
       <div className="amb2-completed-grid">
         <section className="amb2-card" aria-labelledby="amb2-completed-details">
           <div className="amb2-card-head">
@@ -438,9 +596,6 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
               <div className="amb2-equipment">{trip.equipment.map(item => <span key={item}>{item.replaceAll('_', ' ').toLowerCase()}</span>)}</div>
             </div>
           )}
-          <div className="amb2-detail-section">
-            <TransferNoteSection tripId={trip.id} editable={false} />
-          </div>
         </section>
 
         <div className="amb2-stack">
@@ -459,10 +614,11 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
               <span>Payment status</span>
               <StatusPill status={trip.payment_status} label={paymentText(trip.payment_status)} />
             </div>
-            {trip.payment_status === 'UNPAID' && !trip.can_pay_online && <p className="amb2-muted">The operator will collect the final fare. Keep this trip open for the receipt.</p>}
+            {trip.prepaid && <p className="amb2-muted">Paid {rupees(trip.paid_amount)} online at booking.</p>}
+            {!trip.prepaid && trip.payment_status === 'UNPAID' && !trip.can_pay_online && <p className="amb2-muted">Online payment opens here once the final fare is ready.</p>}
             {trip.payment_status === 'CASH_RECORDED' && <p className="amb2-muted">The final fare was recorded as paid in cash.</p>}
             {trip.payment_status === 'PAID_ONLINE' && <p className="amb2-muted">The final fare was paid online.</p>}
-            {trip.can_pay_online && <PayOnline trip={trip} onPaid={onChanged} />}
+            {payDue(trip) && <p className="amb2-muted">Pay online using the card at the top of this page.</p>}
           </section>
 
           {receipt && <ReceiptPanel receipt={receipt} onClose={() => setReceipt(null)} />}
@@ -636,15 +792,14 @@ export function AwaitingDriver({ highlight }: { highlight: string | null }) {
           <div className="amb2-chip-row"><Clock3 size={13} aria-hidden="true" /><span>{dateText(request.scheduled_at)}</span></div>
           {request.status === 'OPEN' && <p className="amb2-muted">{request.searching ? 'Awaiting driver acceptance.' : request.search_starts_at ? `Driver search starts ${dateText(request.search_starts_at)}.` : 'Awaiting driver acceptance.'} Your booking is not yet confirmed.</p>}
           {request.quote && <p className="amb2-muted">Maximum rates: {ratesText(request.quote)}</p>}
-          {request.status === 'UNANSWERED' && <p role="alert" className="amb2-muted">No operator accepted this request. For an emergency, call 108.</p>}
+          {request.status === 'UNANSWERED' && <p role="alert" className="amb2-muted">No operator accepted this request.</p>}
 
           <div className="amb2-actions-row">
             {request.trip_id && <Link className="amb2-btn amb2-btn--outline amb2-btn--sm" to={`/ambulance-trips?open=${encodeURIComponent(request.trip_id)}`}>Open confirmed trip</Link>}
             {request.can_cancel && <button type="button" className="amb2-btn amb2-btn--danger amb2-btn--sm" disabled={busyId === request.id} onClick={() => cancel(request)}>{busyId === request.id ? 'Cancelling…' : 'Cancel request'}</button>}
-            {request.status === 'UNANSWERED' && <><a className="amb2-btn amb2-btn--red amb2-btn--sm" href="tel:108">Call 108</a><Link className="amb2-btn amb2-btn--sm" to="/book-ambulance">Try another booking</Link></>}
+            {request.status === 'UNANSWERED' && <Link className="amb2-btn amb2-btn--sm" to="/book-ambulance">Try another booking</Link>}
           </div>
           {!request.can_cancel && request.status === 'OPEN' && <p className="amb2-actions-note">This request can no longer be cancelled here. Contact support for help.</p>}
-          {request.status === 'OPEN' && <ScheduledDocument id={request.id} />}
         </article>
       ))}
       {error && <ErrorNote error={error} onRetry={load} />}
@@ -652,48 +807,7 @@ export function AwaitingDriver({ highlight }: { highlight: string | null }) {
   );
 }
 
-function ScheduledDocument({ id }: { id: string }) {
-  const [note, setNote] = useState<TransferNote | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [consent, setConsent] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => { scheduledNoteApi(id).then(setNote).catch(e => setError(ambulanceError(e, 'Could not load the transfer document.'))); }, [id]);
-
-  if (note === undefined && !error) return <p className="amb2-muted" role="status">Loading transfer document…</p>;
-
-  return (
-    <section className="amb2-detail-section" aria-label="Transfer document">
-      <h3>Transfer document</h3>
-      {note?.has_file
-        ? <p className="amb2-muted">{note.file_name || 'Document'} · shared with the operator after acceptance.</p>
-        : <>
-          <p className="amb2-muted">Optional. Attach a discharge summary or referral for the crew.</p>
-          <input className="amb2-doc-input" type="file" aria-label="Attach transfer document" accept="application/pdf,image/jpeg,image/png" onChange={event => {
-            const chosen = event.target.files?.[0] || null;
-            const invalid = validateAmbulanceFile(chosen);
-            setError(invalid);
-            setFile(invalid ? null : chosen);
-            if (invalid) event.target.value = '';
-          }} />
-          <label className="amb2-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} /> I consent to share this with the operator and crew.</label>
-          <button type="button" className="amb2-btn amb2-btn--sm" disabled={!file || !consent || busy} onClick={async () => {
-            if (!file) return;
-            setBusy(true);
-            setError(null);
-            try { setNote(await shareScheduledNoteApi(id, '', file)); setFile(null); setConsent(false); }
-            catch (e) { setError(ambulanceError(e, 'Upload failed. Retry.')); }
-            finally { setBusy(false); }
-          }}>{busy ? 'Uploading…' : 'Upload document'}</button>
-          {(!file || !consent) && <p className="amb2-actions-note">Choose a PDF, JPG or PNG and tick consent to upload.</p>}
-        </>}
-      <ErrorNote error={error} />
-    </section>
-  );
-}
-
-export function PayOnline({ trip, onPaid }: { trip: MyTrip; onPaid: (t: MyTrip) => void }) {
+export function PayOnline({ trip, onPaid, prominent = false }: { trip: MyTrip; onPaid: (t: MyTrip) => void; prominent?: boolean }) {
   // Razorpay window collects UPI / card / net banking / wallet; the server verifies the exact fare.
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -702,15 +816,15 @@ export function PayOnline({ trip, onPaid }: { trip: MyTrip; onPaid: (t: MyTrip) 
     setBusy(true); setErr(null);
     let payment: PaidOnline;
     try { payment = await payOnline({ amount: Number(trip.final_fare), purpose: 'ambulance', description: 'Ambulance trip fare' }); }
-    catch (e) { setErr(e instanceof PaymentCancelled ? e.message : `${(e as Error)?.message || 'The payment failed.'} You can try again or pay the crew.`); setBusy(false); return; }
+    catch (e) { const msg = paymentErrorText(e); setErr(msg); if (e instanceof PaymentCancelled) toast(msg); else toast.error(msg); setBusy(false); return; }
     try { onPaid(await payTripApi(trip.id, payment, key)); }
     catch (e) { setErr(`${ambulanceError(e, 'Payment failed.')} If money was taken it will be refunded automatically.`); }
     finally { setBusy(false); }
   };
   return (
-    <section aria-label="Pay online" className="amb2-pay-online">
-      <p className="amb2-pay-online-title">Pay {rupees(trip.final_fare)} online</p>
-      <p>UPI, card, net banking or wallet in a secure Razorpay window.</p>
+    <section aria-label="Pay online" className={`amb2-pay-online${prominent ? ' amb2-pay-online--due' : ''}`}>
+      <p className="amb2-pay-online-title">{prominent ? `Payment due: ${rupees(trip.final_fare)}` : `Pay ${rupees(trip.final_fare)} online`}</p>
+      <p>{prominent ? 'Pay online now. UPI, card, net banking or wallet in a secure Razorpay window.' : 'UPI, card, net banking or wallet in a secure Razorpay window.'}</p>
       {err && <p role="alert" className="amb2-pay-error">{err}</p>}
       <button type="button" className="amb2-btn" disabled={busy} onClick={pay}>{busy ? 'Waiting for payment…' : `Pay ${rupees(trip.final_fare)}`}</button>
     </section>

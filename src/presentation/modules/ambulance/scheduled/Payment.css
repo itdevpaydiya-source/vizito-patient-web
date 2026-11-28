@@ -1,0 +1,8 @@
+/* Online-only payment (2026-11-23): the "payment due" card on a completed trip and the banner on My ambulance trips. */
+.amb2 .amb2-pay-online--due { margin: 0; padding: 18px 20px; border: 2px solid #e8590c; border-radius: 16px; background: #fffaf5; }
+.amb2 .amb2-pay-online--due .amb2-pay-online-title { font-size: 20px; }
+.amb2 .amb2-pay-online--due .amb2-btn { min-height: 48px; padding: 0 22px; font-size: 15px; }
+.amb2 .amb2-pay-due { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; border: 1px solid #fed7aa; background: #fff7ed; }
+.amb2 .amb2-pay-due b { font-size: 16px; }
+.amb2 .amb2-pay-due p { margin: 2px 0 0; }
+.amb2 .amb2-pay-online--due p { font-size: 14px; }

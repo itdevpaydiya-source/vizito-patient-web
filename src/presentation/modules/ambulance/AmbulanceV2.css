@@ -64,15 +64,6 @@
 .amb2-btn--danger:hover { background: #fff1f2; }
 .amb2-btn--sm { min-height: 34px; padding: 7px 12px; font-size: 12px; }
 
-/* red 108 strip */
-.amb2-alert { display: flex; align-items: center; gap: 14px; background: linear-gradient(100deg, #d51f30, #b60f20); color: #fff; border-radius: 10px; padding: 12px 15px; margin: 0 0 18px; box-shadow: 0 4px 14px rgba(190, 18, 35, .12); }
-.amb2-alert-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .16); flex: none; }
-.amb2-alert-icon svg { width: 21px; height: 21px; }
-.amb2-alert-copy { flex: 1; min-width: 0; }
-.amb2-alert-copy b { display: block; font-size: 15px; font-weight: 800; line-height: 1.25; }
-.amb2-alert-copy p { margin-top: 2px; font-size: 11.5px; color: #ffe4e6; }
-.amb2-call108 { display: inline-flex; align-items: center; gap: 6px; flex: none; background: #fff; color: #c81e2b !important; border-radius: 7px; padding: 9px 15px; font-size: 14px; font-weight: 850; text-decoration: none; }
-.amb2-call108 svg { width: 17px; height: 17px; }
 
 /* home hero */
 .amb2-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 45%); min-height: 224px; overflow: hidden; border: 1px solid var(--a-line); border-radius: 14px; background: #f7fafb; }
@@ -88,7 +79,7 @@
 .amb2-hero-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #f7fafb 0%, rgba(247, 250, 251, .75) 9%, rgba(247, 250, 251, 0) 38%); }
 
 /* three ways */
-.amb2-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.amb2-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
 .amb2-action { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 18px 16px; border: 1px solid var(--a-line); border-radius: 12px; background: #fff; text-align: left; text-decoration: none; color: var(--a-ink); cursor: pointer; transition: box-shadow .15s ease, border-color .15s ease; }
 .amb2-action:hover { border-color: #cbd5e1; box-shadow: 0 6px 20px rgba(15, 23, 42, .06); }
 .amb2-action-top { display: flex; align-items: center; gap: 10px; }
@@ -400,7 +391,7 @@
   .amb2-booking-fields { grid-template-columns: 1fr; }
   .amb2-type-foot { grid-template-columns: 1fr; }
   /* Phone: keep each pickup card next to its map so the page reads pickup → pin → destination. */
-  .amb2-pickup-grid { display: flex; flex-direction: column; gap: 14px; }
+  .amb2-pickup-grid { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
   .amb2-pickup-grid > .amb2-stack { display: contents; }
   .amb2-pickup-grid > .amb2-stack > .amb2-card:first-child { order: 1; }
   .amb2-pickup-grid > .amb2-booking-side > .pickup-panel { order: 2; }
@@ -428,10 +419,6 @@
   .amb2-live-actions > :last-child { grid-column: 1 / -1; }
   .amb2-live-actions .amb2-btn { min-width: 0; }
   .amb2-card { padding: 15px; border-radius: 12px; }
-  .amb2-alert { align-items: flex-start; flex-wrap: wrap; gap: 9px; padding: 11px 12px; }
-  .amb2-alert-copy b { font-size: 13.5px; }
-  .amb2-alert-copy p { font-size: 10.5px; }
-  .amb2-call108 { margin-left: auto; padding: 8px 13px; }
   .amb2-hero-copy h1 { font-size: 23px; }
   .amb2-hero-copy > p { font-size: 12px; }
   .amb2-hero-media { min-height: 142px; }
@@ -510,6 +497,11 @@
 .amb2-request .amb2-actions-row .amb2-btn { flex: 0 0 auto; }
 .amb2-trip-service small { display: block; margin-top: 1px; color: #b45309; font-size: 10px; font-weight: 750; }
 .amb2-receipt .amb2-card-head { margin-bottom: 8px; }
+/* Scheduled request cards: a long status sentence wraps inside the card instead of running off it (390 px). */
+.amb2-request .amb2-card-head { flex-wrap: wrap; }
+.amb2-request .amb2-card-head > div { min-width: 0; flex: 1 1 180px; }
+.amb2-request .amb2-card-head h2 { overflow-wrap: anywhere; }
+.amb2-request .amb2-pill { white-space: normal; max-width: 100%; }
 .amb2-receipt .amb2-link { font-size: 11px; }
 .amb2-trips .vizito-pagination { margin-top: 14px; }
 .amb2-awaiting { margin-bottom: 14px; }
@@ -521,4 +513,128 @@
   .amb2-request-route { align-items: flex-start; }
   .amb2-pay-online .amb2-btn { width: 100%; }
   .amb2-trips .vizito-pagination { margin-top: 10px; }
+}
+
+/* Prepaid cancel confirmation: what the patient gets back. */
+.amb2-cancel-preview { display: grid; gap: 4px; margin: 10px 0; padding: 12px 14px; border-radius: 12px; background: #ecfdf8; border: 1px solid #a7f3d0; }
+.amb2-cancel-preview p { margin: 0; }
+
+/* Home "My trips" — card rows: date tile · route timeline · vehicle · status/fare · chevron */
+.amb2-tlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.amb2-tcard { display: grid; grid-template-columns: 64px minmax(0, 1fr) 200px 168px 32px; gap: 18px; align-items: center; padding: 14px 16px 14px 14px; border: 1px solid var(--a-line); border-radius: 14px; background: #fff; color: var(--a-ink); text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.amb2-tcard:hover { border-color: color-mix(in srgb, var(--a-primary) 30%, var(--a-line)); box-shadow: 0 6px 20px -10px rgba(15, 23, 42, .18); transform: translateY(-1px); }
+.amb2-tcard:focus-visible { outline: 2px solid var(--a-primary); outline-offset: 2px; }
+.amb2-tcard-date { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 64px; border-radius: 12px; background: var(--a-pale); border: 1px solid var(--a-line-soft); line-height: 1.05; }
+.amb2-tcard-date small { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--a-primary); }
+.amb2-tcard-date b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; margin: 2px 0; }
+.amb2-tcard-date em { font-style: normal; font-size: 10px; font-weight: 650; color: var(--a-muted); white-space: nowrap; }
+.amb2-tcard-route { position: relative; display: grid; gap: 8px; min-width: 0; padding-left: 18px; }
+.amb2-tcard-route::before { content: ''; position: absolute; left: 4px; top: 9px; bottom: 9px; border-left: 2px dashed #cbd5e1; }
+.amb2-tcard-stop { position: relative; display: block; min-width: 0; }
+.amb2-tcard-stop > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amb2-tcard-stop i { position: absolute; left: -18px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; }
+.amb2-tcard-stop--from > span { font-size: 13.5px; font-weight: 750; }
+.amb2-tcard-stop--from i { background: #fff; border: 2.5px solid var(--a-green); }
+.amb2-tcard-stop--to > span { font-size: 12.5px; color: var(--a-muted); }
+.amb2-tcard-stop--to i { background: var(--a-red); box-shadow: 0 0 0 3px #fde8ea; }
+.amb2-tcard-meta { display: grid; gap: 4px; min-width: 0; }
+.amb2-tcard-vehicle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; font-weight: 700; color: #334155; }
+.amb2-tcard-vehicle svg { flex: none; color: var(--a-primary); }
+.amb2-tcard-vehicle small { border-radius: 5px; padding: 1px 6px; background: #fff7e6; color: #b45309; font-size: 10px; font-weight: 800; }
+.amb2-tcard-id { font-size: 11.5px; color: #94a3b8; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.amb2-tcard-end { display: grid; justify-items: end; gap: 6px; }
+.amb2-tcard-end .amb2-pill { border-radius: 999px; padding: 4px 10px; }
+.amb2-tcard-fare { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.amb2-tcard-fare.is-empty { font-size: 12px; font-weight: 600; color: #94a3b8; }
+.amb2-tcard-go { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--a-pale); color: var(--a-muted); transition: background .15s ease, color .15s ease; }
+.amb2-tcard:hover .amb2-tcard-go { background: var(--a-primary); color: #fff; }
+@media (max-width: 1040px) {
+  .amb2-tcard { grid-template-columns: 64px minmax(0, 1fr) 150px 28px; }
+  .amb2-tcard-meta { display: none; }
+}
+@media (max-width: 640px) {
+  .amb2-tcard { grid-template-columns: 56px minmax(0, 1fr); gap: 12px 14px; padding: 12px; }
+  .amb2-tcard-date { height: 56px; }
+  .amb2-tcard-end { grid-column: 1 / -1; grid-auto-flow: column; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--a-line-soft); }
+  .amb2-tcard-go { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .amb2-tcard, .amb2-tcard-go { transition: none; } .amb2-tcard:hover { transform: none; } }
+
+/* Cancel-trip dialog */
+.amb2-cancel-dialog.vizito-dialog { width: min(520px, calc(100vw - 48px)); }
+.amb2-cx-head { display: flex !important; align-items: center; gap: 12px; }
+.amb2-cx-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff1f2; color: var(--a-red); }
+.amb2-cx-head h2 { color: var(--a-ink) !important; }
+.amb2-cancel-dialog .vizito-dialog-body { display: grid; gap: 14px; }
+.amb2-cancel-dialog .vizito-dialog-body > p { margin: 0; }
+.amb2-cx-summary { padding: 10px 12px; border-radius: 10px; background: var(--a-pale); border: 1px solid var(--a-line-soft); color: var(--a-muted); font-size: 13px; }
+.amb2-cx-summary b { color: var(--a-ink); }
+.amb2-cx-note { color: var(--a-muted); font-size: 13px; line-height: 1.55; }
+.amb2-cx-refund.amb2-cancel-preview { margin: 0; }
+.amb2-cx-refund > span { font-size: 12px; font-weight: 700; color: var(--a-green); text-transform: uppercase; letter-spacing: .04em; }
+.amb2-cx-refund > b { font-size: 22px; color: var(--a-ink); }
+.amb2-cx-reason { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.amb2-cx-reason legend { padding: 0; margin-bottom: 10px; font-weight: 750; color: var(--a-ink); }
+.amb2-cx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.amb2-cx-chip { min-height: 40px; padding: 8px 14px; border: 1px solid var(--a-line); border-radius: 999px; background: #fff; color: #334155; font-size: 13px; font-weight: 650; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.amb2-cx-chip:hover { border-color: var(--a-primary); }
+.amb2-cx-chip[aria-pressed="true"] { background: #fff4ec; border-color: var(--a-primary); color: var(--a-primary-dark); }
+.amb2-cx-field { display: grid; gap: 6px; font-size: 13px; color: #334155; }
+.amb2-cx-field textarea { width: 100%; min-height: 88px; padding: 10px 12px; border: 1px solid var(--a-line); border-radius: 10px; font: inherit; color: var(--a-ink); resize: vertical; }
+.amb2-cx-field textarea[aria-invalid="true"] { border-color: var(--a-red); }
+.amb2-cx-count { justify-self: end; color: var(--a-muted); font-size: 12px; }
+.amb2-cx-error { margin: 0; color: var(--a-red); font-size: 13px; font-weight: 650; }
+.amb2-cancel-dialog .vizito-dialog-footer .amb2-btn { min-width: 132px; }
+@media (max-width: 640px) {
+  dialog.vizito-dialog.amb2-cancel-dialog[open] { inset: auto 0 0 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; height: auto !important; max-height: 92dvh !important; border-radius: 18px 18px 0 0 !important; }
+  .amb2-cancel-dialog .vizito-dialog-footer { flex-direction: column-reverse; align-items: stretch; }
+  .amb2-cancel-dialog .vizito-dialog-footer .amb2-btn { width: 100%; }
+}
+/* The cancel dialog renders in a portal outside .amb2, so it needs the same tokens. */
+.amb2-cancel-dialog {
+  --a-line: #e2e8f0;
+  --a-line-soft: #eef2f6;
+  --a-ink: #0f172a;
+  --a-muted: #64748b;
+  --a-pale: #f8fafc;
+  --a-primary: #e8590c;
+  --a-primary-dark: #c44707;
+  --a-red: #c81e2b;
+  --a-green: #15803d;
+}
+
+/* Refund after a cancelled trip (Ravi 2026-11-24): banner, refund card with breakdown + progress, list chip. */
+.amb2-refund-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--a-green) 35%, white); border-radius: 12px; background: color-mix(in srgb, var(--a-green) 8%, white); color: var(--a-ink); }
+.amb2-refund-banner svg { flex-shrink: 0; margin-top: 1px; color: var(--a-green); }
+.amb2-refund { display: grid; gap: 12px; }
+.amb2-refund-head { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; }
+.amb2-refund-icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--a-pale); color: var(--a-muted); }
+.amb2-refund--ok .amb2-refund-icon { background: color-mix(in srgb, var(--a-green) 12%, white); color: var(--a-green); }
+.amb2-refund--pending .amb2-refund-icon { background: color-mix(in srgb, var(--a-primary) 12%, white); color: var(--a-primary-dark); }
+.amb2-refund--warn .amb2-refund-icon { background: color-mix(in srgb, var(--a-red) 10%, white); color: var(--a-red); }
+.amb2-refund-ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; color: var(--a-ink); }
+.amb2-refund-lines { display: grid; gap: 6px; margin: 0; padding: 12px 14px; border: 1px solid var(--a-line); border-radius: 10px; background: var(--a-pale); }
+.amb2-refund-lines > div { display: flex; justify-content: space-between; gap: 12px; }
+.amb2-refund-lines dt { color: var(--a-muted); }
+.amb2-refund-lines dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amb2-refund-total { padding-top: 6px; border-top: 1px solid var(--a-line); }
+.amb2-refund-total dt { color: var(--a-ink); font-weight: 800; }
+.amb2-refund-total dd { font-weight: 800; color: var(--a-green); }
+.amb2-refund-steps { display: flex; margin: 0; padding: 0; list-style: none; }
+.amb2-refund-steps li { position: relative; flex: 1; min-width: 0; text-align: center; padding: 0 4px; }
+.amb2-refund-steps li::before { content: ''; position: absolute; top: 11px; left: -50%; width: 100%; height: 2px; background: var(--a-line); }
+.amb2-refund-steps li:first-child::before { display: none; }
+.amb2-refund-steps li.done::before { background: var(--a-green); }
+.amb2-refund-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 auto 4px; border: 1.5px solid var(--a-line); border-radius: 50%; background: #fff; color: var(--a-muted); font-size: 11px; font-weight: 800; }
+.amb2-refund-steps li.done .amb2-refund-dot { border-color: var(--a-green); background: var(--a-green); color: #fff; }
+.amb2-refund-steps b { display: block; font-size: 11px; color: var(--a-muted); }
+.amb2-refund-steps li.done b { color: var(--a-ink); }
+.amb2-refund-steps small { display: block; font-size: 10px; }
+.amb2-refund-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; line-height: 1.5; white-space: nowrap; background: var(--a-pale); color: var(--a-muted); border: 1px solid var(--a-line); }
+.amb2-refund-chip--refunded { background: color-mix(in srgb, var(--a-green) 10%, white); color: var(--a-green); border-color: color-mix(in srgb, var(--a-green) 30%, white); }
+.amb2-refund-chip--pending { background: color-mix(in srgb, var(--a-primary) 10%, white); color: var(--a-primary-dark); border-color: color-mix(in srgb, var(--a-primary) 30%, white); }
+.amb2-refund-chip--needs_support { background: color-mix(in srgb, var(--a-red) 8%, white); color: var(--a-red); border-color: color-mix(in srgb, var(--a-red) 25%, white); }
+@media (max-width: 480px) {
+  .amb2-refund-head { font-size: 14px; }
+  .amb2-refund-chip { white-space: normal; }
 }

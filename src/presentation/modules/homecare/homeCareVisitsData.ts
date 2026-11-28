@@ -1,5 +1,6 @@
 import {paymentMethodLabel} from '../../../utils/paymentLabels';
 import {dedupeAddressParts} from '../../../utils/address';
+import {careReceiptHtml} from './careReceipt';
 import type {HcOrder,HcVisit} from '../../../services/homecareHelper';
 
 export type CareGroup='ongoing'|'upcoming'|'completed'|'cancelled';
@@ -22,15 +23,7 @@ export function printCareDocument(o:HcOrder){
 
  const popup=window.open('','_blank');if(!popup)throw new Error('Allow pop-ups to open this document.');
 
- const esc=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-
- const title=['PAID','REFUNDED'].includes(o.payment_status||'')?'Receipt':'Booking slip';
-
- const rows=[['Booking ID',o.order_number],['Agency',o.agency_name],['Service',o.service_name],['Patient',o.patient_name],['Address',dedupeAddressParts(o.address,o.landmark,o.pincode)],['Booked on',careStamp(o.created_at)],['Amount',`Rs. ${o.total_amount.toFixed(2)}`],['Payment status',o.payment_status||'Unpaid'],['Method',paymentMethodLabel(o.payment_mode)]];
-
- const payments=o.payments.map(p=>`<section><h2>${esc(p.receipt_number||'Payment')}</h2><dl>${[['Amount',p.amount],['Method',paymentMethodLabel(p.method)],['Transaction ID',p.transaction_number],['Receipt number',p.receipt_number],['Payment date',p.paid_at?careStamp(p.paid_at):null],['Status',p.status]].filter(([,v])=>v!=null).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>`).join('');
-
- popup.document.write(`<!doctype html><html><head><title>VIZITO ${esc(title)} ${esc(o.order_number)}</title><style>body{font:16px system-ui;max-width:760px;margin:40px auto;padding:24px;color:#102653}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dd{margin:0;overflow-wrap:anywhere}button{padding:10px}@media print{button{display:none}}</style></head><body><h1>Vizito — ${esc(title)}</h1><dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${payments||'<p>Pay after the visit. No online payment recorded.</p>'}<button onclick="window.print()">Print / Save as PDF</button></body></html>`);popup.document.close();
+ popup.document.write(careReceiptHtml(o));popup.document.close();
 
 }
 

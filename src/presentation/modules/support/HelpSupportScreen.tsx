@@ -466,19 +466,6 @@ export default function HelpSupportScreen() {
                 )}
               </section>
               <aside className="ph-stack">
-                <section className="ph-emergency">
-                  <h2 className="ph-title">
-                    <Ambulance />
-                    Medical emergency?
-                  </h2>
-                  <p className="ph-muted">
-                    For life-threatening emergencies, call
-                  </p>
-                  <strong>108</strong>
-                  <a href="tel:108" className="ph-btn ph-danger">
-                    Call 108
-                  </a>
-                </section>
                 <section className="ph-info ph-stack">
                   <h3 className="ph-title">
                     <Headphones size={19} />

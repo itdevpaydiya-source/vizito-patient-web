@@ -7,7 +7,7 @@ import { driverLocationApi, type DriverLocation } from '../../../services/ambula
 // and the driver's position ONLY while it is fresh (server decides: LIVE). Stale / unavailable / searching are shown as
 // text with no driver marker, so an old position is never shown as live. Route geometry and ETA
 // come from the backend only while fresh. Stops polling when the trip ends. If the map cannot load, the text status still works; the trip status
-// and 108 live outside this component.
+// live outside this component.
 const TILES = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const STOP = ['ENDED', 'NOT_TRACKED'];
 

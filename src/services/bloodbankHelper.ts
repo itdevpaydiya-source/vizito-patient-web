@@ -14,6 +14,11 @@ export interface VerifiedBloodCentre {
   address: string | null;
   pincode: string | null;
   distance_km: number | null;
+  /** Centre (branch) of the bank; set when the bank runs more than one. */
+  facility_id?: number | null;
+  centre_name?: string | null;
+  /** Stable id of this centre in lists, links and selects: "partnerId" or "partnerId:facilityId". */
+  centre_key: string;
 }
 export interface BloodCentre extends VerifiedBloodCentre {
   bands: Record<string, Band>;
@@ -28,7 +33,7 @@ export interface AvailabilityResult {
 export const bloodCentresApi = async (
   point: { lat?: number; lng?: number } = {},
 ): Promise<{ centres: VerifiedBloodCentre[] }> =>
-  (await apiClient.get("/bloodbank/centres", { params: point })).data;
+  ((r) => ({ ...r, centres: r.centres.map(withCentre) }))((await apiClient.get("/bloodbank/centres", { params: point })).data);
 
 export const bloodReferenceApi = async (): Promise<BloodReference> =>
   (await apiClient.get("/bloodbank/reference")).data;
@@ -38,7 +43,7 @@ export const bloodAvailabilityApi = async (p: {
   lat?: number;
   lng?: number;
 }): Promise<AvailabilityResult> =>
-  (
+  ((r) => ({ ...r, centres: r.centres.map(withCentre) }))((
     await apiClient.get("/bloodbank/availability", {
       params: {
         group: p.group,
@@ -47,7 +52,7 @@ export const bloodAvailabilityApi = async (p: {
         lng: p.lng,
       },
     })
-  ).data;
+  ).data);
 
 export const bloodError = (e: any, fallback: string) => {
   const m = e?.response?.data?.message;
@@ -103,6 +108,7 @@ export interface MyBloodRequest {
   id: string;
   request_number: string;
   bloodbank_partner_id: string;
+  facility_id?: number | null;
   bloodbank_name: string | null;
   patient_name: string | null;
   component_code: string;
@@ -346,9 +352,9 @@ export const bloodGridApi = async (params: {
   lng?: number;
   sort?: string;
 }): Promise<BloodGrid> =>
-  (await apiClient.get("/bloodbank/stock-grid", { params })).data;
+  ((r) => ({ ...r, centres: r.centres.map(withCentre) }))((await apiClient.get("/bloodbank/stock-grid", { params })).data);
 export const bloodCentreDetailApi = async (id: string, point: { lat?: number; lng?: number } = {}): Promise<BloodCentreDetail> =>
-  (await apiClient.get(`/bloodbank/centres/${encodeURIComponent(id)}`, { params: point })).data;
+  withCentre((await apiClient.get(`/bloodbank/centres/${encodeURIComponent(splitCentreKey(id).bloodbank_partner_id)}`, { params: { ...point, facility_id: splitCentreKey(id).facility_id } })).data);
 export const bloodQuoteApi = async (params: {
   bloodbank_partner_id: string;
   component_code: string;
@@ -366,3 +372,11 @@ export const bloodAlertCreateApi = async (body: {
 }) => (await apiClient.post("/bloodbank/alerts", body)).data;
 export const bloodAlertCancelApi = async (id: string) =>
   (await apiClient.delete(`/bloodbank/alerts/${encodeURIComponent(id)}`)).data;
+
+// ---------- Centres (branches) ----------
+// A bank with several centres is listed once per centre. Lists, links and selects use centre_key; logos and
+// charges stay per bank (partner_id). The display name becomes "Bank · Centre" when the bank has several.
+export const centreKeyOf = (c: { partner_id: string; facility_id?: number | null }) => (c.facility_id ? `${c.partner_id}:${c.facility_id}` : c.partner_id);
+export const splitCentreKey = (k: string) => { const [pid, fid] = k.split(":"); return { bloodbank_partner_id: pid, facility_id: fid ? Number(fid) : undefined }; };
+export const withCentre = <T extends { partner_id: string; name: string; facility_id?: number | null; centre_name?: string | null }>(c: T): T & { centre_key: string } =>
+  ({ ...c, name: c.centre_name ? `${c.name} · ${c.centre_name}` : c.name, centre_key: centreKeyOf(c) });

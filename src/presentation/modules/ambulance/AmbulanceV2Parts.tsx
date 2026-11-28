@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Ambulance, ArrowRight, Check, ChevronRight, Loader2, PhoneCall, RotateCw, Star, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Ambulance, ArrowRight, Check, ChevronRight, Loader2, RotateCw, Star, type LucideIcon } from 'lucide-react';
 import { Skeleton, StateIllustration } from '../../components/motion/Motion';
 import type { MyTrip } from '../../../services/ambulanceHelper';
 import './AmbulanceV2.css';
@@ -117,10 +117,6 @@ export function VehicleThumb({ className = '' }: { className?: string }) {
       <img src={AMB_VEHICLE_IMAGE} alt="Representative ambulance" loading="lazy" />
     </span>
   );
-}
-
-export function Call108() {
-  return <a className="amb2-call108" href="tel:108"><PhoneCall aria-hidden="true" />108</a>;
 }
 
 export function Kicker({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {

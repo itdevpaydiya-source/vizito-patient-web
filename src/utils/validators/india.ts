@@ -226,7 +226,7 @@ export function validateEmergencyNumber(
   raw: unknown,
   options?: ValidatorOptions
 ): ValidationResult<string> {
-  const msg = 'Enter 108 / 112 or a valid phone number.';
+  const msg = 'Enter a valid phone number.';
   if (raw === undefined || raw === null || String(raw).trim() === '') {
     if (options?.required === false) return { ok: true, value: '', message: '' };
     return { ok: false, value: '', message: msg };

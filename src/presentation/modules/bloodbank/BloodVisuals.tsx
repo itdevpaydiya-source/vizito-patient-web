@@ -88,9 +88,10 @@ export function BloodBagIllustration() {
         />
         <rect x="88" y="78" width="57" height="48" rx="5" fill="#fff9fa" />
         <path
-          d="M112 87h10v10h10v10h-10v10h-10v-10h-10V97h10Z"
+          d="M117 88c-6 10-12 17-12 23a12 12 0 0 0 24 0c0-6-6-13-12-23Z"
           fill="#ed284d"
         />
+        <path d="M111 111c0 4 3 7 7 7" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
         <path d="M101 152v14m33-14v10" stroke="#b1c8d5" strokeWidth="5" />
         <path
           d="M101 166c-30 27-57-2-50-30s-8-40-25-32"

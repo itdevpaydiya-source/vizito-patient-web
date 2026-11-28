@@ -1,17 +1,21 @@
 import apiClient from './index';
 import { getProvidersApi } from './patientHelper';
+import { PAYMENTS_SIMULATED } from '../config/payments';
 
-// Scheduled ambulance trips (patient side). Emergencies go to 108; this is booked transport only.
+// Scheduled ambulance trips (patient side). This is booked transport only.
 export interface FeeTerms { dispatch_cancel_fee: number | null; no_show_fee: number | null; no_show_wait_minutes: number | null }
-export interface OperatorType { vehicle_type: string; vehicle_type_label: string; base_fare: number; included_km: number; per_km: number; waiting_per_15_min: number; equipment: string[]; cancellation_terms?: FeeTerms | null }
+export interface OperatorType { vehicle_type: string; vehicle_type_label: string; base_fare: number; included_km: number; per_km: number; waiting_per_15_min: number; equipment: string[]; cancellation_terms?: FeeTerms | null; /** For the route distance passed as km (nearby search). */ estimated_fare?: number | null }
 /** Plain-language cancellation terms shown before booking. */
 export const termsText = (t?: FeeTerms | null) => !t || (!t.dispatch_cancel_fee && !t.no_show_fee)
   ? 'Free to cancel until the ambulance sets off. No cancellation or no-show fee applies.'
   : ['Free to cancel until the ambulance sets off.', t.dispatch_cancel_fee ? `Cancelling after it has set off may cost ${rupees(t.dispatch_cancel_fee)}.` : '',
     t.no_show_fee ? `If the crew waits ${t.no_show_wait_minutes} minutes at the pickup and cannot reach you, a no-show fee of ${rupees(t.no_show_fee)} may apply.` : '',
     'Vizito reviews every fee before it is charged and can waive it. No fee if the operator cancels.'].filter(Boolean).join(' ');
-export interface AmbulanceOperator { partner_id: string; name: string; phone: string | null; vehicle_types: OperatorType[] }
+export interface AmbulanceOperator { partner_id: string; name: string; phone: string | null; vehicle_types: OperatorType[]; /** Straight-line km from the operator base to the pickup (null: base not set). */ distance_km?: number | null }
 export interface MyTrip {
+  confirmation?: { state: 'AWAITING' | 'CONFIRMED' | 'AT_RISK'; label: string; detail: string } | null;
+  confirm_by?: string | null;
+  tracking?: 'LIVE' | 'STARTS_WHEN_DRIVER_SETS_OFF' | 'ENDED' | null;
   my_rating?: number | null; can_rate?: boolean;
   created_at?: string; transfer_type?: string | null; transfer_type_label?: string | null; patient_conditions?: {code:string;label:string}[];
   cancel_unavailable_reason?: string | null;
@@ -29,6 +33,9 @@ export interface MyTrip {
   estimated_minutes?: number | null; payment_path?: string | null; can_pay_online?: boolean;
   cancellation_terms?: { summary: string }; charge_kind?: string; fee_status?: string | null; fee_amount?: number | null; fee_review_note?: string | null;
   timeline?: { status: string | null; label: string; at: string }[];
+  /** Prepaid (paid online at booking). */
+  prepaid?: boolean; paid_amount?: number | null; cancel_charge?: number | null; cancel_reason?: string | null; refund_amount?: number | null; refund_status?: RefundStatus;
+  refunded_at?: string | null; refund_reference?: string | null;
 }
 export interface TripReceipt {
   trip_number: string; operator: string | null; operator_phone?: string | null; patient_name?: string | null;
@@ -41,6 +48,9 @@ export const MOBILITY: { code: string; label: string }[] = [
 ];
 export const newIdempotencyKey = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '');
 export const ambulanceOperatorsApi = async (vehicleType?: string): Promise<AmbulanceOperator[]> => (await apiClient.get('/ambulance/operators', { params: { vehicle_type: vehicleType || undefined } })).data;
+/** Operators near the pickup (nearest first, within 60 km), with each type's estimated fare for the route. */
+export const nearbyOperatorsApi = async (q: { lat: number; lng: number; km?: number | null; vehicle_type?: string }): Promise<AmbulanceOperator[]> =>
+  (await apiClient.get('/ambulance/operators', { params: { lat: q.lat, lng: q.lng, km: q.km ?? undefined, vehicle_type: q.vehicle_type || undefined } })).data;
 export const bookAmbulanceApi = async (body: Record<string, unknown>, key: string): Promise<MyTrip> => (await apiClient.post('/ambulance/trips', body, { headers: { 'Idempotency-Key': key } })).data;
 export const rateTripApi = async (id: string, rating: number, review: string, tags?: string[]): Promise<void> => { await apiClient.post(`/ambulance/trips/mine/${encodeURIComponent(id)}/rate`, { rating, review, tags }); };
 export const myTripsApi = async (): Promise<MyTrip[]> => (await apiClient.get('/ambulance/trips/mine')).data;
@@ -53,13 +63,17 @@ export const payTripApi = async (id: string, payment: { payment_method: string; 
 /** Road route + driving time between two pins; { available: false, reason } when routing is unavailable. */
 export interface RouteEstimate {
   available: boolean; reason?: string; km?: number; minutes?: number; estimated_fare?: number | null;
+  /** Upper end of the traffic-adjusted time range ("about 18–25 min"). */
+  minutes_high?: number;
   /** Polyline of [lat, lng] points, when the router returns one. */
   route?: [number, number][] | null; source?: string;
+  /** True when the distance is a straight-line estimate (no road route available). */
+  approx?: boolean;
 }
-export interface RouteQuery { pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; operator_partner_id?: string; vehicle_type?: string }
+export interface RouteQuery { pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; operator_partner_id?: string; vehicle_type?: string; /** Pickup time (ISO): traffic depends on the hour. */ at?: string }
 export const routeEstimateApi = async (q: RouteQuery): Promise<RouteEstimate> =>
   (await apiClient.get('/ambulance/route-estimate', { params: q })).data;
-export const ambulanceError = (e: any, fallback: string) => { const m = e?.response?.data?.message; return Array.isArray(m) ? m.join(' ') : m || fallback; };
+export const ambulanceError = (e: unknown, fallback: string) => { const m = (e as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message; return Array.isArray(m) ? m.join(' ') : m || fallback; };
 export const rupees = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `₹${Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 /** Same formula as the server: base covers the included km; whole km beyond; waiting per started 15 min. */
 export const estimate = (t: { base_fare: number; included_km: number; per_km: number; waiting_per_15_min: number }, km: number, waitMin = 0) =>
@@ -71,6 +85,7 @@ export interface UrgentRequest {
   operators_notified: number; dispatch_mode?: 'OPERATOR' | 'DRIVER'; expires_at: string; destination_hospital_name: string | null; trip_id: string | null; trip: MyTrip | null; can_cancel: boolean;
   /** What to show now, from the linked trip's current state (the stored status keeps the audit meaning). */
   outcome: 'SEARCHING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'UNANSWERED'; status_reason?: string | null;
+  paid_amount?: number | null; quoted_km?: number | null; drop_address?: string | null; refund_status?: RefundStatus; refund_amount?: number | null; cancel_charge?: number | null;
 }
 export const urgentRequestApi = async (body: Record<string, unknown>, key: string): Promise<UrgentRequest> => (await apiClient.post('/ambulance/urgent', body, { headers: { 'Idempotency-Key': key } })).data;
 export const myUrgentApi = async (id: string): Promise<UrgentRequest> => (await apiClient.get(`/ambulance/urgent/mine/${encodeURIComponent(id)}`)).data;
@@ -120,7 +135,7 @@ export const cancelScheduledApi = async (id: string): Promise<ScheduledBooking> 
 // Patient live tracking (only the patient's own trip). The server returns coordinates only when the position is fresh (LIVE).
 export interface DriverLocation {
   route?: { available: boolean; reason?: string; target?: string; coordinates?: [number,number][]; distance_km?: number; eta_minutes?: number; estimated_at?: string; source?: string };
-  available: boolean; state: 'LIVE' | 'STALE' | 'UNAVAILABLE' | 'SEARCHING' | 'ENDED' | 'NOT_TRACKED'; reason?: string; status: string; status_label?: string;
+  available: boolean; state: 'LIVE' | 'STALE' | 'UNAVAILABLE' | 'SEARCHING' | 'ENDED' | 'NOT_TRACKED' | 'NOT_STARTED'; reason?: string; status: string; status_label?: string;
   poll_seconds: number | null; pickup: { latitude: number; longitude: number } | null;
   latitude?: number; longitude?: number; accuracy_m?: number | null; at?: string; age_seconds?: number; last_update?: string | null;
 }
@@ -135,3 +150,39 @@ export const VEHICLE_CHOICES = [['PTA','Patient transport'],['BLS','Basic life s
 export const TRANSFER_CHOICES = [['DISCHARGE','Hospital discharge'],['HOSPITAL_TO_HOSPITAL','Hospital to hospital'],['DIALYSIS_REGULAR','Dialysis / regular appointments'],['LONG_DISTANCE','Long distance / outstation']] as const;
 export const CONDITION_CHOICES = [['CONSCIOUS','Conscious'],['BREATHING_DIFFICULTY','Breathing difficulty'],['BLEEDING','Bleeding'],['ACCIDENT','Accident / injury'],['CHEST_PAIN','Chest pain'],['UNCONSCIOUS','Unconscious'],['OTHER','Other']] as const;
 export const validateAmbulanceFile = (file: File | null) => file && (!['application/pdf','image/jpeg','image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) ? 'Choose a PDF, JPG or PNG up to 10 MB.' : null;
+
+// ── Prepaid bookings (2026-11-23): fixed fare paid online before dispatch ──
+export type RefundStatus = null | 'PENDING' | 'REFUNDED' | 'NONE' | 'NEEDS_SUPPORT';
+export interface AmbulancePolicy { version: string; title: string; payment: string; rules: { when: string; charge: string; refund: string }[]; refunds: string; never_more: string }
+export interface PrepaidQuote { km: number; minutes: number | null; minutes_high?: number | null; approx?: boolean; fare: Rates; amount: number; policy_version: string }
+export interface CancelPreview { charge: number; refund: number; paid: number; reason: string; rule: string }
+export const ambulancePolicyApi = async (): Promise<AmbulancePolicy> => (await apiClient.get('/ambulance/policy')).data;
+export const prepaidQuoteApi = async (q: { vehicle_type: string; pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; at?: string }): Promise<PrepaidQuote> =>
+  (await apiClient.get('/ambulance/quote', { params: q })).data;
+export const cancelPreviewApi = async (id: string): Promise<CancelPreview> => (await apiClient.get(`/ambulance/trips/mine/${encodeURIComponent(id)}/cancel-preview`)).data;
+/** Plain refund line after a cancellation; null when there is nothing to say. */
+export const refundText = (x: { refund_status?: RefundStatus; refund_amount?: number | null; cancel_charge?: number | null }) =>
+  x.refund_status === 'REFUNDED' ? `${rupees(x.refund_amount)} refunded to your original payment method${PAYMENTS_SIMULATED ? ' (test payment)' : ''}.`
+    : x.refund_status === 'PENDING' ? `${rupees(x.refund_amount)} refund started — back in 5–7 working days.`
+      : x.refund_status === 'NONE' ? `No refund (cancellation charge ${rupees(x.cancel_charge)}).`
+        : x.refund_status === 'NEEDS_SUPPORT' ? 'Vizito support is completing your refund.' : null;
+
+/**
+ * Where the money stands on a cancelled trip. A prepaid trip cancelled moments ago has no refund_status yet (the
+ * refund worker settles it shortly): that reads as a refund started for paid minus the cancellation charge.
+ */
+export type RefundState = 'REFUNDED' | 'PENDING' | 'NEEDS_SUPPORT' | 'NONE' | 'NOT_CHARGED';
+export interface RefundInfo { state: RefundState; paid: number; charge: number; amount: number }
+export const refundInfo = (t: Pick<MyTrip, 'prepaid' | 'paid_amount' | 'cancel_charge' | 'refund_amount' | 'refund_status'>): RefundInfo => {
+  const paid = Number(t.paid_amount || 0);
+  const charge = Math.min(paid, Math.max(0, Number(t.cancel_charge || 0)));
+  const amount = t.refund_amount !== null && t.refund_amount !== undefined ? Number(t.refund_amount) : Math.max(0, paid - charge);
+  if (!t.prepaid || paid <= 0) return { state: 'NOT_CHARGED', paid: 0, charge: 0, amount: 0 };
+  const state: RefundState = t.refund_status === 'REFUNDED' || t.refund_status === 'NEEDS_SUPPORT' || t.refund_status === 'NONE' ? t.refund_status
+    : amount <= 0 ? 'NONE' : 'PENDING';
+  return { state, paid, charge, amount };
+};
+/** Short chip for a cancelled trip in the list. */
+export const refundChip = (i: RefundInfo) =>
+  i.state === 'REFUNDED' ? `Refunded ${rupees(i.amount)}` : i.state === 'PENDING' ? 'Refund in progress'
+    : i.state === 'NEEDS_SUPPORT' ? 'Refund with support' : i.state === 'NONE' ? 'Charge kept' : 'Not charged';

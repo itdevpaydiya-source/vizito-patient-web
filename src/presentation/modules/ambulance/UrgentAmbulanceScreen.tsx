@@ -1,35 +1,36 @@
-import ThemedSelect from '../../components/forms/ThemedSelect';
-import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Link,useSearchParams} from 'react-router-dom';
-import {ambulanceError,cancelUrgentApi,myUrgentApi,newIdempotencyKey,urgentAvailableApi,urgentRequestApi,scheduledQuoteApi,VEHICLE_CHOICES,CONDITION_CHOICES,ratesText,rupees,type UrgentRequest,type ScheduledQuote} from '../../../services/ambulanceHelper';
-import PickupPicker,{type Pickup} from './PickupPicker';
-import {Crumb,Steps,Footer,PatientChoice,SavedAddresses,VehicleChoices,ErrorBox,Destination} from './JourneyParts';
-import {trackingSubtitle,trackingTitle} from './TrackingDetails';
-import UrgentTripLive from './UrgentTripLive';
-import { useAmbulanceSocket } from './useAmbulanceSocket';
-export default function UrgentAmbulanceScreen(){
- const [params,setParams]=useSearchParams(),[enabled,setEnabled]=useState<boolean|null>(null),[error,setError]=useState<string|null>(null);
- const load=()=>{setError(null);urgentAvailableApi().then(r=>setEnabled(r.enabled)).catch(e=>setError(ambulanceError(e,'Could not load urgent ambulance availability.')))};useEffect(load,[]);
- return <div className="aj"><Crumb label="Request ambulance"/><div className="form"><h1>Request an ambulance</h1><p className="muted">For a life-threatening emergency, <a href="tel:108">call 108</a> first.</p>{params.get('open')?<RequestStatus id={params.get('open')!}/>:enabled?<RequestForm onSent={id=>setParams({open:id})}/>:<section className="panel"><p>{enabled===null?'Loading ambulance availability...':'Urgent ambulance requests are unavailable right now.'}</p><a href="tel:108" className="button danger">Call 108</a><ErrorBox error={error} retry={load}/></section>}</div></div>
-}
-function RequestForm({onSent}:{onSent:(id:string)=>void}){
- const [step,setStep]=useState(0),[pick,setPick]=useState<Pickup|null>(null),[confirmed,setConfirmed]=useState(false),[f,setF]=useState({forWho:'',patientName:'Myself',phone:'',address:'',landmark:'',mobility:'STRETCHER',type:'',hospital:'',hospitalId:''}),[conditions,setConditions]=useState<string[]>([]),[quotes,setQuotes]=useState<ScheduledQuote[]>([]),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false);const key=useMemo(newIdempotencyKey,[]);
- useEffect(()=>{Promise.all(VEHICLE_CHOICES.map(async([code])=>{try{return await scheduledQuoteApi({vehicle_type:code})}catch{return {vehicle_type:code,available:false,reason:'Could not load rates.'}}})).then(setQuotes)},[]);
- const set=(p:Partial<typeof f>)=>setF(x=>({...x,...p})),q=quotes.find(q=>q.vehicle_type===f.type),bases=quotes.flatMap(q=>q.available&&q.quote?[q.quote.base_fare]:[]),range=bases.length?`${rupees(Math.min(...bases))} - ${rupees(Math.max(...bases))}`:undefined;
- const next=()=>{setError(null);if(f.forWho==='__choose__'){setError('Choose the linked patient who needs the ambulance.');return;}if(step===0&&((!pick||!confirmed)&&f.address.trim().length<10)){setError('Confirm the pickup pin or enter a full pickup address.');return}setStep(x=>x+1);document.querySelector('main')?.scrollTo(0,0)};
- const send=async()=>{setBusy(true);setError(null);try{const r=await urgentRequestApi({contact_phone:f.phone,family_member_id:f.forWho||undefined,pickup_address:f.address,landmark:f.landmark||undefined,mobility:f.mobility,vehicle_type:f.type,patient_conditions:conditions,destination_hospital_partner_id:f.hospitalId||undefined,...(pick&&confirmed?{latitude:pick.lat,longitude:pick.lng,pickup_source:pick.source,pickup_confirmed:true,accuracy_m:pick.accuracy}: {})},key);onSent(r.id)}catch(e){setError(ambulanceError(e,'Could not send request. Call 108.'))}finally{setBusy(false)}};
- return <><Steps step={step}/><section className="panel">{step===0?<><PickupPicker value={pick} confirmed={confirmed} onChange={p=>{setPick(p);setConfirmed(false)}} onConfirm={setConfirmed} onUseAddress={address=>set({address:address.slice(0,300)})}/><div className="mt-5"><SavedAddresses onSelect={(address,p)=>{set({address:address.slice(0,300)});setPick(p);setConfirmed(false)}}/></div><label className="field">Pickup address<textarea aria-label="Pickup address" value={f.address} maxLength={300} onChange={e=>set({address:e.target.value})} placeholder="House, street, area, city"/></label><label className="field">Landmark / pickup instructions (optional)<textarea aria-label="Landmark / pickup instructions" value={f.landmark} maxLength={200} onChange={e=>set({landmark:e.target.value})} placeholder="e.g. Main gate, call when reached"/><span className="counter">{f.landmark.length}/200</span></label><PatientChoice value={f.forWho} onChange={forWho=>set({forWho})} phone={f.phone} onPhone={phone=>set({phone})} onName={patientName=>set({patientName})}/><h3>Patient condition</h3><div className="choices">{CONDITION_CHOICES.map(([code,label])=><button key={code} aria-pressed={conditions.includes(code)} className={`choice ${conditions.includes(code)?'selected':''}`} onClick={()=>setConditions(c=>c.includes(code)?c.filter(x=>x!==code):[...c.filter(x=>!(code==='CONSCIOUS'&&x==='UNCONSCIOUS')&&!(code==='UNCONSCIOUS'&&x==='CONSCIOUS')),code])}>{label}</button>)}</div></>:step===1?<><VehicleChoices value={f.type} onChange={type=>set({type})} quotes={quotes} onQuotes={setQuotes}/><label className="field">Patient needs oxygen<ThemedSelect aria-label="Patient needs oxygen" value={f.mobility==='OXYGEN'?'yes':'no'} onChange={e=>set({mobility:e.target.value==='yes'?'OXYGEN':'STRETCHER'})}><option value="no">No</option><option value="yes">Yes</option></ThemedSelect></label><Destination value={f.hospital} onChange={(hospital,hospitalId)=>set({hospital,hospitalId:hospitalId||''})}/><p className="muted">A destination is optional for an urgent request. The crew can confirm it with you.</p></>:<><h2>Review & pay</h2><dl className="details"><dt>Pickup</dt><dd>{f.address||'Confirmed map pin'}</dd><dt>Patient</dt><dd>{f.patientName}</dd><dt>Conditions</dt><dd>{conditions.map(c=>CONDITION_CHOICES.find(([code])=>code===c)?.[1]).join(', ')||'None selected'}</dd><dt>Vehicle</dt><dd>{VEHICLE_CHOICES.find(([c])=>c===f.type)?.[1]}</dd><dt>Oxygen</dt><dd>{f.mobility==='OXYGEN'?'Required':'Not selected'}</dd><dt>Crew will call</dt><dd>{f.phone}</dd><dt>Destination</dt><dd>{f.hospital||'Confirm with the crew'}</dd></dl>{q?.quote&&<div className="summary"><b>Maximum rates</b><p>{ratesText(q.quote)}</p>{q.terms?.map(t=><p className="muted" key={t}>{t}</p>)}</div>}<h3 className="mt-5">Pay after the trip</h3><p>Pay after the trip: online in the app or cash to the driver.</p><small>Online payment is shown when available for your completed trip.</small><label className="field">Phone the crew will call<input aria-label="Review phone" type="tel" value={f.phone} onChange={e=>set({phone:e.target.value})}/></label></>}
- <ErrorBox error={error}/>{step>0&&<button className="link" onClick={()=>setStep(s=>s-1)}>Back</button>}</section><Footer label={step===0?'Estimated fare':'Maximum base fare'} value={step===0?range:q?.quote?rupees(q.quote.base_fare):undefined} note={step===0?(range?'to be confirmed after vehicle selection':'Fare shown after vehicle selection'):'Actual distance and waiting determine your final fare'} next={busy?'Sending...':step===0?'Continue to vehicle type':step===1?'Continue to review':'Request ambulance now'} onNext={step<2?next:send} disabled={busy||(step===1&&!q?.available)||(step===2&&f.phone.replace(/\D/g,'').length<10)}/></>
-}
-function RequestStatus({id}:{id:string}){
- const [r,setR]=useState<UrgentRequest|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false);
- const load=useCallback(()=>{myUrgentApi(id).then(x=>{setR(x);setError(null)}).catch(e=>setError(ambulanceError(e,'Could not load request.')))},[id]);
- // Refresh every 5 s (same as the track page) until the request reaches a final state.
- const final=!!r&&['COMPLETED','CANCELLED','UNANSWERED'].includes(r.outcome);useEffect(load,[load]);
- // Realtime push (trip.status / presence for this trip) refreshes at once; polling slows to 15 s while the socket is up.
- const live=useAmbulanceSocket({'trip.status':()=>load()},{tripId:r?.trip_id||null,enabled:!final});useEffect(()=>{if(final)return;const t=setInterval(load,live&&r?.trip_id?15000:5000);return()=>clearInterval(t)},[load,final,live,r?.trip_id]);
- // Once a driver/operator has the trip, the card follows the trip's own status with the track page's wording.
- const trip=r?.trip&&r.outcome!=='SEARCHING'?r.trip:null,noShow=trip?.charge_kind==='NO_SHOW_FEE';
- const badge=!r?'':!trip?r.status_label:noShow?'No-show':trip.status_label,title=!r?'':r.outcome==='SEARCHING'?'Finding your ambulance':r.outcome==='UNANSWERED'?'No ambulance available nearby':!trip||r.outcome==='CANCELLED'?(noShow?'Patient not found at pickup':r.status_label):trackingTitle(trip.status,trip.status_label);
- return <section className="panel" aria-label="Request status">{!r?<p>Loading request...</p>:<><span className={`chip ${r.outcome==='SEARCHING'?'waiting':r.outcome==='CANCELLED'?'cancelled':''}`} role="status">{badge}</span><h2 className="status-title">{title}</h2>{trip&&r.outcome!=='CANCELLED'&&<p>{trackingSubtitle(trip.status)}</p>}{r.outcome==='CANCELLED'&&r.status_reason&&<p className="muted">{r.status_reason}</p>}{trip&&<UrgentTripLive trip={trip}/>}<p>{r.request_number}</p><p>{r.pickup_address}</p>{r.outcome==='SEARCHING'&&<p className="muted">Awaiting driver acceptance. Your trip is confirmed only when a driver accepts.</p>}{r.trip_id&&<Link to={`/ambulance-trips?open=${r.trip_id}`} className="button">{r.outcome==='COMPLETED'?'View completed trip & receipt':'Track your ambulance'}</Link>}{['UNANSWERED','CANCELLED'].includes(r.outcome)&&<div className="choices"><a className="button danger" href="tel:108">Call 108</a><Link className="button secondary" to="/urgent-ambulance">Retry request</Link></div>}{r.can_cancel&&<button className="button danger" disabled={busy} onClick={async()=>{setBusy(true);try{setR(await cancelUrgentApi(id))}catch(e){setError(ambulanceError(e,'Could not cancel request.'))}finally{setBusy(false)}}}>Cancel request</button>}<p><Link to="/help">Contact support</Link></p></>}<ErrorBox error={error} retry={load}/></section>
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ambulanceError, urgentAvailableApi } from '../../../services/ambulanceHelper';
+import { Crumb } from './JourneyParts';
+import ScheduledBookingForm from './ScheduledBookingForm';
+import UrgentRequestStatus from './urgent/UrgentRequestStatus';
+import './urgent/urgent.css';
+
+// Urgent ambulance: one screen to request (pickup, patient state, ambulance, contact), then the live status.
+// Dispatch, polling and cancel logic live in the two child components, unchanged.
+export default function UrgentAmbulanceScreen() {
+  const [params, setParams] = useSearchParams();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => { setError(null); urgentAvailableApi().then((r) => setEnabled(r.enabled)).catch((e) => setError(ambulanceError(e, 'Could not load urgent ambulance availability.'))); };
+  useEffect(() => { void Promise.resolve().then(load); }, []);
+  const open = params.get('open');
+  return (
+    <div className="aj ur">
+      <Crumb label="Request ambulance" />
+      <header className="ur-head">
+        <div>
+          <h1>Request an ambulance</h1>
+        </div>
+      </header>
+      {open ? <UrgentRequestStatus id={open} />
+        : enabled ? <ScheduledBookingForm mode="urgent" onSent={(id) => setParams({ open: id })} />
+        : (
+          <section className="ur-card" aria-label="Availability">
+            {error ? <p className="ur-err" role="alert">{error} <button type="button" onClick={load}>Retry</button></p>
+              : <p className="ur-hint" role="status">{enabled === null ? 'Checking ambulance availability…' : 'Urgent ambulance requests are unavailable right now.'}</p>}
+          </section>
+        )}
+    </div>
+  );
 }

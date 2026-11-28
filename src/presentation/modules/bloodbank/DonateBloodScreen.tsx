@@ -9,7 +9,7 @@ import {
   useBloodBankLogos,
 } from "./BloodVisuals";
 import { useCallback, useEffect, useState } from "react";
-import { Award, HeartHandshake, MapPin, RotateCcw, X } from "lucide-react";
+import { Award, CloudOff, HeartHandshake, MapPin, RotateCcw, X } from "lucide-react";
 import {
   bloodError,
   bloodReferenceApi,
@@ -112,9 +112,10 @@ const DonateBloodScreen = () => {
     : null;
   const eligibility = [
     "Age between 18-65 years",
-    "Weight 50 kg or more",
+    // Same values the blood bank screens against (critique #19).
+    "Weight 45 kg or more",
     gapDays === null
-      ? "I have not donated in the last 90 days"
+      ? "I have not donated in the last 90 days (men) / 120 days (women)"
       : `Last recorded donation: ${new Date(lastDonation!).toLocaleDateString("en-IN")} (${gapDays} days ago)`,
     "No fever, infection or major illness in the last 14 days",
     "No long-term medication requiring donation review (for example, blood thinners)",
@@ -187,7 +188,8 @@ const DonateBloodScreen = () => {
           </div>
         )}
       </section>
-      {error && (
+      {/* Action errors (booking, certificate) show inline; a failed page load gets the card below. */}
+      {error && me && (
         <p role="alert" className="text-sm font-semibold text-rose-700">
           {error}
         </p>
@@ -199,12 +201,16 @@ const DonateBloodScreen = () => {
       )}
       {!me ? (
         error ? (
-          <button
-            onClick={load}
-            className="inline-flex items-center gap-1 text-sm font-bold"
-          >
-            <RotateCcw className="w-4 h-4" /> Retry
-          </button>
+          <section role="alert" className="bb-card bb-load-error">
+            <span className="bb-load-error-icon" aria-hidden><CloudOff className="w-5 h-5" /></span>
+            <div className="bb-load-error-text">
+              <h2>Couldn’t load donation camps right now.</h2>
+              <p>Check your connection and try again. The eligibility checklist above still applies.</p>
+            </div>
+            <button type="button" onClick={load} className="bb-btn bb-load-error-retry">
+              <RotateCcw className="w-4 h-4" aria-hidden /> Try again
+            </button>
+          </section>
         ) : (
           <p className="text-sm text-slate-400">Loading…</p>
         )

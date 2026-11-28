@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Ambulance, CalendarDays, ChevronRight, PhoneCall, ShieldCheck, Zap } from 'lucide-react';
+import { Ambulance, CalendarDays, ChevronRight, ShieldCheck, Zap } from 'lucide-react';
 import LocationBar from '../../components/location/LocationBar';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import { ambulanceError, myTripsApi, scheduledAvailableApi, TRANSFER_CHOICES, rupees, type MyTrip, type ScheduledAvailability } from '../../../services/ambulanceHelper';
@@ -8,7 +8,9 @@ import { useSearchArea } from '../../../services/location';
 import ScheduledBookingForm from './ScheduledBookingForm';
 import { dateText } from './JourneyParts';
 import { destinationAddress } from './TrackingDetails';
-import { ActionCard, AmbCrumb, Call108, CtaButton, CtaLink, ErrorNote, Kicker, LoadingBlock, StateCard, StatusPill, AMB_HERO_IMAGE } from './AmbulanceV2Parts';
+import { ActionCard, AmbCrumb, CtaButton, CtaLink, ErrorNote, Kicker, LoadingBlock, StateCard, StatusPill, AMB_HERO_IMAGE } from './AmbulanceV2Parts';
+
+const SHOW_EVENT_STANDBY = false;
 
 export default function BookAmbulanceScreen() {
   const [params, setParams] = useSearchParams();
@@ -49,15 +51,6 @@ export default function BookAmbulanceScreen() {
     <div className="amb2 aj">
       <AmbCrumb />
 
-      <div className="amb2-alert" role="region" aria-label="Medical emergency">
-        <span className="amb2-alert-icon"><PhoneCall aria-hidden="true" /></span>
-        <div className="amb2-alert-copy">
-          <b>Life-threatening? Call 108 now</b>
-          <p>For medical emergencies (accidents, heart attack, stroke, breathing difficulty).</p>
-        </div>
-        <Call108 />
-      </div>
-
       <section className="amb2-hero" aria-labelledby="amb2-home-title">
         <div className="amb2-hero-copy">
           <Kicker icon={Ambulance}>Ambulance services{area ? ` in ${area.label}` : ''}</Kicker>
@@ -80,14 +73,14 @@ export default function BookAmbulanceScreen() {
             ? <><ErrorNote error={infoError} onRetry={loadInfo} /><span className="amb2-action-cta amb2-action-cta--disabled">Schedule ambulance</span></>
             : info === null
               ? <span className="amb2-action-cta amb2-action-cta--disabled" role="status">Checking availability…</span>
-              : info.enabled
-                ? <CtaLink to="/book-ambulance?transfer=DISCHARGE">Schedule ambulance</CtaLink>
-                : <div className="amb2-action-unavailable" role="status"><b>Scheduled booking is not open right now.</b><span>Contact support to arrange a planned transfer.</span><Link className="amb2-link" to="/help">Contact support</Link></div>}
+              // Both models book here: driver dispatch (enabled) or the operator the patient chooses (Owner-managed).
+              : <CtaLink to="/book-ambulance?transfer=DISCHARGE">Schedule ambulance</CtaLink>}
         </ActionCard>
 
-        <ActionCard tone="event" icon={ShieldCheck} title="Event standby" text="For events, workplaces and on-site medical support.">
+        {/* Event standby is hidden for now (Ravi 2026-11-24); flip SHOW_EVENT_STANDBY to bring it back. */}
+        {SHOW_EVENT_STANDBY && <ActionCard tone="event" icon={ShieldCheck} title="Event standby" text="For events, workplaces and on-site medical support.">
           <CtaButton onClick={() => setEventOpen(true)}>Request for event</CtaButton>
-        </ActionCard>
+        </ActionCard>}
       </div>
 
       <section className="amb2-card amb2-trips" aria-labelledby="amb2-recent-title">
@@ -105,24 +98,38 @@ export default function BookAmbulanceScreen() {
             ? <StateCard title="Your trips could not be loaded" text={tripsError} onRetry={loadTrips} />
             : trips && trips.length === 0
               ? <StateCard title="No ambulance trips yet" text="When you request or complete an ambulance trip, it will appear here." action={<Link className="amb2-btn amb2-btn--outline amb2-btn--sm" to="/book-ambulance?transfer=DISCHARGE">Schedule an ambulance</Link>} />
-              : <>
-                <div className="amb2-trip-head" aria-hidden="true">
-                  <span>Date &amp; time</span><span>Route</span><span>Status</span><span>Ambulance</span><span>Fare</span><span />
-                </div>
-                {trips!.slice(0, 3).map(trip => (
-                  <Link className="amb2-trip-row" key={trip.id} to={`/ambulance-trips?open=${encodeURIComponent(trip.id)}`}>
-                    <span className="amb2-trip-when"><b>{dateText(trip.scheduled_at)}</b><small>{trip.trip_number}</small></span>
-                    <span className="amb2-trip-route">
-                      <b><Ambulance size={13} aria-hidden="true" /><span>{trip.pickup_address}</span></b>
-                      <small><ChevronRight size={12} aria-hidden="true" /><span>{destinationAddress(trip.drop_address)}</span></small>
-                    </span>
-                    <span><StatusPill status={trip.status} label={trip.status_label} /></span>
-                    <span className="amb2-trip-service">{trip.vehicle_type_label}{trip.is_urgent && <small>Emergency</small>}</span>
-                    <span className="amb2-trip-fare">{['CANCELLED', 'DECLINED', 'EXPIRED'].includes(trip.status) ? '—' : trip.final_fare !== null && trip.final_fare !== undefined ? rupees(trip.final_fare) : trip.estimated_fare !== null && trip.estimated_fare !== undefined ? `${rupees(trip.estimated_fare)} est.` : 'After trip'}</span>
-                    <span className="amb2-trip-action">View details<ChevronRight size={13} aria-hidden="true" /></span>
-                  </Link>
-                ))}
-              </>}
+              : <ul className="amb2-tlist">
+                {trips!.slice(0, 3).map(trip => {
+                  const d = trip.scheduled_at ? new Date(trip.scheduled_at) : null;
+                  const valid = d && !Number.isNaN(d.getTime());
+                  const noFare = ['CANCELLED', 'DECLINED', 'EXPIRED'].includes(trip.status);
+                  const fare = noFare ? null : trip.final_fare != null ? rupees(trip.final_fare) : trip.estimated_fare != null ? `${rupees(trip.estimated_fare)} est.` : 'After trip';
+                  return (
+                    <li key={trip.id}>
+                      <Link className="amb2-tcard" to={`/ambulance-trips?open=${encodeURIComponent(trip.id)}`} aria-label={`Trip ${trip.trip_number}, ${dateText(trip.scheduled_at)}, ${trip.status_label}. View details`}>
+                        <span className="amb2-tcard-date" aria-hidden="true">
+                          {valid
+                            ? <><small>{d!.toLocaleString('en-IN', { month: 'short' })}</small><b>{d!.getDate()}</b><em>{d!.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</em></>
+                            : <b>—</b>}
+                        </span>
+                        <span className="amb2-tcard-route">
+                          <span className="amb2-tcard-stop amb2-tcard-stop--from"><i /><span>{trip.pickup_address}</span></span>
+                          <span className="amb2-tcard-stop amb2-tcard-stop--to"><i /><span>{destinationAddress(trip.drop_address)}</span></span>
+                        </span>
+                        <span className="amb2-tcard-meta">
+                          <span className="amb2-tcard-vehicle"><Ambulance size={13} aria-hidden="true" />{trip.vehicle_type_label}{trip.is_urgent && <small>Emergency</small>}</span>
+                          <span className="amb2-tcard-id">{trip.trip_number}</span>
+                        </span>
+                        <span className="amb2-tcard-end">
+                          <StatusPill status={trip.status} label={trip.status_label} />
+                          <span className={`amb2-tcard-fare${fare ? '' : ' is-empty'}`}>{fare ?? 'No charge'}</span>
+                        </span>
+                        <span className="amb2-tcard-go" aria-hidden="true"><ChevronRight size={16} /></span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>}
       </section>
 
       {eventOpen && (
@@ -133,7 +140,6 @@ export default function BookAmbulanceScreen() {
         >
           <p>Event standby is arranged by the Vizito support team so a verified operator and ambulance can be reserved for your event.</p>
           <p className="amb2-muted">It cannot be booked instantly in the app yet. Share the event date, venue, timings and expected number of people with support.</p>
-          <p className="amb2-muted">For a life-threatening emergency, call 108.</p>
         </VizitoDialog>
       )}
     </div>

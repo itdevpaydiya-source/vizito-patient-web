@@ -7,7 +7,9 @@ import './Sidebar.css';
 interface SidebarProps {isOpen?:boolean;onClose?:()=>void}
 export function sidebarDestination(path:string){
  if(path==='/ambulance-trips'||path.startsWith('/ambulance-trips/'))return '/book-ambulance';
- if(['/bookings','/lab-bookings','/my-consultations','/appointments','/ambulance-trips','/blood-requests'].some(p=>path===p||path.startsWith(p+'/')))return '/bookings';
+ // Blood requests live under the Blood menu (critique #13), like find/request/donate.
+ if(['/find-blood','/request-blood','/donate-blood','/blood-requests'].some(p=>path===p||path.startsWith(p+'/')))return '/find-blood';
+ if(['/bookings','/lab-bookings','/my-consultations','/appointments','/ambulance-trips'].some(p=>path===p||path.startsWith(p+'/')))return '/bookings';
  if(path.startsWith('/pharmacy-orders'))return '/pharmacy-orders/new';
  if(path.startsWith('/equipment-rental/orders'))return '/bookings';
  if(path.startsWith('/equipment-rental'))return '/equipment-rental';

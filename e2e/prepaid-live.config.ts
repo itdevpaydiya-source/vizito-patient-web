@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: '.', testMatch: 'prepaid-live.spec.ts', timeout: 420000, workers: 1, retries: 0, reporter: 'list', outputDir: '../artifacts/prepaid-ambulance-live/test-results', use: { baseURL: 'http://localhost:5174', headless: true, viewport: { width: 1280, height: 900 }, actionTimeout: 30000, trace: 'retain-on-failure', screenshot: 'only-on-failure' } });

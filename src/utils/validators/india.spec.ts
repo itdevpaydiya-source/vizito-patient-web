@@ -112,7 +112,7 @@ describe('Indian Validators (VALIDATION_RULES.md single source of truth)', () =>
     it('rejects invalid numbers', () => {
       expect(validateEmergencyNumber('999').ok).toBe(false);
       expect(validateEmergencyNumber('999').message).toBe(
-        'Enter 108 / 112 or a valid phone number.'
+        'Enter a valid phone number.'
       );
     });
   });

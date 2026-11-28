@@ -13,6 +13,7 @@ import {
   createBloodRequestApi,
   bloodError,
   newIdempotencyKey,
+  splitCentreKey,
   type BloodReference,
   type BloodGridCentre,
   type BloodQuote,
@@ -65,7 +66,9 @@ export default function RequestBloodScreen() {
     [busy, setBusy] = useState(false),
     [step, setStep] = useState(0),
     [created, setCreated] = useState<MyBloodRequest | null>(null),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    // Field-level errors from the browser's own validation (same rules, shown under each field).
+    [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   const attempt = useMemo(
     () => newIdempotencyKey(),
     [
@@ -94,7 +97,11 @@ export default function RequestBloodScreen() {
         if (!alive) return;
         setRef(r);
         setBanks(g.centres);
-        setBankId((current) => current || g.centres.find((centre) => centre.any_in_stock)?.partner_id || g.centres[0]?.partner_id || "");
+        setBankId((current) => {
+          // An old link may carry only the bank id: use that bank's first listed (main) centre.
+          const linked = current && !current.includes(":") ? g.centres.find((c) => c.partner_id === current) : undefined;
+          return linked ? linked.centre_key : current || g.centres.find((centre) => centre.any_in_stock)?.centre_key || g.centres[0]?.centre_key || "";
+        });
         setProfile(p);
         setComponent((c) => c || r.components[0]?.code || "");
         if (p) {
@@ -123,7 +130,7 @@ export default function RequestBloodScreen() {
     let alive = true;
     setQuote(null);
     bloodQuoteApi({
-      bloodbank_partner_id: bankId,
+      bloodbank_partner_id: splitCentreKey(bankId).bloodbank_partner_id,
       component_code: component,
       quantity,
     })
@@ -165,7 +172,7 @@ export default function RequestBloodScreen() {
       : who === "Family member"
         ? member?.gender
         : profile?.gender;
-  const bank = banks.find((b) => b.partner_id === bankId);
+  const bank = banks.find((b) => b.centre_key === bankId);
   const upload = async (file?: File) => {
     if (!file) return;
     if (
@@ -220,7 +227,7 @@ export default function RequestBloodScreen() {
     try {
       const r = await createBloodRequestApi(
         {
-          bloodbank_partner_id: bankId,
+          ...splitCentreKey(bankId),
           requisition_id: requisition?.id,
           family_member_id: who === "Family member" ? familyId : undefined,
           recipient:
@@ -258,13 +265,28 @@ export default function RequestBloodScreen() {
       setBusy(false);
     }
   };
+  // Required marker and the error under a field; an error hides as soon as the field is filled.
+  const fieldVal: Record<string, unknown> = {
+    family: familyId, name, age: who === "Other" ? recipient.age : age, gender: who === "Other" ? recipient.gender : gender,
+    group, component, hospital, doctor, date: planned, time: plannedTime, reason: reason.trim().length >= 5 ? reason : "",
+  };
+  const req = <span className="bb-req" aria-hidden="true">*</span>;
+  const err = (k: string) => (fieldErr[k] && !fieldVal[k] ? <small className="bb-field-err">{fieldErr[k]}</small> : null);
+  const onInvalid = (e: React.FormEvent<HTMLFormElement>) => {
+    const t = e.target as HTMLInputElement;
+    const k = t.closest<HTMLElement>("[data-f]")?.dataset.f;
+    if (!k) return;
+    e.preventDefault(); // the message shows under the field instead of the browser bubble
+    if (!document.activeElement?.closest("[data-f]")?.querySelector(":invalid")) t.focus(); // first invalid field gets focus
+    setFieldErr((f) => ({ ...f, [k]: t.validationMessage || "Fill in this field." }));
+  };
   return (
     <div className="bb-page bb-request bb-request-v2 bb-stack" style={{ maxWidth: 1100 }}>
       <nav className="bb-crumb">
         <Link to="/dashboard">Dashboard</Link> ›{" "}
         <Link to="/find-blood">Blood Bank</Link> › Request Blood
       </nav>
-      <h1>{bank ? `Request blood from ${bank.name}` : "Request blood"}</h1><BookingForChip family={family} value={who==='Family member'?familyId:''} onChange={v=>{setFamilyId(v);setWho(v?'Family member':'Myself');}}/>
+      <h1>Request blood</h1><BookingForChip family={family} value={who==='Family member'?familyId:''} onChange={v=>{setFamilyId(v);setWho(v?'Family member':'Myself');}}/>
       <ol className="bb-steps">
         {["Details", "Review & pay", "Confirmation"].map((s, i) => (
           <li key={s} aria-current={step === i ? "step" : undefined}>
@@ -311,7 +333,8 @@ export default function RequestBloodScreen() {
             <div className="bb-row">
               <h2>Selected blood bank</h2>
               <button
-                className="bb-link"
+                type="button"
+                className="bb-btn bb-change-bank"
                 onClick={() => setChanging((c) => !c)}
               >
                 Change
@@ -321,11 +344,8 @@ export default function RequestBloodScreen() {
               <div className="bb-bank">
                 <BankMark name={bank.name} src={logos[bank.partner_id]} />
                 <div>
-                  <h3>{bank.name}</h3>
-                  <p className="bb-muted">
-                    {bank.address || "Address not provided"} · Licence No.{" "}
-                    {bank.licence_number || "Not provided"}
-                  </p>
+                  <h3 title={`Licence No. ${bank.licence_number || "Not provided"}`}>{bank.name}</h3>
+                  <p className="bb-muted">{bank.address || "Address not provided"}</p>
                   {bank.is_24x7 && <span className="bb-badge">24 × 7</span>}
                   {bank.any_in_stock && <span className="bb-badge">Nearest centre with stock</span>}
                 </div>
@@ -347,7 +367,7 @@ export default function RequestBloodScreen() {
                 >
                   <option value="">Choose bank</option>
                   {banks.map((b) => (
-                    <option key={b.partner_id} value={b.partner_id}>
+                    <option key={b.centre_key} value={b.centre_key}>
                       {b.name}
                     </option>
                   ))}
@@ -356,7 +376,7 @@ export default function RequestBloodScreen() {
             )}
           </section>
           {step === 0 ? (
-            <form className="bb-stack bb-request-form-grid" onSubmit={review}>
+            <form className="bb-stack bb-request-form-grid" onSubmit={review} onInvalidCapture={onInvalid}>
               <section className="bb-card bb-stack">
                 <h2>Who is this request for?</h2>
                 <div className="bb-chips bb-recipient-options">
@@ -376,8 +396,8 @@ export default function RequestBloodScreen() {
                   ))}
                 </div>
                 {who === "Family member" && (
-                  <label>
-                    Family member
+                  <label data-f="family">
+                    <span>Family member {req}</span>
                     <ThemedSelect
                       required
                       aria-label="Family member"
@@ -394,12 +414,13 @@ export default function RequestBloodScreen() {
                         </option>
                       ))}
                     </ThemedSelect>
+                    {err("family")}
                   </label>
                 )}
                 <h2>Patient details</h2>
                 <div className="bb-fields bb-patient-fields">
-                  <label>
-                    Patient name
+                  <label data-f="name">
+                    <span>Patient name {req}</span>
                     <input
                       required
                       aria-label="Patient name"
@@ -409,9 +430,10 @@ export default function RequestBloodScreen() {
                         setRecipient({ ...recipient, name: e.target.value })
                       }
                     />
+                    {err("name")}
                   </label>
-                  <label>
-                    Age
+                  <label data-f="age">
+                    <span>Age {who === "Other" && req}</span>
                     <input
                       required={who === "Other"}
                       type="number"
@@ -425,9 +447,10 @@ export default function RequestBloodScreen() {
                         setRecipient({ ...recipient, age: e.target.value })
                       }
                     />
+                    {err("age")}
                   </label>
-                  <label>
-                    Gender
+                  <label data-f="gender">
+                    <span>Gender {who === "Other" && req}</span>
                     {who === "Other" ? (
                       <ThemedSelect
                         required
@@ -449,9 +472,10 @@ export default function RequestBloodScreen() {
                         value={gender || "Not recorded"}
                       />
                     )}
+                    {err("gender")}
                   </label>
-                  <label>
-                    Blood group
+                  <label data-f="group">
+                    <span>Blood group {req}</span>
                     <ThemedSelect
                       required
                       aria-label="Blood group"
@@ -463,9 +487,10 @@ export default function RequestBloodScreen() {
                         <option key={g.code}>{g.code}</option>
                       ))}
                     </ThemedSelect>
+                    {err("group")}
                   </label>
-                  <label>
-                    Component required
+                  <label data-f="component">
+                    <span>Component required {req}</span>
                     <ThemedSelect
                       required
                       aria-label="Component required"
@@ -478,9 +503,10 @@ export default function RequestBloodScreen() {
                         </option>
                       ))}
                     </ThemedSelect>
+                    {err("component")}
                   </label>
-                  <label>
-                    Hospital admitted at
+                  <label data-f="hospital">
+                    <span>Hospital admitted at {req}</span>
                     <input
                       required
                       aria-label="Hospital admitted at"
@@ -488,9 +514,10 @@ export default function RequestBloodScreen() {
                       onChange={(e) => setHospital(e.target.value)}
                       maxLength={200}
                     />
+                    {err("hospital")}
                   </label>
-                  <label>
-                    Doctor’s name
+                  <label data-f="doctor">
+                    <span>Doctor’s name {req}</span>
                     <input
                       required
                       aria-label="Doctor's name"
@@ -498,6 +525,7 @@ export default function RequestBloodScreen() {
                       onChange={(e) => setDoctor(e.target.value)}
                       maxLength={120}
                     />
+                    {err("doctor")}
                   </label>
                   <label>
                     Doctor’s phone <small>(optional)</small>
@@ -577,8 +605,8 @@ export default function RequestBloodScreen() {
                 </div>
                 <h3>Needed by</h3>
                 <div className="bb-fields">
-                  <label>Date<input required type="date" min={new Date().toLocaleDateString("en-CA")} max={new Date(Date.now()+30*86400000).toLocaleDateString("en-CA")} value={planned} onChange={e=>setPlanned(e.target.value)}/></label>
-                  <label>Time<input required type="time" value={plannedTime} onChange={e=>setPlannedTime(e.target.value)}/></label>
+                  <label data-f="date"><span>Date {req}</span><input required type="date" min={new Date().toLocaleDateString("en-CA")} max={new Date(Date.now()+30*86400000).toLocaleDateString("en-CA")} value={planned} onChange={e=>setPlanned(e.target.value)}/>{err("date")}</label>
+                  <label data-f="time"><span>Time {req}</span><input required type="time" value={plannedTime} onChange={e=>setPlannedTime(e.target.value)}/>{err("time")}</label>
                 </div>
                 <h3>Urgency</h3>
                 <div className="bb-chips">
@@ -601,11 +629,10 @@ export default function RequestBloodScreen() {
                         i
                       </span>
                       For emergency requests, the blood bank will contact you to
-                      confirm availability. In a medical emergency, call 108 or
-                      go to the nearest hospital.
+                      confirm availability.
                     </p>
-                    <label>
-                      Emergency reason
+                    <label data-f="reason">
+                      <span>Emergency reason {req}</span>
                       <input
                         required
                         minLength={5}
@@ -614,6 +641,7 @@ export default function RequestBloodScreen() {
                         onChange={(e) => setReason(e.target.value)}
                         maxLength={300}
                       />
+                      {err("reason")}
                     </label>
                   </>
                 )}
@@ -724,7 +752,7 @@ export default function RequestBloodScreen() {
                     </div>
                     <p className="bb-muted">{quote.fixed_when}</p>
                     <h3>Payment method</h3>
-                    <div className="bb-chips">
+                    <div className="bb-chips bb-pay-options">
                       {quote.payment_methods.map((m) => (
                         <label key={m.code} className="bb-radio">
                           <input

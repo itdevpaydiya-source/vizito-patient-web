@@ -1,3 +1,4 @@
+import { Toaster } from 'sonner';
 import AppNavigator from './navigation/AppNavigator';
 import { RoleProvider } from './store/role/RoleContext';
 import { LanguageProvider } from './store/language/LanguageContext';
@@ -9,6 +10,7 @@ export default function App() {
       <RoleProvider>
         <NotificationsProvider>
           <AppNavigator />
+          <Toaster position="top-center" richColors closeButton />
         </NotificationsProvider>
       </RoleProvider>
     </LanguageProvider>

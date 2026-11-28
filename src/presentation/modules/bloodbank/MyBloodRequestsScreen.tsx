@@ -3,10 +3,11 @@ import { payOnline } from "../../../services/razorpayCheckout";
 import type {ReactNode} from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Droplets, RotateCcw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Droplets, Phone, RotateCcw, X } from "lucide-react";
 import {
   bloodError,
   bloodCentresApi,
+  centreKeyOf,
   myBloodRequestApi,
   cancelBloodRequestApi,
   myBloodRequestsPageApi,
@@ -86,6 +87,13 @@ const tone = (r: MyBloodRequest) =>
       : r.status === "READY"
         ? "bg-rose-50 border-rose-200 text-rose-800"
         : "bg-sky-50 border-sky-200 text-sky-800";
+// Card status colour: blue while in progress, amber when the patient must act, green done, grey closed out.
+const isOpen = (r: MyBloodRequest) => !["ISSUED", "CLOSED", "REJECTED", "CANCELLED"].includes(r.status);
+const statusTone = (r: MyBloodRequest) =>
+  ["ISSUED", "CLOSED"].includes(r.status) ? "bb-tone-done"
+    : ["REJECTED", "CANCELLED"].includes(r.status) ? "bb-tone-closed"
+      : r.awaiting_requisition && r.status === "SUBMITTED" ? "bb-tone-action"
+        : "bb-tone-progress";
 const statusLabel = (r: MyBloodRequest) =>
   r.status === "READY" && ["PAID", "CASH_RECORDED"].includes(r.payment_status)
     ? "Ready — paid, collect from the blood bank"
@@ -124,7 +132,7 @@ const MyBloodRequestsScreen = () => {
     bloodCentresApi()
       .then((r) =>
         setPhones(
-          Object.fromEntries(r.centres.map((b) => [b.partner_id, b.phone])),
+          Object.fromEntries(r.centres.map((b) => [b.centre_key, b.phone])),
         ),
       )
       .catch(() => undefined);
@@ -135,9 +143,10 @@ const MyBloodRequestsScreen = () => {
     [detail, setDetail] = useState<MyBloodRequest | null>(null),
     [error, setError] = useState(""),
     [detailError, setDetailError] = useState("");
-  const tab = ["All","Ongoing","Completed","Cancelled"].includes(params.get("bloodTab")||"") ? params.get("bloodTab")! : "All";
   const page=Math.max(1,Number(params.get("bloodRequestsPage"))||1),pageSize=params.get("bloodRequestsPageSize")==="20"?20 as const:10 as const;
   const [total,setTotal]=useState(0),[counts,setCounts]=useState<Record<string,number>>({All:0,Ongoing:0,Completed:0,Cancelled:0});
+  // Opens on "Ongoing" when something is in progress, else "All"; a tab the user picks is kept in the URL.
+  const tab = ["All","Ongoing","Completed","Cancelled"].includes(params.get("bloodTab")||"") ? params.get("bloodTab")! : counts.Ongoing > 0 ? "Ongoing" : "All";
   const statusFor=(value:string)=>value==="Ongoing"?"SUBMITTED,ACCEPTED,SAMPLE_RECEIVED,CROSSMATCHED,READY":value==="Completed"?"ISSUED,CLOSED":value==="Cancelled"?"CANCELLED,REJECTED":undefined;
   const id = params.get("open");
   const detailVersion = useRef(0);
@@ -202,7 +211,7 @@ const MyBloodRequestsScreen = () => {
             className="bb-chip"
             aria-pressed={tab === t}
             onClick={() => {
-              setParams(current=>{const next=new URLSearchParams(current);t==="All"?next.delete("bloodTab"):next.set("bloodTab",t);next.delete("bloodRequestsPage");return next;});
+              setParams(current=>{const next=new URLSearchParams(current);next.set("bloodTab",t);next.delete("bloodRequestsPage");return next;});
             }}
           >
             {t} (
@@ -227,34 +236,32 @@ const MyBloodRequestsScreen = () => {
         rows
           .map((r) => (
             <article className="bb-card bb-stack" key={r.id}>
+              {/* Header (critique #14): bank and status lead; the request ID is secondary; the whole header toggles details. */}
               <button
-                className="bb-row"
+                className="bb-row bb-req-head"
                 style={{ width: "100%", textAlign: "left" }}
                 aria-expanded={id === r.id}
                 onClick={() => setParams(current => { const next=new URLSearchParams(current);id===r.id?next.delete("open"):next.set("open",r.id);return next; })}
               >
-                <span className="bb-muted">
-                  Request ID{" "}
-                  <b style={{ color: "#112557" }}>{r.request_number}</b>
+                <span className="bb-bank">
+                  <BankMark
+                    name={r.bloodbank_name || "Blood bank"}
+                    src={logos[r.bloodbank_partner_id]}
+                  />
+                  <span>
+                    <span className="bb-req-bank">{r.bloodbank_name}</span>
+                    <span className="bb-muted bb-req-sub">For {r.patient_name} · Request {r.request_number}</span>
+                  </span>
                 </span>
                 <span className="bb-chips">
-                  {!r.is_emergency && (
-                    <span className="bb-badge">
-                      {r.urgency === "URGENT" ? "Within 24 hours" : "Planned"}
-                    </span>
+                  {/* Urgency only matters while the request is still open. */}
+                  {isOpen(r) && !r.is_emergency && r.urgency === "URGENT" && (
+                    <span className="bb-badge bb-tone-urgent">Within 24 hours</span>
                   )}
-                  {r.is_emergency && (
-                    <span
-                      className="bb-badge"
-                      style={{ background: "#ffe8ed", color: "#e21a3c" }}
-                    >
-                      Emergency
-                    </span>
+                  {isOpen(r) && r.is_emergency && (
+                    <span className="bb-badge bb-tone-urgent">Emergency</span>
                   )}
-                  <span
-                    className="bb-badge"
-                    style={r.awaiting_requisition && r.status === "SUBMITTED" ? { background: "#fff4e5", color: "#9a4b00" } : undefined}
-                  >
+                  <span className={`bb-status-pill ${statusTone(r)}`}>
                     {(
                       {
                         SUBMITTED: "Submitted",
@@ -269,27 +276,18 @@ const MyBloodRequestsScreen = () => {
                       } as Record<string, string>
                     )[r.awaiting_requisition && r.status === "SUBMITTED" ? "" : r.status] || r.status_label}
                   </span>
-                  <span>{id === r.id ? "Close" : "Expand"}</span>
+                  <span className="bb-expand">{id === r.id ? "Hide details" : "View details"} {id === r.id ? <ChevronDown className="w-4 h-4" aria-hidden /> : <ChevronRight className="w-4 h-4" aria-hidden />}</span>
                 </span>
               </button>
-              <div className="bb-bank">
-                <BankMark
-                  name={r.bloodbank_name || "Blood bank"}
-                  src={logos[r.bloodbank_partner_id]}
-                />
-                <div>
-                  <h2>{r.bloodbank_name}</h2>
-                  <p className="bb-muted">For {r.patient_name}</p>
-                  {phones[r.bloodbank_partner_id] && (
-                    <a
-                      className="bb-link"
-                      href={`tel:${phones[r.bloodbank_partner_id]}`}
-                    >
-                      {phones[r.bloodbank_partner_id]}
-                    </a>
-                  )}
-                </div>
-              </div>
+              {phones[centreKeyOf({ partner_id: r.bloodbank_partner_id, facility_id: r.facility_id })] && (
+                <a
+                  className="bb-call-bank"
+                  href={`tel:${phones[centreKeyOf({ partner_id: r.bloodbank_partner_id, facility_id: r.facility_id })]}`}
+                  aria-label={`Call blood bank, ${phones[centreKeyOf({ partner_id: r.bloodbank_partner_id, facility_id: r.facility_id })]}`}
+                >
+                  <Phone className="w-4 h-4" aria-hidden /> Call blood bank
+                </a>
+              )}
               <div className="bb-request-facts">
                 <span>
                   Blood group <b>{r.requested_group}</b>

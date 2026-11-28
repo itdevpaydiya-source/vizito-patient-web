@@ -355,27 +355,6 @@
   font-size: 12px;
   line-height: 1.7;
 }
-.ph-emergency {
-  background: #fff1f3;
-  border: 1px solid #ffe0e5;
-  border-radius: 9px;
-  padding: 20px;
-  color: #df1432;
-}
-.ph-emergency strong {
-  font-size: 34px;
-  display: block;
-  margin: 10px 0;
-}
-.ph-page .ph-emergency .ph-title svg {
-  color: #df1432;
-}
-.ph-emergency .ph-danger {
-  width: 100%;
-  background: #df1432;
-  color: white;
-  border-color: #df1432;
-}
 .ph-topic[data-topic="calendar"] > span:first-child,
 .ph-topic[data-topic="card"] > span:first-child {
   background: #fff1e7;

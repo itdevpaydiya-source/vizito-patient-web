@@ -18,7 +18,23 @@ import { getPatientProfileApi } from "./patientHelper";
  * `payOnline` throws `PaymentCancelled` when the patient closes the window — keep them on Review & pay.
  */
 export interface OnlinePaymentConfig { provider: "razorpay" | "simulated"; test_mode: boolean }
-export class PaymentCancelled extends Error { constructor() { super("Payment cancelled. You have not been charged."); } }
+export class PaymentCancelled extends Error { constructor() { super("Payment cancelled. Nothing was charged."); } }
+/** Why online payment did not complete. `blocked`: the checkout script/window was blocked (ad-blocker, Brave Shields);
+ *  `failed`: Razorpay reported a failed attempt; `network`: the payment service could not be reached. */
+export type PaymentErrorKind = "blocked" | "failed" | "network";
+const PAYMENT_MESSAGES: Record<PaymentErrorKind, string> = {
+  blocked: "The payment window was blocked by your browser. Turn off Shields or ad-blocker for this site, or try Chrome, then press Pay again.",
+  failed: "Payment failed. Nothing was booked. Try again or use another method.",
+  network: "Couldn't reach the payment service. Check your connection and try again.",
+};
+export class PaymentError extends Error {
+  kind: PaymentErrorKind;
+  detail?: string;
+  constructor(kind: PaymentErrorKind, detail?: string) { super(PAYMENT_MESSAGES[kind]); this.kind = kind; this.detail = detail; }
+}
+/** The patient-facing message for any error thrown by `payOnline`. */
+export const paymentErrorText = (e: unknown) =>
+  e instanceof PaymentCancelled || e instanceof PaymentError ? e.message : PAYMENT_MESSAGES.failed;
 
 export const onlinePaymentConfig = async (): Promise<OnlinePaymentConfig> =>
   (await apiClient.get("/bookings/payments/config")).data;
@@ -30,7 +46,7 @@ const loadCheckout = () =>
     const s = document.createElement("script");
     s.src = "https://checkout.razorpay.com/v1/checkout.js";
     s.onload = () => resolve();
-    s.onerror = () => { scriptLoad = null; reject(new Error("The payment window could not load. Check your internet and try again.")); };
+    s.onerror = () => { scriptLoad = null; reject(new PaymentError(navigator.onLine === false ? "network" : "blocked")); };
     document.body.appendChild(s);
   }));
 
@@ -69,14 +85,22 @@ export async function payOnline(input: {
     contact: rawContact,
     email: rawEmail,
   };
-  const order = (await apiClient.post("/bookings/payments/razorpay/order", { amount: input.amount, purpose: input.purpose, ...(input.reference ? { reference: input.reference } : {}) })).data;
+  if (typeof (window as unknown as { Razorpay?: unknown }).Razorpay !== "function") throw new PaymentError("blocked");
+  let order: { key_id: string; order_id: string; amount: number; currency: string };
+  try {
+    order = (await apiClient.post("/bookings/payments/razorpay/order", { amount: input.amount, purpose: input.purpose, ...(input.reference ? { reference: input.reference } : {}) })).data;
+  } catch (e) {
+    if (!(e as { response?: unknown })?.response) throw new PaymentError("network");
+    throw e;
+  }
   // An open modal <dialog> sits in the browser's top layer and makes the rest of the page inert, so
   // Razorpay's window would open behind it, unclickable. Step those dialogs out while paying.
   const modals = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).filter((d) => d.matches(":modal"));
   modals.forEach((d) => { d.close(); d.style.display = "none"; });
   const restore = () => modals.forEach((d) => { d.style.display = ""; if (d.isConnected && !d.open) d.showModal(); });
   return new Promise<PaidOnline>((resolve, reject) => {
-    const rzp = new (window as any).Razorpay({
+    let rzp: any;
+    try { rzp = new (window as any).Razorpay({
       key: order.key_id,
       order_id: order.order_id,
       amount: Math.round(order.amount * 100),
@@ -104,10 +128,10 @@ export async function payOnline(input: {
       },
       // A failed attempt keeps Razorpay's window open so the patient can retry another way; closing it
       // ends the payment (with the failure reason, if an attempt failed).
-      modal: { ondismiss: () => { restore(); reject(lastFailure ? new Error(lastFailure) : new PaymentCancelled()); } },
-    });
+      modal: { ondismiss: () => { restore(); reject(lastFailure ? new PaymentError("failed", lastFailure) : new PaymentCancelled()); } },
+    }); } catch { restore(); reject(new PaymentError("blocked")); return; }
     let lastFailure: string | null = null;
     rzp.on("payment.failed", (r: any) => { lastFailure = `${r?.error?.description || "The payment failed."} You have not been charged.`; });
-    rzp.open();
+    try { rzp.open(); } catch { restore(); reject(new PaymentError("blocked")); }
   });
 }

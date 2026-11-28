@@ -26,12 +26,12 @@ export interface HcPayment { amount: number; method: string | null; transaction_
 export interface HcTimelineStep { code: 'REQUESTED' | 'CONFIRMED' | 'PROFESSIONAL_ASSIGNED' | 'VISITS_IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null }
 export interface HcOrder extends BookingActions {
   referral_document?: {id:string;file_name:string;mime_type:string;doc_type:string;doc_date:string|null}|null;
-  agency_phone: string | null; payments: HcPayment[]; timeline: HcTimelineStep[];
+  agency_phone: string | null; branch_name?: string | null; branch_phone?: string | null; payments: HcPayment[]; timeline: HcTimelineStep[];
   home_pin?: { lat: number; lng: number } | null;
   reschedule_visit_id?: string | null; next_visit?: NextCareVisit | null;
   id: string; order_number: string; agency_id: string; agency_name: string | null; service_name: string; category: HcCategory; category_label: string; kind: 'VISIT' | 'SHIFT';
   duration_minutes: number | null; shift_hours: number | null; unit_price: number; sessions: number; schedule_text: string | null;
-  patient_name: string | null; patient_profile_id?: string; address: string; pincode: string; landmark: string | null; care_needs: string | null; preferred_gender: string | null;
+  patient_name: string | null; patient_profile_id?: string; patient_user_id?: string; address: string; pincode: string; landmark: string | null; care_needs: string | null; preferred_gender: string | null;
   status: string; total_amount: number; payment_mode: string | null; payment_status: string | null; cancelled_by: string | null; cancellation_reason: string | null; created_at: string; visits: HcVisit[];
   referral?: { doctor_name: string; diagnosis: string; instructions: string; sessions: number; frequency: string | null; source?: 'DOCTOR' | 'DISCHARGE'; hospital_name?: string | null; discharge_date?: string | null; red_flags?: string | null } | null;
   care?: HcCareView; incidents?: HcIncidentView[];
@@ -58,6 +58,19 @@ export const hcNoShowReportApi = async (visitId: string, notes: string) => (awai
 export const hcRateApi = async (visitId: string, rating: number, feedback: string, tags?: string[]): Promise<HcOrder> => (await apiClient.post(`/home-care/visits/${encodeURIComponent(visitId)}/rate`, { rating, feedback, tags })).data;
 export const hcSendMedicineRequestApi = async (orderId: string, requestId: string, pharmacyRequestId: string): Promise<HcMedicineRequest[]> =>
   (await apiClient.post(`/home-care/orders/${encodeURIComponent(orderId)}/medicine-requests/${encodeURIComponent(requestId)}/sent`, { pharmacy_request_id: pharmacyRequestId })).data;
+
+/** After a pharmacy request/order started from a Home Care "medicines needed" card, tell the care team.
+ *  Never throws: the pharmacy order must not fail because of this. */
+export async function linkPendingCareMedicine(pharmacyRequestOrOrderId: string): Promise<boolean> {
+  const raw = sessionStorage.getItem('hc_med_link');
+  if (!raw) return false;
+  sessionStorage.removeItem('hc_med_link');
+  try {
+    const { orderId, requestId } = JSON.parse(raw) as { orderId: string; requestId: string };
+    await hcSendMedicineRequestApi(orderId, requestId, pharmacyRequestOrOrderId);
+    return true;
+  } catch { return false; }
+}
 
 export const HC_STATUS: Record<string, { label: string; cls: string }> = {
   REQUESTED: { label: 'Finding a professional', cls: 'bg-amber-50 text-amber-900 border-amber-200' },
@@ -144,6 +157,7 @@ export interface HcStaffCard {
     training_certificate: { verified: boolean; certificate: string } | null;
     health_checked: { verified: boolean; date: string } | null;
   };
+  credentials_checked?: boolean;
 }
 
 export interface HcDailyLog {

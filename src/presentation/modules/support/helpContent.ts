@@ -143,7 +143,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: "ambulance",
     question: "What should I do in a medical emergency?",
     answer:
-      "Call 108 for a life-threatening emergency. The ambulance booking flow shows the service options and availability offered in Vizito. Do not wait for a support ticket reply to seek urgent medical help.",
+      "The ambulance booking flow shows the service options and availability offered in Vizito. Do not wait for a support ticket reply to seek urgent medical help.",
     kind: "FAQ",
     related: ["cancel-booking"],
     link: { to: "/book-ambulance", label: "Open Ambulance" },
