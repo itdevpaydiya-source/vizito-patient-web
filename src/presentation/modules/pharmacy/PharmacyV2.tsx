@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { linkPendingCareMedicine } from '../../../services/homecareHelper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -737,7 +739,8 @@ export default function PharmacyV2() {
     if (!documentId || !uploadSend.pharmacyId) return;
     setUploadSend((u) => ({ ...u, busy: true, error: '' }));
     try {
-      await createUploadedPharmacyRequestApi({ pharmacy_partner_id: uploadSend.pharmacyId, document_id: documentId, items: [], ...(forUserId != null ? { for_user_id: forUserId } : {}) });
+      const quoteReq = await createUploadedPharmacyRequestApi({ pharmacy_partner_id: uploadSend.pharmacyId, document_id: documentId, items: [], ...(forUserId != null ? { for_user_id: forUserId } : {}) });
+      if (await linkPendingCareMedicine(quoteReq.id)) toast.success('Your care team has been told.');
       baskets.updateDraft({ ...draft, documentId: undefined, documentName: undefined, prescriptionSource: undefined });
       setUploadSend({ open: false, pharmacyId: '', busy: false, error: '' });
       navigate('/pharmacy-orders?tab=requests&sent=1');
@@ -764,6 +767,7 @@ export default function PharmacyV2() {
         if (!prescriptionId) throw new Error('Choose a doctor prescription for these medicines.');
         sent = await createPharmacyRequestApi(prescriptionId, pharmacyId, forUserId);
       }
+      if (await linkPendingCareMedicine(sent.id)) toast.success('Your care team has been told.');
       baskets.updateDraft({ ...draft, requestId: sent.id, prescriptionId: rxSource === 'vizito' ? prescriptionId : undefined });
       setActiveRequest(sent);
       const next = new URLSearchParams(params);
@@ -837,6 +841,7 @@ export default function PharmacyV2() {
       const order = (quoteReady || liveRx) && activeRequest
         ? await createRxOrderApi({ ...common, pharmacy_request_id: activeRequest.id })
         : await createDirectOrderApi({ ...common, pharmacy_partner_id: pharmacyId });
+      if (await linkPendingCareMedicine(order.id)) toast.success('Your care team has been told.');
       baskets.updateDraft({ lines: [], subject: 'self' });
       navigate(`/pharmacy-orders/${order.id}?placed=1${payMode === 'ONLINE' ? '&pay=1' : ''}`);
     } catch (error) {

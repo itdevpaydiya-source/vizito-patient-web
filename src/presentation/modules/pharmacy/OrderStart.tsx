@@ -1,3 +1,5 @@
+import { toast } from 'sonner';
+import { linkPendingCareMedicine } from '../../../services/homecareHelper';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -139,7 +141,7 @@ export function PrescriptionsReady({ pharmacy, onPickPharmacy }: { pharmacy: Pro
   const send = async (p: PatientPrescription) => {
     if (!pharmacy) { onPickPharmacy(); return; }
     setBusy(p.id); setErr(null);
-    try { await createPharmacyRequestApi(p.id, pharmacy.id); navigate('/pharmacy-orders?tab=requests'); }
+    try { const req = await createPharmacyRequestApi(p.id, pharmacy.id); if (await linkPendingCareMedicine(req.id)) toast.success('Your care team has been told.'); navigate('/pharmacy-orders?tab=requests'); }
     catch (e: any) { const m = e?.response?.data?.message; setErr(Array.isArray(m) ? m.join(', ') : m || 'Could not send the prescription.'); } finally { setBusy(null); }
   };
   return (
