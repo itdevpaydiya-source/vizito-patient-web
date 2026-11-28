@@ -38,7 +38,7 @@ export default function LabTimeSlotOptions({
                 >
                   <span className="text-xs font-bold">{slotLabel(slot.time)}</span>
                   {slotRemaining(slot) && (
-                    <small className={`text-[10px] ${active ? 'text-orange-100' : 'text-slate-400'}`}>
+                    <small className={`text-[10px] ${active ? 'text-orange-800' : 'text-slate-500'}`}>
                       {slotRemaining(slot)}
                     </small>
                   )}

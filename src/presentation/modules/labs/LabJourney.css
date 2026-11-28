@@ -893,7 +893,9 @@
   align-items: start;
 }
 
+.lab-v2-detail-layout > * { min-width: 0; }
 .lab-tests-content-col {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;

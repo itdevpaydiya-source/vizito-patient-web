@@ -18,10 +18,11 @@ import {
   FileText,
   Package,
 } from 'lucide-react';
-import type {LabPublic} from '../../../services/labHelper';
+import type {LabPublic, PublicPackage} from '../../../services/labHelper';
 import {rupees} from '../../../services/labHelper';
+import {businessFallback, mediaUrl} from '../../../services/businessImage';
 
-const fallback = '/images/healthcare/placeholders/clinic-front.webp';
+const fallback = businessFallback('lab');
 
 const conditions = [
   ['', 'All conditions'],
@@ -40,19 +41,24 @@ export default function LabDetailSelection({
   chosen,
   onToggle,
   onContinue,
+  onPackage,
   onBack,
 }: {
   lab: LabPublic;
   chosen: string[];
   onToggle: (code: string) => void;
   onContinue: () => void;
+  /** A package is booked as a package (its own price), never as loose test codes. */
+  onPackage: (p: PublicPackage) => void;
   onBack: () => void;
 }) {
   const [tab, setTab] = useState('All tests');
   const [q, setQ] = useState('');
   const [condition, setCondition] = useState('');
 
-  const images = [lab.cover_url, ...(lab.gallery || []).map(x => x.url)].filter(
+  // Business image rule: chosen centre's photo > lab cover > gallery (logo after); resolved to the API host.
+  const centrePhoto = (lab.locations?.length === 1 ? lab.locations[0] : lab.locations?.find(c => c.id === (lab as any).centre_id))?.photo_url;
+  const images = [centrePhoto, lab.cover_url, ...(lab.gallery || []).map(x => x.url)].map(x => mediaUrl(x)).filter(
     (x): x is string => !!x,
   );
 
@@ -97,7 +103,7 @@ export default function LabDetailSelection({
       <section className="lab-v2-detail-hero">
         <div className="lab-v2-gallery">
           <img
-            src={images[0] || lab.logo_url || fallback}
+            src={images[0] || mediaUrl(lab.logo_url) || fallback}
             onError={e => {
               e.currentTarget.src = fallback;
             }}
@@ -214,17 +220,10 @@ export default function LabDetailSelection({
                       <button
                         type="button"
                         className="test-action-btn"
-                        onClick={() => onToggle(p.code)}
+                        onClick={() => onPackage(p)}
+                        aria-label={`Book package ${p.name}`}
                       >
-                        {chosen.includes(p.code) ? (
-                          <>
-                            <Check /> Added
-                          </>
-                        ) : (
-                          <>
-                            <Plus /> Add package
-                          </>
-                        )}
+                        <Plus /> Book package
                       </button>
                     </div>
                   </article>
@@ -313,6 +312,7 @@ export default function LabDetailSelection({
                             className={`test-action-btn ${isChosen ? 'is-added' : ''}`}
                             onClick={() => onToggle(t.code)}
                             aria-pressed={isChosen}
+                            aria-label={`${isChosen ? 'Remove' : 'Add'} ${t.name}`}
                           >
                             {isChosen ? (
                               <>
@@ -442,9 +442,9 @@ export default function LabDetailSelection({
             <ShieldCheck />
             <h2>Quality &amp; Facilities</h2>
           </div>
-          {lab.nabl && <p className="facility-item">✓ NABL Accredited diagnostic facility</p>}
-          {lab.settings.home.enabled && <p className="facility-item">✓ Temperature-controlled sample transport</p>}
-          <p className="facility-item">✓ Automated computerized reporting</p>
+          {lab.nabl?.verification_status === 'VERIFIED' && <p className="facility-item">✓ NABL accredited diagnostic facility</p>}
+          {lab.settings.home.enabled && <p className="facility-item">✓ Home sample collection available</p>}
+          <p className="facility-item">✓ Reports shared online on Vizito</p>
         </div>
       </section>
     </main>

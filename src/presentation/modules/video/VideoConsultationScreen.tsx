@@ -129,14 +129,21 @@ export const VideoConsultationScreen: React.FC = () => {
   // Only the doctor's real room: an invented name would leave the patient alone in another call.
   const effectiveRoomName = videoStatus?.room_name || booking.visit?.video?.room_name || '';
 
-  // Doctor has admitted / call is ready
-  const effectiveCanJoin = Boolean(
+  // A finished, cancelled or no-show visit, or a call the doctor already ended, can never be joined again.
+  const lifecycle = String(videoStatus?.status || booking.appointmentStatus || booking.status || '').toUpperCase();
+  const finishedLabel = /COMPLETED/.test(lifecycle) ? 'Completed'
+    : /NO_SHOW/.test(lifecycle) ? 'Missed'
+    : /CANCEL|REFUND|REJECT|EXPIRED/.test(lifecycle) ? 'Cancelled'
+    : videoStatus?.video_ended_at || booking.visit?.video?.video_ended_at ? 'Call ended'
+    : null;
+
+  // Doctor has admitted / call is ready (only while the call is live).
+  const effectiveCanJoin = !finishedLabel && Boolean(
     videoStatus?.can_join ||
-    booking.visit?.video?.can_join ||
-    videoStatus?.video_started_at
+    booking.visit?.video?.can_join
   ) && Boolean(effectiveRoomName);
 
-  return inCall && effectiveRoomName ? (
+  return inCall && effectiveCanJoin ? (
     <VideoInConsultation
       booking={booking}
       roomName={effectiveRoomName}
@@ -149,6 +156,7 @@ export const VideoConsultationScreen: React.FC = () => {
     <VideoWaitingRoom
       booking={booking}
       canJoin={effectiveCanJoin}
+      finishedLabel={finishedLabel}
       onJoin={handleJoinCall}
       attachedReports={attachedReports}
       onAddReport={handleAddReport}

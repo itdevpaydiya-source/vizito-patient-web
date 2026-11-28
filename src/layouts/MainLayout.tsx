@@ -1,3 +1,4 @@
+import { LocationPill } from '../presentation/components/location/LocationSheet';
 import PortalScrollRestoration from './PortalScrollRestoration';
 import {SharedMotionLayer} from '../presentation/components/motion/Motion';
 import './LayoutTheme.css';
@@ -216,6 +217,9 @@ const MainLayout = () => {
                 <Home className="w-5 h-5" />
               </button>
             )}
+
+            {/* Location (Swiggy-style pill): area + city/PIN, opens the location sheet */}
+            <LocationPill />
 
             {/* Search Bar */}
             <div ref={searchContainerRef} className="relative max-w-md w-full hidden md:block">

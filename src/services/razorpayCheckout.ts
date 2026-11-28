@@ -114,7 +114,7 @@ export async function payOnline(input: {
         // Close again after Razorpay finishes its callback bookkeeping, then remove only its own
         // stale container if the SDK left it mounted over the confirmation route.
         setTimeout(() => {
-          rzp.close();
+          try { if (typeof rzp.close === "function") rzp.close(); } catch { /* already closed */ }
           document.querySelectorAll(".razorpay-container").forEach((node) => node.remove());
           document.body.style.overflow = "";
         }, 0);

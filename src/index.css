@@ -330,6 +330,10 @@ body {
   #root {
     display: none !important;
   }
+  /* Booking confirmation receipts print the page itself. */
+  body.print-page #root {
+    display: block !important;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -33,6 +33,7 @@ export interface ProviderItem {
   videoFee?: number | null;
   registrationVerified?: boolean;
   logo?: string | null;
+  coverUrl?: string | null; // business cover upload (business image rule)
   address?: string | null;     // pharmacies: store address for pickup
   storePin?: { lat: number; lng: number } | null; // pharmacies: store pin, once the pharmacy confirmed it
   rating?: { average: number; count: number } | null;
@@ -63,7 +64,7 @@ export interface HospitalFacts {
 }
 
 export interface OrgSummary {
-  locations: { facility_id?: number; name: string; area: string | null; city: string | null; pin?: { lat: number; lng: number } | null }[];
+  locations: { facility_id?: number; name: string; area: string | null; city: string | null; pin?: { lat: number; lng: number } | null; photo_url?: string | null }[];
   departments: { name: string; from_fee: number | null }[];
   doctors: { name: string; specialization: string | null }[];
   doctor_count: number;

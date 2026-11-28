@@ -108,7 +108,7 @@ export default function SharedLabReportScreen() {
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  For your privacy and clinical data security, reports shared by your doctor are protected by time-limited access links.
+                  For your privacy and clinical data security, reports shared with you are protected by time-limited access links.
                 </p>
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function SharedLabReportScreen() {
 
               <div className="w-full bg-[#FAF8FF] border border-[#DDD5FC] rounded-2xl p-4 flex items-center gap-3">
                 <p className="text-xs text-slate-600 leading-relaxed text-center w-full">
-                  Shared securely by your doctor. This report is verified and released by {report.lab_name}.
+                  Shared securely by {report.shared_by === 'lab' ? report.lab_name : 'your doctor'}. This report is verified and released by {report.lab_name}.
                 </p>
               </div>
             </div>

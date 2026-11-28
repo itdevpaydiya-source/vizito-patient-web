@@ -83,7 +83,7 @@ export function TrendCard({ p }: { p: TrendParam }) {
             <tr key={pt.order_id + pt.date} className="border-t border-slate-100">
               <td className="py-1.5">{day(pt.date)}</td>
               <td className={`tabular-nums font-semibold ${pt.flag && pt.flag !== 'N' ? 'text-amber-800' : 'text-slate-900'}`}>{pt.value}{pt.flag && FLAG[pt.flag] ? ` · ${FLAG[pt.flag]}` : ''}</td>
-              <td className="text-xs text-slate-600">{pt.low ?? '–'} – {pt.high ?? '–'}</td>
+              <td className="text-xs text-slate-600">{pt.low != null && pt.high != null ? `${pt.low} – ${pt.high}` : (pt.low ?? pt.high ?? '–')}</td>
               <td className="text-xs text-slate-600">{pt.lab}</td>
             </tr>
           ))}

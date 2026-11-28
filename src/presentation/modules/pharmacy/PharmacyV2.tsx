@@ -232,7 +232,9 @@ export default function PharmacyV2() {
   const nearPharmacy = pharmacyId ? nearMeta[pharmacyId] : undefined;
   const pharmacyName = provider?.name || nearPharmacy?.name || 'your selected pharmacy';
   const chosenPharmacyName = pharmacyParam ? providerById.get(pharmacyParam)?.name || nearMeta[pharmacyParam]?.name || 'This pharmacy' : '';
-  const pharmacyAddress = provider?.address || nearPharmacy?.address || '';
+  // A multi-store pharmacy fills the order from one branch: show that store (same rule as the order).
+  const branchShop = pharmacyId ? (together || []).find((x) => x.pharmacy_id === pharmacyId && x.branch) || (nearPharmacy?.branch ? nearPharmacy : undefined) : undefined;
+  const pharmacyAddress = branchShop?.address || provider?.address || nearPharmacy?.address || '';
   const pharmacyDistanceText = provider && area ? (() => { const pin = provider.storePin; return pin ? formatDistance(Math.hypot((pin.lat - area.lat) * 111320, (pin.lng - area.lng) * 111320 * Math.cos(area.lat * Math.PI / 180))) : null; })() : null;
 
   const selectedAddress = addresses.find((a) => a.addressId === addressId) || null;
@@ -837,6 +839,9 @@ export default function PharmacyV2() {
           delivery_address_text: deliveryText,
           delivery_pincode: deliveryPin,
         } : {}),
+        // Store pickup: the area this pharmacy list was searched in, so a multi-store pharmacy's order
+        // goes to the same branch the card showed.
+        ...(fulfilment !== 'DELIVERY' && area?.pincode ? { area_pincode: area.pincode } : {}),
       };
       const order = (quoteReady || liveRx) && activeRequest
         ? await createRxOrderApi({ ...common, pharmacy_request_id: activeRequest.id })
@@ -1205,14 +1210,14 @@ export default function PharmacyV2() {
                   const unit = p.price ?? (moneyNumber(detail.mrp) > 0 ? moneyNumber(detail.mrp) : null);
                   return (
                     <article className="ph3-pharmacy" key={p.pharmacy_id}>
-                      <MediaImage kind="business" businessType="pharmacy" name={p.name} src={p.logo_url} />
+                      <MediaImage kind="business" businessType="pharmacy" name={p.name} src={p.photo_url || p.logo_url || p.cover_url} />
                       <div className="ph3-pharmacy-info">
                         <h3>{p.name}
                           {p.pharmacy_id === pharmacyParam && <span className="ph3-badge is-green">Your chosen pharmacy</span>}
                           {p.tags.includes('nearest') && <span className="ph3-badge">Nearest</span>}
                           {p.tags.includes('lowest_price') && <span className="ph3-badge is-green">Lowest price</span>}
                         </h3>
-                        <p className="ph3-line"><MapPin />{p.distance_km != null ? `${p.distance_km < 1 ? 'Under 1 km' : `${p.distance_km} km`} away · ` : ''}{p.address || 'Address not provided'}</p>
+                        <p className="ph3-line"><MapPin />{p.branch ? <b>{p.branch.name} branch · </b> : null}{p.distance_km != null ? `${p.distance_km < 1 ? 'Under 1 km' : `${p.distance_km} km`} away · ` : ''}{p.address || 'Address not provided'}</p>
                         <p className="ph3-line">
                           {p.home_delivery ? <><Truck />Home delivery{p.delivery_fee != null ? (p.delivery_fee > 0 ? ` ${money(p.delivery_fee)}` : ' free') : ''}</> : <><Store />Store pickup only</>}
                           {p.available_qty != null && p.available_qty <= 10 && <span className="ph3-low"> · Only {p.available_qty} left</span>}
@@ -1415,7 +1420,8 @@ export default function PharmacyV2() {
                 <MediaImage kind="business" businessType="pharmacy" name={pharmacyName} src={provider?.logo || nearPharmacy?.logo_url} />
                 <div>
                   <h2>{pharmacyName}</h2>
-                  <p>{[pharmacyAddress, pharmacyDistanceText].filter(Boolean).join(' · ') || 'Pharmacy details not provided'}</p>
+                  {branchShop?.branch && <p><b>{branchShop.branch.name}</b> branch fills this order</p>}
+                  <p>{[pharmacyAddress, branchShop ? (branchShop.distance_km != null ? `${branchShop.distance_km < 1 ? 'Under 1' : branchShop.distance_km} km` : null) : pharmacyDistanceText].filter(Boolean).join(' · ') || 'Pharmacy details not provided'}</p>
                 </div>
                 <button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={locked} onClick={() => openMedicine(draft.lines[0]?.medicine.id || '')}>Change pharmacy</button>
               </div>

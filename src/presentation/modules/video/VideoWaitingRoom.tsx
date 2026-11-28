@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock, Video, Calendar, User, FileText, Camera, Mic, Volume2, Wifi,
-  Paperclip, Upload, AlertCircle, CheckCircle2, ChevronRight, X
+  AlertCircle, CheckCircle2, ChevronRight
 } from 'lucide-react';
 import { doctorName, clinicName, type DoctorBooking } from '../bookings/doctorAppointmentsData';
 import { dateLabel, timeRange } from '../bookings/bookingsPresentation';
@@ -22,23 +22,22 @@ const niceWhen = (date?: string | null, slot?: string | null, sep = ' | '): stri
 interface VideoWaitingRoomProps {
   booking: DoctorBooking;
   canJoin: boolean;
+  /** Set when the visit is over (Completed / Missed / Cancelled / Call ended): nothing left to join. */
+  finishedLabel?: string | null;
   onJoin: () => void;
-  attachedReports: { id: string; name: string; size?: string }[];
-  onAddReport: (report: { id: string; name: string; size?: string }) => void;
-  onRemoveReport: (id: string) => void;
+  attachedReports?: { id: string; name: string; size?: string }[];
+  onAddReport?: (report: { id: string; name: string; size?: string }) => void;
+  onRemoveReport?: (id: string) => void;
 }
 
 export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
   booking: b,
   canJoin,
+  finishedLabel,
   onJoin,
-  attachedReports,
-  onAddReport,
-  onRemoveReport,
 }) => {
   const d = b.provider?.doctor;
   const v = b.visit;
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Media & Device Check State ──
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -139,7 +138,7 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
               const average = sum / dataArray.length;
               // Map average (0-128) to 0-8 bars
               const bars = Math.min(8, Math.round((average / 50) * 8));
-              setAudioLevel(bars > 0 ? bars : 1); // keep at least 1 bar live pulse
+              setAudioLevel(bars);
               animFrameRef.current = requestAnimationFrame(updateMeter);
             };
 
@@ -147,7 +146,7 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
           }
         } catch (audioErr) {
           console.warn('Audio meter setup warning:', audioErr);
-          setAudioLevel(3); // fallback indication
+          setAudioLevel(0);
         }
       } catch (err: any) {
         if (!mounted) return;
@@ -182,21 +181,6 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
     }, 1200);
   }, []);
 
-  // File upload handler
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      onAddReport({
-        id: `upload-${Date.now()}-${i}`,
-        name: file.name,
-        size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-      });
-    }
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   const docRating = d?.rating != null && Number(d.review_count) > 0 ? `${d.rating.toFixed(1)} (${d.review_count} reviews)` : null;
 
   return (
@@ -217,8 +201,8 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
       {/* Header */}
       <header className="video-wr-header">
         <div className="video-wr-title-area">
-          <h1>Your video consultation will start soon</h1>
-          <p>Please check your device and be ready. You will be able to join when the doctor admits you.</p>
+          <h1>{finishedLabel ? 'This video consultation is over' : 'Your video consultation will start soon'}</h1>
+          <p>{finishedLabel ? 'The call can no longer be joined. Your visit summary and any prescription are in My Bookings.' : 'Please check your device and be ready. You will be able to join when the doctor admits you.'}</p>
         </div>
 
         <div className="video-starts-in-card">
@@ -227,10 +211,10 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
           </div>
           <div className="video-starts-in-text">
             <div className="label">
-              {canJoin ? 'Doctor is ready' : minutesUntil !== null && minutesUntil <= 0 ? 'Starts now' : 'Starts in'}
+              {finishedLabel ? 'Status' : canJoin ? 'Doctor is ready' : minutesUntil !== null && minutesUntil <= 0 ? 'Starts now' : 'Starts in'}
             </div>
             <div className="time-left">
-              {canJoin ? 'Call Active' : minutesUntil !== null ? `${minutesUntil} min` : 'Soon'}
+              {finishedLabel || (canJoin ? 'Call Active' : minutesUntil !== null && minutesUntil > 0 ? `${minutesUntil} min` : minutesUntil === 0 ? 'Now' : 'Soon')}
             </div>
             <div className="scheduled-time">
               {niceWhen(b.appointmentDate, b.timeSlot, ', ')}
@@ -284,13 +268,15 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
               </div>
             </div>
 
-            <div className="video-detail-item">
-              <FileText className="icon" />
-              <div>
-                <div className="label">Consultation fee</div>
-                <div className="value">₹{b.totalAmount || 500} (Video consultation)</div>
+            {!!b.totalAmount && (
+              <div className="video-detail-item">
+                <FileText className="icon" />
+                <div>
+                  <div className="label">Consultation fee</div>
+                  <div className="value">₹{b.totalAmount.toLocaleString('en-IN')} (Video consultation)</div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
@@ -333,8 +319,8 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
                     ))}
                   </div>
                   <div className="status-text">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Sound detected</span>
+                    {audioLevel > 1 && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                    <span>{!cameraActive ? 'Microphone not connected' : audioLevel > 1 ? 'Sound detected' : 'Speak to test your microphone'}</span>
                   </div>
                 </div>
               </div>
@@ -365,8 +351,8 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
                 <div className="video-check-info">
                   <div className="name">Internet connection</div>
                   <div className="status-text">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
-                    <span>{isOnline ? 'Good Stable connection' : 'No connection'}</span>
+                    <span className={`w-2 h-2 rounded-full inline-block ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                    <span>{isOnline ? 'Online' : 'No connection'}</span>
                   </div>
                 </div>
               </div>
@@ -381,10 +367,12 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
             className="video-join-cta-btn"
           >
             <Video className="w-5 h-5" />
-            {canJoin ? 'Join consultation' : 'Join consultation'}
+            Join consultation
           </button>
           <p className="video-join-subtext">
-            {canJoin
+            {finishedLabel
+              ? <>This consultation is over. <Link to={`/my-consultations?type=Doctor&open=${encodeURIComponent(b.id)}`}>View visit details</Link></>
+              : canJoin
               ? 'Doctor has started the call. Click above to enter.'
               : "You'll be able to join when the doctor admits you."}
           </p>
@@ -396,65 +384,11 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
             <h2 className="video-card-title" style={{ marginBottom: '4px' }}>
               Reports to share (optional)
             </h2>
-            <p className="video-reports-subtitle">
-              Attach reports, prescriptions or previous medical records for a better consultation.
-            </p>
           </div>
 
-          <div className="video-reports-actions">
-            <button
-              type="button"
-              onClick={() => {
-                // sample records from patient history
-                onAddReport({
-                  id: `rec-${Date.now()}`,
-                  name: 'Previous Prescription (General Medicine).pdf',
-                  size: '1.2 MB',
-                });
-              }}
-              className="video-btn-outline orange"
-            >
-              <Paperclip className="w-3.5 h-3.5" />
-              Add from my records
-            </button>
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="video-btn-outline blue"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Upload from device
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".pdf,.jpg,.jpeg,.png"
-              style={{ display: 'none' }}
-              onChange={handleFileUpload}
-            />
-            <p className="video-reports-format-hint">
-              Supported formats: PDF, JPG, PNG (Max 10 MB each)
-            </p>
-          </div>
-
-          {attachedReports.length > 0 && (
-            <div className="video-attached-reports-list">
-              {attachedReports.map((item) => (
-                <div key={item.id} className="video-attached-item">
-                  <span>📄 {item.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveReport(item.id)}
-                    title="Remove attachment"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <p className="video-reports-format-hint">
+            Reports you attached while booking are already with the doctor. To show another report during the call, use Share screen in the call toolbar.
+          </p>
 
           {/* Emergency Alert Banner */}
           <div className="video-emergency-box">

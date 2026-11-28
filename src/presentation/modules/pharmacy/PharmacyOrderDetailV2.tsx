@@ -13,7 +13,6 @@ import type { PharmacyRequestItem } from '../../../services/types';
 import { getProviderDetailApi, type ProviderDetail } from '../../../services/bookingHelper';
 import { paymentMethodLabel } from '../../../utils/paymentLabels';
 import { usePharmacyBaskets } from '../../../services/PharmacyBasketContext';
-import { printPharmacyInvoice } from './pharmacyInvoice';
 import { quoteLines, differentProduct } from './prescriptionRequests';
 import PharmacyPaymentDialog from './PharmacyPaymentDialog';
 import {
@@ -52,7 +51,9 @@ const statusExplanation = (order: PatientOrderV2): string => {
     case 'PAID': return 'We have your payment. The pharmacy has 30 minutes to accept the order; if it doesn\'t, the order is cancelled and refunded in full.';
     case 'PROCESSING': return 'Your medicines are being packed and checked by the pharmacist.';
     case 'READY_FOR_PICKUP': return 'Your medicines are packed and waiting at the pharmacy counter.';
-    case 'OUT_FOR_DELIVERY': return `Your medicines are on the way${order.delivery_person_name ? ` with ${order.delivery_person_name}` : ''}. Share the delivery code only when you receive the order.`;
+    case 'OUT_FOR_DELIVERY': return order.delivery_person_name
+      ? `Your medicines are on the way with ${order.delivery_person_name}. Share the delivery code only when you receive the order.`
+      : "Your medicines are packed and billed. The pharmacy is arranging delivery; the delivery person's name and phone will show here. Share the delivery code only when you receive the order.";
     case 'COMPLETED': return delivery ? 'This order was delivered to you.' : 'This order was collected from the pharmacy.';
     case 'CANCELLED': return order.cancelled_by === 'SYSTEM'
       ? 'The pharmacy did not respond in time, so this order was cancelled.'
@@ -217,14 +218,8 @@ export default function PharmacyOrderDetailV2() {
     }
   };
 
-  const invoice = () => {
-    if (!order) return;
-    try {
-      printPharmacyInvoice(order, provider);
-    } catch (failure) {
-      setActionError(errorText(failure, 'The invoice could not be opened.'));
-    }
-  };
+  // Approved invoice page (Share / Download PDF / Print live there).
+  const invoice = () => { if (order) navigate(`/pharmacy-orders/${order.id}/invoice`); };
 
   if (loading) {
     return (
@@ -275,8 +270,10 @@ export default function PharmacyOrderDetailV2() {
     ? addressPin && !addressBase.replace(/\s+/g, '').endsWith(addressPin) ? `${addressBase}, ${addressPin}` : addressBase
     : addressPin;
   const pharmacyName = provider?.business_name || 'Pharmacy';
-  const pharmacyAddress = provider?.pharmacy?.address || '';
-  const pharmacyPhone = provider?.pharmacy?.phone || '';
+  // A pharmacy with several stores: the order is filled (and picked up) at this branch.
+  const branch = (order as any)?.fulfilling_branch as { name: string; address: string; phone: string | null } | null | undefined;
+  const pharmacyAddress = branch?.address || provider?.pharmacy?.address || '';
+  const pharmacyPhone = branch?.phone || provider?.pharmacy?.phone || '';
 
   const billRows = [
     { label: `Items total (${order.items.length} ${order.items.length === 1 ? 'item' : 'items'})`, value: money(order.subtotal_amount) },
@@ -332,7 +329,7 @@ export default function PharmacyOrderDetailV2() {
 
       {timeline.length > 0 && (
         <section className="ph2-card ph2-timeline-card" aria-label="Order progress">
-          <ol className="ph2-timeline" style={{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))` }}>
+          <ol className="ph2-timeline" style={{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))`, minWidth: timeline.length * 88 }}>
             {timeline.map((step) => {
               const when = dayTime(step.occurred_at);
               return (
@@ -355,7 +352,8 @@ export default function PharmacyOrderDetailV2() {
         </section>
       )}
 
-      {delivery ? (
+      {/* A cancelled or failed delivery has no partner, time or code to show. */}
+      {delivery && ['CANCELLED', 'FULFILLMENT_FAILED'].includes(String(order.status)) ? null : delivery ? (
         <section className="ph2-card ph2-partner" aria-label="Delivery details">
           <span className="ph2-partner-avatar" aria-hidden="true">
             {order.delivery_person_name ? <User /> : <Truck />}
@@ -372,13 +370,13 @@ export default function PharmacyOrderDetailV2() {
           </div>
           {order.delivery_person_phone
             ? <a className="ph2-btn ph2-btn--soft" href={`tel:${order.delivery_person_phone}`}><Phone />Call</a>
-            : <span className="ph2-muted">Phone not provided</span>}
+            : order.delivery_person_name ? <span className="ph2-muted">Phone not provided</span> : <span aria-hidden="true" />}
           <div className="ph2-partner-block">
             <Clock />
             <div>
               <b>Expected delivery</b>
-              <strong>{order.delivery_eta ? deliveryEtaText(order.delivery_eta) : deliveredAt ? 'Delivered' : 'After dispatch'}</strong>
-              <small>{deliveredAt ? dateTime(deliveredAt) : order.delivery_eta ? dateTime(order.delivery_eta) : 'The pharmacy sets this when dispatching'}</small>
+              <strong>{order.delivery_eta ? deliveryEtaText(order.delivery_eta) : deliveredAt ? 'Delivered' : order.delivery_person_name ? 'Time not given' : 'After dispatch'}</strong>
+              <small>{deliveredAt ? dateTime(deliveredAt) : order.delivery_eta ? dateTime(order.delivery_eta) : order.delivery_person_name ? 'Call the delivery person for the time' : 'The pharmacy sets this when dispatching'}</small>
             </div>
           </div>
           <div className="ph2-partner-block">
@@ -386,7 +384,7 @@ export default function PharmacyOrderDetailV2() {
             <div>
               <b>Delivery code</b>
               <strong className={code ? 'ph2-delivery-code' : undefined}>{code || '—'}</strong>
-              <small>{code ? 'Share this with the delivery partner at handover' : active ? 'Appears when your order is out for delivery' : 'Not available for this order'}</small>
+              <small>{code ? 'Share this with the delivery partner at handover' : active ? 'Appears when your order is out for delivery' : order.status === 'COMPLETED' ? 'Used at handover' : 'Not available for this order'}</small>
             </div>
           </div>
         </section>
@@ -395,6 +393,7 @@ export default function PharmacyOrderDetailV2() {
           <span className="ph2-partner-avatar" aria-hidden="true"><Store /></span>
           <div>
             <h2>{pharmacyName}</h2>
+            {branch && <p><b>{branch.name}</b> branch</p>}
             <p>{pharmacyAddress || 'Collect from the pharmacy counter'}</p>
           </div>
           {pharmacyPhone
@@ -538,9 +537,9 @@ export default function PharmacyOrderDetailV2() {
                   <CreditCard />Pay now · {money(order.total_amount)}
                 </button>
               )}
-              {order.payment_status === 'PAID' && order.invoice_number && (
+              {((order.payment_status === 'PAID' && order.invoice_number) || order.payment_status === 'REFUNDED') && (
                 <button type="button" className="ph2-btn ph2-btn--ghost" onClick={invoice}>
-                  <Download />Download invoice
+                  <Download />{order.payment_status === 'REFUNDED' ? 'View refund note' : 'View invoice'}
                 </button>
               )}
               <button type="button" className="ph2-btn ph2-btn--soft" disabled={!baskets.draftReady} onClick={reorder}>
@@ -572,6 +571,7 @@ export default function PharmacyOrderDetailV2() {
               <MediaImage kind="business" businessType="pharmacy" name={pharmacyName} src={provider?.image_url} />
               <div>
                 <b>{pharmacyName}</b>
+                {branch && <small>{branch.name} branch</small>}
                 <small>{pharmacyAddress || 'Address not provided'}</small>
                 {pharmacyPhone && <small>Phone: {pharmacyPhone}</small>}
               </div>

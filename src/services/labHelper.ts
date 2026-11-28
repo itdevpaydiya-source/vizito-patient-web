@@ -3,7 +3,7 @@ import apiClient from './index';
 
 // Lab tests (patient side): the test list, labs that offer the chosen tests, booking and my bookings.
 export interface LabTestDef { id: number; code: string; name: string; short_name: string | null; department: string; specimen_type: string; container_type?: string; fasting_hours: number; patient_instructions: string | null; tat_hours: number; about?: string | null; why_done?: string | null }
-export interface LabCentre { id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null }
+export interface LabCentre { tests_offered?: number; from_price?: number | null; id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null; photo_url?: string | null }
 export interface LabHours { open: string; close: string }
 export interface LabSettings { centre_hours: Record<string, (LabHours | null)[]>; home: { enabled: boolean; fee: number; pincodes: string[]; pins?: string[]; open: string; close: string } }
 export interface LabHit { id: string; name: string; locations: LabCentre[]; tests_offered: number; selected: { code: string; name: string; price: number; mrp?:number|null;tat_hours?: number }[]; total: number; prices_vary?: boolean; settings?: LabSettings; registration_number?: string | null; report_hours?: number; hospital_lab?: boolean; logo_url?: string | null;cover_url?:string|null;gallery?:{url:string;caption?:string|null}[]; rating?: {average:number;count:number}|null; nabl?: {current?:boolean;cert_no:string;valid_until:string;source:string;verification_status:"VERIFIED"|"DECLARED"}|null; next_available?:string|null; next_home_slot?:string|null;nearest_km?:number|null;home_collection?:{available:boolean;fee:number|null};bookings_30d?:number|null;most_booked?:boolean;popular_tests?:{code:string;name:string;price:number;mrp:number|null}[] }
@@ -22,7 +22,7 @@ export interface MyLabOrder extends BookingActions {
   report_status?: 'RELEASED' | 'PARTIAL' | null;
 }
 export interface MyLabSample { id: string; specimen_type: string; container_type: string; test_codes: string; status: 'EXPECTED' | 'COLLECTED' | 'RECEIVED' | 'REJECTED'; rejection_reason: string | null; recollection_of: string | null; collected_at: string | null }
-export interface LabPaymentRecord { amount: number; method: string; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUND_DUE' | 'REFUNDED' }
+export interface LabPaymentRecord { amount: number; method: string; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUND_DUE' | 'REFUND_PENDING' | 'REFUNDED' }
 export interface LabTimelineEntry { code: 'BOOKED' | 'RESCHEDULED' | 'PAYMENT' | 'SAMPLE_COLLECTED' | 'PROCESSING' | 'REPORT_READY' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null; scheduled_for?: string | null }
 export interface MyLabOrderDetail extends MyLabOrder { payments: LabPaymentRecord[]; timeline: LabTimelineEntry[]; lab_partner_id?: string; location_id?: number; home_pincode?: string | null; specimens: MyLabSample[] }
 export interface LabConfirmationOrder extends MyLabOrderDetail {
@@ -92,6 +92,7 @@ export interface PrescriptionCheck { valid: boolean; status: 'ISSUED' | 'NOT_ISS
 export const verifyPrescriptionApi = async (number: string, code: string): Promise<PrescriptionCheck> => (await apiClient.get(`/prescriptions/verify/${encodeURIComponent(number)}/${encodeURIComponent(code)}`)).data;
 
 export interface SharedLabReportCheck {
+  shared_by?: "doctor" | "lab";
   valid: boolean;
   lab_name: string;
   report_number: string;
@@ -162,7 +163,8 @@ export interface PublicPackage {
 export const healthPackagesApi = async (city?: string): Promise<PublicPackage[]> => (await apiClient.get('/lab-tests/packages', { params: { city: city || undefined } })).data;
 export interface LabPublicTest { instructions?:string|null; id: number; code: string; name: string; department: string | null;specimen_type?:string|null; fasting_hours: number; tat_hours: number; price: number;mrp?:number|null;conditions?:string[];home_collection_allowed: boolean; parameters: number;about?:string|null;why_done?:string|null }
 export interface LabPublic { logo_url?:string|null;cover_url?:string|null;gallery?:{url:string;caption?:string|null}[]; nabl?:LabHit["nabl"]; rating?:LabHit["rating"];bookings_30d?:number|null;popular_tests?:LabHit["popular_tests"]; id: string; name: string; registration_number: string | null; locations: LabCentre[]; settings: LabSettings; packages: PublicPackage[]; tests?: LabPublicTest[] }
-export const labPublicApi = async (labId: string): Promise<LabPublic> => (await apiClient.get(`/lab-tests/labs/${encodeURIComponent(labId)}`)).data;
+// centre: that centre's tests and prices (branch-first flow); without it, the whole lab with per-centre summaries.
+export const labPublicApi = async (labId: string, centre?: number | string | null): Promise<LabPublic> => (await apiClient.get(`/lab-tests/labs/${encodeURIComponent(labId)}`, { params: centre ? { centre } : undefined })).data;
 
 export const rescheduleMyLabOrderApi = async (id: string, visit_date: string, visit_time: string): Promise<MyLabOrderDetail> =>
   (await apiClient.post(`/lab-orders/${encodeURIComponent(id)}/reschedule`, { visit_date, visit_time })).data;

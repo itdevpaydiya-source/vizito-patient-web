@@ -16,6 +16,9 @@ import LabReview,{type ReviewPatient} from './LabReview';
 import LabPatientDetails from './LabPatientDetails';
 import LabBrowse from './LabBrowse';
 import LabDetailSelection from './LabDetailSelection';
+import ChooseBranch from '../../components/branches/ChooseBranch';
+import ServiceLocationDialog from '../../components/location/ServiceLocationDialog';
+import { labBranchCards, labCityLabel } from './labBranches';
 import './LabJourney.css';
 import {reviewDisabledReason} from './labReviewDetails';
 import {payOnline,PaymentCancelled} from '../../../services/razorpayCheckout';
@@ -150,11 +153,12 @@ export default function LabBookingScreen() {
     if (!tests || chosen.some(code=>!tests.some(t=>t.code===code))) return;
     setLabs(null);setLabsErr(null);
     if (!chosen.length&&!pkg) { setLabs([]);setLab(null);setCentreId(null);return; }
-    if(!city&&!searchArea)return;
+    // Lab-first (patient already picked this lab): price it without asking for a location first.
+    if(!city&&!searchArea&&!labParam)return;
     let active=true;
     const timer=setTimeout(()=>(pkg&&!chosen.length?labPublicApi(pkg.lab.id).then(d=>[{...d,tests_offered:d.tests?.length||0,selected:[],total:0}] as LabHit[]):findLabsApi(chosen,city,searchArea?{lat:searchArea.lat,lng:searchArea.lng,pincode:searchArea.pincode||addr.pincode,radius_km:5}:undefined)).then(rows=>{if(active)setLabs(packageCentres(rows,pkg));}).catch(e=>{if(active)setLabsErr(labError(e,'Could not load labs right now.'));}),300);
     return()=>{active=false;clearTimeout(timer);};
-  }, [chosen, labsTry, tests,city,pkg,searchArea?.lat,searchArea?.lng,searchArea?.pincode,addr.pincode]);
+  }, [chosen, labsTry, tests,city,pkg,searchArea?.lat,searchArea?.lng,searchArea?.pincode,addr.pincode,labParam]);
   useEffect(()=>{
     if(!tests)return;
     const allowed=new Set(tests.map(t=>t.code));
@@ -174,9 +178,17 @@ export default function LabBookingScreen() {
     else if(lab){setLab(null);setCentreId(null);}
   },[labs,labParam,pkg]);
   const selectLab=(selected:LabHit)=>{
-    if(lab?.id!==selected.id){setLab(selected);setCentreId(selected.locations[0]?.id??null);setMode('LAB_VISIT');setTime('');}
-    const updated=latestParams();updated.set('lab',selected.id);if(lab?.id!==selected.id){updated.delete('date');updated.delete('time');updated.delete('centre');updated.set('visit','LAB_VISIT');}navigationParams.current=updated;setParams(updated,{replace:true});
+    // Branch-first: a centre the patient already chose for this lab is kept.
+    const keptCentre=selected.locations.find(c=>String(c.id)===latestParams().get('centre'))?.id??null;
+    if(lab?.id!==selected.id){setLab(selected);setCentreId(keptCentre??selected.locations[0]?.id??null);setMode('LAB_VISIT');setTime('');}
+    const updated=latestParams();updated.set('lab',selected.id);if(lab?.id!==selected.id){updated.delete('date');updated.delete('time');if(keptCentre==null)updated.delete('centre');updated.set('visit','LAB_VISIT');}navigationParams.current=updated;setParams(updated,{replace:true});
   };
+  // Continue on a lab's own page while its prices are still loading: go on to that lab's schedule
+  // once they arrive, instead of leaving the patient on the all-labs list.
+  const advanceToLab=useRef<string|null>(null);
+  useEffect(()=>{const id=advanceToLab.current;if(!id||!labs)return;advanceToLab.current=null;const hit=labs.find(l=>l.id===id);if(hit&&step===2){selectLab(hit);setStep(3);}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[labs]);
 
   // A doctor at a hospital with its own lab: that lab is offered first and pre-selected (patient may change it).
   useEffect(() => {
@@ -189,8 +201,17 @@ export default function LabBookingScreen() {
 
   const fasting = pkg ? pkg.fasting_hours : Math.max(0, ...chosen.map((c) => byCode.get(c)?.fasting_hours || 0));
   // Opened for one lab (from search): show that lab and its own tests first.
-  useEffect(() => {let active=true;if(!labParam){setLabPage(null);setLabPageState('idle');return;}setLabPage(null);setLabPageState('loading');labPublicApi(labParam).then(value=>{if(active){setLabPage(value);setLabPageState('ready');}}).catch(()=>{if(active)setLabPageState('error');});return()=>{active=false};}, [labParam]);
+  // Branch-first (owner 28 Nov): the lab page shows the chosen centre's tests and prices.
+  const centreParam=params.get('centre');
+  const [labPageTry,setLabPageTry]=useState(0);
+  const [areaOpen,setAreaOpen]=useState(false);
+  useEffect(() => {let active=true;if(!labParam){setLabPage(null);setLabPageState('idle');return;}setLabPage(null);setLabPageState('loading');labPublicApi(labParam,centreParam).then(value=>{if(active){setLabPage(value);setLabPageState('ready');}}).catch(()=>{if(active)setLabPageState('error');});return()=>{active=false};}, [labParam,centreParam,labPageTry]);
   const labMode = requestedStep===1 && !!labParam && !pkg && !rx && !hcReq;
+  const pickCentre=(id:string|number|null)=>{const updated=latestParams();if(id==null)updated.delete('centre');else updated.set('centre',String(id));updated.delete('date');updated.delete('time');navigationParams.current=updated;setParams(updated);};
+  // One centre: nothing to choose, go straight to its tests.
+  // (its tests show directly and that centre is used for the visit)
+  const choosingCentre=labMode&&!centreParam&&labPageState==='ready'&&!!labPage&&labPage.locations.length>1;
+  const chosenCentre=labPage&&centreParam?labPage.locations.find(c=>String(c.id)===centreParam)||null:null;
   // In single-lab mode that lab is the lab: select it as soon as its price for these tests is known.
   useEffect(() => {
     if (!labMode || !labs || lab) return;
@@ -236,6 +257,10 @@ export default function LabBookingScreen() {
   const total = testsTotal + fee;
   const scheduleTestsTotal=lab?.locations.find(c=>c.id===centreId)?.total??lab?.total;
   const scheduleTotal=typeof scheduleTestsTotal==='number'&&Number.isFinite(scheduleTestsTotal)&&(mode!=='HOME'||typeof home?.fee==='number')?scheduleTestsTotal+fee:undefined;
+  // Home collection with no usable address: open the address form so the PIN field is visible (it used to
+  // stay collapsed while the screen asked for a PIN). Kept in state so re-renders never snap it shut.
+  const [addrEdit,setAddrEdit]=useState(false);
+  useEffect(()=>{if(mode==='HOME'&&!addressHasFields)setAddrEdit(true);},[mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const addrReady = mode !== 'HOME' || (addr.line.trim().length >= 5 && addr.city.trim().length >= 2 && homeOk);
 
   const book = async () => {
@@ -269,13 +294,14 @@ export default function LabBookingScreen() {
   };
 
   const patient:ReviewPatient|null=forWho?(()=>{const member=family.find(f=>String(f.memberUserId)===forWho);return member?{...member}:rx?.family_member_id===forWho?{name:rx.patient_name}:null;})():hcReq?.patient&&(!hcReq.patientProfileId||hcReq.patientProfileId!==reviewProfile?.patientProfileId)?{name:hcReq.patient}:reviewProfile?{name:reviewProfile.fullName,gender:reviewProfile.gender,dateOfBirth:reviewProfile.dateOfBirth,phone:reviewProfile.phone,email:reviewProfile.email}:null;
-  const normalBrowse=step===1&&!labParam&&!rx&&!hcReq;
+  // A ?tests= / ?test= / ?package= link (doctor order, test page, offer) opens the test picker with those tests, not the lab list.
+  const normalBrowse=step===1&&!labParam&&!rx&&!hcReq&&!codesParam&&!params.get('package');
   const card = 'bg-white rounded-2xl border border-slate-200 p-5';
   const field = 'w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10';
 
   return (
-    <div className="lj-flow w-full space-y-5 pb-10">{step===1&&!normalBrowse&&!labPage&&<LocationBar compact purpose="find labs near you"/>}
-      {!normalBrowse&&step<=2&&!(step===1&&labPage)&&<><button disabled={busy} onClick={() => step > 1 ? setStep(step-1) : navigate(-1)} className="inline-flex items-center gap-1 text-sm font-bold text-slate-600"><ArrowLeft className="w-4 h-4" /> Back</button>
+    <div className="lj-flow w-full space-y-5 pb-10">{step===1&&!normalBrowse&&!labPage&&!choosingCentre&&<LocationBar compact purpose="find labs near you"/>}
+      {!normalBrowse&&step<=2&&!(step===1&&labPage)&&!choosingCentre&&<><button disabled={busy} onClick={() => step > 1 ? setStep(step-1) : navigate(-1)} className="inline-flex items-center gap-1 text-sm font-bold text-slate-600"><ArrowLeft className="w-4 h-4" /> Back</button>
       <div>
         <div>
         <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2"><FlaskConical className="w-6 h-6 text-teal-700" /> {step===2?'Select a lab':'Book lab tests'}</h1>
@@ -288,10 +314,13 @@ export default function LabBookingScreen() {
       {step>=3&&<><nav className="lj-breadcrumb"><button onClick={()=>setStep(1)}>Lab tests</button><span aria-hidden="true">&rsaquo;</span><span>{lab?.name}</span></nav><LabBookingProgress step={step} /></>}
       {linkNotice && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Some tests in this link are no longer available.</p>}
       {normalBrowse&&<LabBrowse onOpen={id=>{const next=latestParams();next.set('lab',id);next.set('step','1');setParams(next);}}/>}
-      {!normalBrowse&&!(step===1&&labPage)&&<h2 ref={stepHeading} tabIndex={-1} className={(step===2?'sr-only ':'')+"text-xl font-extrabold text-slate-900 tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-orange-500"}>{!normalBrowse&&['Select tests','Select a lab','Collection method & schedule','Patient details','Review & pay'][step-1]}</h2>}
-      {step === 1 && labPage && <LabDetailSelection lab={labPage} chosen={chosen} onToggle={toggle} onContinue={()=>setStep(2)} onBack={()=>{const next=latestParams();next.delete('lab');setParams(next);}}/>}
-      {step===1&&labMode&&labPageState==='loading'&&<div className="lj-state" role="status">Loading laboratory and tests…</div>}
-      {step===1&&labMode&&labPageState==='error'&&<div className="lj-state" role="alert"><h2>Could not load this laboratory</h2><p>Please retry or return to nearby labs.</p><button onClick={()=>{const next=latestParams();next.delete('lab');setParams(next);}}>Back to labs</button></div>}
+      {!normalBrowse&&!(step===1&&labPage)&&!choosingCentre&&<h2 ref={stepHeading} tabIndex={-1} className={(step===2?'sr-only ':'')+"text-xl font-extrabold text-slate-900 tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-orange-500"}>{!normalBrowse&&['Select tests','Select a lab','Collection method & schedule','Patient details','Review & pay'][step-1]}</h2>}
+      {step===1&&choosingCentre&&<ChooseBranch noun="centre" crumbs={[{label:'Lab Tests',onClick:()=>{const next=latestParams();next.delete('lab');next.delete('centre');setParams(next);}},{label:labPage?.name||'Laboratory'}]} business={{name:labPage?.name||'Laboratory',typeLabel:labPage&&(labPage as any).hospital_lab?'Hospital laboratory':'Diagnostic laboratory',logoUrl:labPage?.logo_url||null,coverUrl:labPage?.cover_url||null,newOnVizito:!labPage?.rating,city:labCityLabel(labPage)}} areaLabel={searchArea?[searchArea.label.split(',')[0],searchArea.pincode].filter(Boolean).join(' '):null} onChangeArea={()=>setAreaOpen(true)} state="ready" onRetry={()=>setLabPageTry(n=>n+1)} branches={labPage?labBranchCards(labPage,searchArea,rupees):[]} actionLabel="See tests at this centre" note="Test prices and availability can differ between centres." onPick={id=>pickCentre(id)}/>}
+      {areaOpen&&<ServiceLocationDialog onClose={()=>setAreaOpen(false)}/>}
+      {step===1&&labMode&&!choosingCentre&&chosenCentre&&labPage&&labPage.locations.length>1&&<p className="cb-picked" role="status"><b>Centre:</b> {chosenCentre.name} · <button type="button" onClick={()=>pickCentre(null)}>Change centre</button></p>}
+      {step === 1 && labPage && !choosingCentre && <LabDetailSelection lab={labPage} chosen={chosen} onToggle={toggle} onContinue={()=>{const hit=labs?.find(l=>l.id===labPage.id);if(hit){selectLab(hit);setStep(3);}else{if(labs===null)advanceToLab.current=labPage.id;setStep(2);}}} onPackage={p=>{setError(null);setPkg(p);setChosen([]);const updated=latestParams();updated.set('package',p.code);updated.set('step','2');navigationParams.current=updated;setParams(updated);}} onBack={()=>{const next=latestParams();next.delete('lab');setParams(next);}}/>}
+      {step===1&&labMode&&!choosingCentre&&labPageState==='loading'&&<div className="lj-state" role="status">Loading laboratory and tests…</div>}
+      {step===1&&labMode&&!choosingCentre&&labPageState==='error'&&<div className="lj-state" role="alert"><h2>Could not load this laboratory</h2><p>Please retry or return to nearby labs.</p><button onClick={()=>{const next=latestParams();next.delete('lab');setParams(next);}}>Back to labs</button></div>}
       {hcReq && (
         <section aria-label="Asked for by your care team" className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4 space-y-1">
           <p className="text-sm font-black text-violet-900 flex items-center gap-1.5"><Home className="w-4 h-4" /> Tests asked for by your home care team{hcReq.patient ? ` for ${hcReq.patient}` : ''}</p>
@@ -339,7 +368,7 @@ export default function LabBookingScreen() {
         availability={availability} loading={availabilityBusy||(!availability&&!availabilityError&&(mode==='LAB_VISIT'||validHomePin(addr.pincode)))} error={availabilityError} onRetry={()=>setAvailabilityTry(n=>n+1)} notice={slotNotice}
         address={[addr.line,addr.area,addr.city,addr.pincode].filter(Boolean).join(', ')} pincode={addr.pincode} addressReady={addrReady} savedLocation={comparisonAddress?.pin}
         testsTotal={scheduleTestsTotal} total={scheduleTotal} busy={busy}
-        addressFields={<div className="mt-3 space-y-3"><p className="text-sm">{[addr.line,addr.city,addr.pincode].filter(Boolean).join(', ')}</p><details className="lj-address-edit"><summary>Change / Add new address</summary><div className="mt-3 space-y-3">{savedAddresses.length>0&&<label className="lab-schedule-centre">Saved collection address<ThemedSelect aria-label="Saved collection address" value={savedAddresses.find(a=>a.addressLine1===addr.line&&a.pincode===addr.pincode)?.addressId||''} onChange={e=>{const a=savedAddresses.find(a=>a.addressId===e.target.value);if(!a){setAddr({line:'',area:'',landmark:'',city:city,pincode:addr.pincode});setHomePin(null);updateAppointment({address:null,date:null,time:null});}if(a){setAddr({line:a.addressLine1||'',area:a.addressLine2||'',landmark:a.landmark||'',city:a.city||'',pincode:a.pincode||''});setHomePin(a.pin||null);updateAppointment({address:a.addressId,pincode:a.pincode,date:null,time:null});}}}><option value="">Enter another address</option>{savedAddresses.map(a=><option key={a.addressId} value={a.addressId}>{[a.label,a.addressLine1,a.city,a.pincode].filter(Boolean).join(', ')}</option>)}</ThemedSelect></label>}
+        addressFields={<div className="mt-3 space-y-3"><p className="text-sm">{[addr.line,addr.city,addr.pincode].filter(Boolean).join(', ')}</p><details className="lj-address-edit" open={addrEdit} onToggle={e=>setAddrEdit(e.currentTarget.open)}><summary>Change / Add new address</summary><div className="mt-3 space-y-3">{savedAddresses.length>0&&<label className="lab-schedule-centre">Saved collection address<ThemedSelect aria-label="Saved collection address" value={savedAddresses.find(a=>a.addressLine1===addr.line&&a.pincode===addr.pincode)?.addressId||''} onChange={e=>{const a=savedAddresses.find(a=>a.addressId===e.target.value);if(!a){setAddr({line:'',area:'',landmark:'',city:city,pincode:addr.pincode});setHomePin(null);updateAppointment({address:null,date:null,time:null});}if(a){setAddr({line:a.addressLine1||'',area:a.addressLine2||'',landmark:a.landmark||'',city:a.city||'',pincode:a.pincode||''});setHomePin(a.pin||null);updateAppointment({address:a.addressId,pincode:a.pincode,date:null,time:null});}}}><option value="">Enter another address</option>{savedAddresses.map(a=><option key={a.addressId} value={a.addressId}>{[a.label,a.addressLine1,a.city,a.pincode].filter(Boolean).join(', ')}</option>)}</ThemedSelect></label>}
             <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="Collection address">
               <input aria-label="House / flat and street" value={addr.line} onChange={(e) => setAddr({ ...addr, line: e.target.value.slice(0, 120) })} placeholder="House / flat no. and street" className={`${field} sm:col-span-2`} />
               <input aria-label="Area" value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value.slice(0, 60) })} placeholder="Area / locality" className={field} />
@@ -350,7 +379,7 @@ export default function LabBookingScreen() {
               <HomePinField value={homePin} onChange={setHomePin} who="sample collector" />
             </fieldset></div></details></div>}/ >}
 
-      {step===4&&lab&&<LabPatientDetails family={family} patient={patient} who={forWho} onPatient={setForWho} reason={reason} onReason={setReason} rx={rx} onRx={setRx} loading={profileBusy} error={profileError} onRetry={()=>setProfileTry(n=>n+1)} onContinue={()=>setStep(5)}/>}
+      {step===4&&lab&&<LabPatientDetails family={family} patient={patient} who={forWho} onPatient={setForWho} reason={reason} onReason={setReason} rx={rx} onRx={setRx} loading={profileBusy} error={profileError} onRetry={()=>setProfileTry(n=>n+1)} onContinue={()=>setStep(5)} onBack={()=>setStep(3)}/>}
       {step === 5 && lab && <LabReview reason={reason} packageSaving={pkg&&pkg.separate_price>pkg.price?pkg.saving:undefined} lab={pricedLab||lab} centreId={centreId}
         items={[...(pkg?[{code:pkg.code,name:pkg.name,price:pkg.price}]:[]),...chosen.flatMap(code=>{const test=byCode.get(code);return test?[{code,name:test.name,price:pricedLab?.selected.find(t=>t.code===code)?.price}]:[];})]}
         preparationTests={pkg?pkg.tests.flatMap(t=>byCode.get(t.code)?[byCode.get(t.code)!]:[]):chosen.flatMap(code=>byCode.get(code)?[byCode.get(code)!]:[])}

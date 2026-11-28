@@ -17,10 +17,14 @@ export function buildLabIcs(p:CalendarBooking,now=new Date()){
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//VIZITO//Lab booking//EN','CALSCALE:GREGORIAN','BEGIN:VEVENT',`UID:${calendarEscape(p.id)}@vizito`, `DTSTAMP:${utcStamp(now)}`,`DTSTART:${dates.start}`,`DTEND:${dates.end}`,`SUMMARY:${calendarEscape(p.lab?`Lab appointment — ${p.lab}`:'Lab appointment')}`,p.address?`LOCATION:${calendarEscape(p.address)}`:null,p.number?`DESCRIPTION:${calendarEscape(`Booking ID: ${p.number}`)}`:null,'END:VEVENT','END:VCALENDAR'].filter((s):s is string=>s!==null).map(foldLine).join('\r\n')+'\r\n';
 }
 export function googleCalendarUrl(p:CalendarBooking){const dates=calendarDates(p);return `https://calendar.google.com/calendar/render?${new URLSearchParams({action:'TEMPLATE',text:p.lab?`Lab appointment — ${p.lab}`:'Lab appointment',dates:`${dates.start}/${dates.end}`,ctz:'Asia/Kolkata',...(p.address?{location:p.address}:{}),...(p.number?{details:`Booking ID: ${p.number}`}:{})})}`;}
-export function confirmationPayment(order:Pick<LabConfirmationOrder,'payment_status'|'payment_mode'|'visit_type'>){
+// Paid through Vizito's online checkout (the booking now stores the real method: CARD/UPI/NETBANKING/...),
+// as opposed to money taken at the lab counter or by the home collector (counter_paid_at is set then).
+const ONLINE_MODES=['UPI','ONLINE','CARD','NETBANKING','WALLET','RAZORPAY'];
+export const paidOnline=(order:{payment_mode?:string|null;counter_paid_at?:string|null})=>!order.counter_paid_at&&ONLINE_MODES.includes(order.payment_mode||'');
+export function confirmationPayment(order:Pick<LabConfirmationOrder,'payment_status'|'payment_mode'|'visit_type'>&{counter_paid_at?:string|null}){
  if(order.payment_status==='REFUNDED')return {totalLabel:'Total',label:'Refunded'};
- if(order.payment_status==='PAID')return {totalLabel:'Total paid',label:['UPI','ONLINE'].includes(order.payment_mode||'')?'Paid online':'Paid'};
- if(['UPI','ONLINE'].includes(order.payment_mode||''))return {totalLabel:'Total',label:order.payment_status==='PENDING'?'Payment pending':null};
+ if(order.payment_status==='PAID')return {totalLabel:'Total paid',label:paidOnline(order)?'Paid online':'Paid'};
+ if(paidOnline(order))return {totalLabel:'Total',label:order.payment_status==='PENDING'?'Payment pending':null};
  return {totalLabel:'Total',label:order.visit_type==='HOME'?'To pay the collector':order.visit_type==='LAB_VISIT'?'To pay at the centre':null};
 }
 export function confirmationTimeline(home:boolean,fasting:boolean,date?:string,today=istToday()){return [home?'The collector comes to your address at the selected time':'Visit the centre at your selected time',...(fasting&&(!date||date>today)?["We'll send a fasting reminder the evening before."]:[]),"You'll be notified in the app when your report is ready; it appears in My lab bookings."];}

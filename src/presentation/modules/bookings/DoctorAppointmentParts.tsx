@@ -16,7 +16,7 @@ export function DoctorVideoInfo({ booking: b }: { booking: DoctorBooking }) {
   const v = b.visit?.video;
   if (!v) return null;
   const isCompleted = String(b.appointmentStatus || b.status).toUpperCase() === 'COMPLETED' || Boolean(v.video_ended_at);
-  const isCancelled = String(b.appointmentStatus || b.status).toUpperCase() === 'CANCELLED';
+  const isCancelled = /CANCELLED|NO_SHOW/.test(String(b.appointmentStatus || b.status).toUpperCase());
 
   return (
     <div className="doctor-call-info" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

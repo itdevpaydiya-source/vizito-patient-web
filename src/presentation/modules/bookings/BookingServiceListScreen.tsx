@@ -269,16 +269,9 @@ export default function BookingServiceListScreen() {
     if (!params.get('open')) setSelectedId(null);
     else setSelectedId(params.get('open'));
   }, [params]);
-  const counts = {
-    all: bookings.length,
-    active: bookings.filter((b) => b.section === 'active').length,
-    upcoming: bookings.filter((b) => b.section === 'upcoming').length,
-    completed: bookings.filter((b) => b.section === 'completed').length,
-    cancelled: bookings.filter((b) => b.section === 'cancelled').length,
-  };
-  const filtered = bookings
+  // Tab counts use the same type/date/search filters as the list, so "All 4" never sits over an empty list.
+  const base = bookings
     .filter((b) => {
-      if (tab !== 'all' && b.section !== tab) return false;
       if (filters.type !== 'All' && typeOf(b) !== filters.type) return false;
       if (filters.status !== 'All' && b.section !== filters.status)
         return false;
@@ -309,6 +302,14 @@ export default function BookingServiceListScreen() {
       if (da !== db) return fa ? da.localeCompare(db) : db.localeCompare(da);
       return mins(timeOf(a) || '') - mins(timeOf(b) || '');
     });
+  const counts = {
+    all: base.length,
+    active: base.filter((b) => b.section === 'active').length,
+    upcoming: base.filter((b) => b.section === 'upcoming').length,
+    completed: base.filter((b) => b.section === 'completed').length,
+    cancelled: base.filter((b) => b.section === 'cancelled').length,
+  };
+  const filtered = base.filter((b) => tab === 'all' || b.section === tab);
   const changed = async (text: string) => {
     close();
     setNotice(text);

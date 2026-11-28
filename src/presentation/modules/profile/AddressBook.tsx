@@ -101,12 +101,19 @@ export default function AddressBook({
   onChanged,
   toast,
   toastError,
+  editorOnly,
+  start,
+  onClose,
 }: {
   addresses: PatientAddress[];
   me: { name: string; phone: string };
   onChanged: () => Promise<void> | void;
   toast: (m: string) => void;
   toastError?: (m: string) => void;
+  /** Location sheet: show only the form, opened for a new address, the current area, or one to edit. */
+  editorOnly?: boolean;
+  start?: PatientAddress | "new" | "current";
+  onClose?: () => void;
 }) {
   const [form, setForm] = useState<ReturnType<typeof empty> | null>(null);
   const [mapPin, setMapPin] = useState<{ lat: number; lng: number } | null>(
@@ -187,6 +194,17 @@ export default function AddressBook({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, area]);
 
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!editorOnly || shown.current) return;
+    shown.current = true;
+    if (start === "current" && area) openFromArea();
+    else open(start && start !== "new" && start !== "current" ? start : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const wasOpen = useRef(false);
+  useEffect(() => { if (!editorOnly) return; if (form) wasOpen.current = true; else if (wasOpen.current) onClose?.(); }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const validate = (f: NonNullable<typeof form>) => {
     const e: Record<string, string> = {};
     if (f.line1.trim().length < 3)
@@ -262,29 +280,7 @@ export default function AddressBook({
   const set = (patch: Partial<NonNullable<typeof form>>) =>
     setForm((f) => (f ? { ...f, ...patch } : f));
 
-  return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 space-y-5 shadow-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h3 className="font-extrabold text-slate-900 text-lg flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50">
-              <MapPin className="w-4 h-4 text-brand-700" />
-            </span>{" "}
-            Saved addresses
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Used for lab sample collection at home, home care visits and
-            medicine delivery. The default is filled in for you.
-          </p>
-        </div>
-        {!form && (
-          <button onClick={() => open()} className="ph-btn ph-primary">
-            <Plus className="w-4 h-4" /> Add address
-          </button>
-        )}
-      </div>
-
-      {form && (
+  const editor = form ? (
         <PhDialog
           title={editId ? "Edit address" : "Add address"}
           onClose={() => setForm(null)}
@@ -536,7 +532,33 @@ export default function AddressBook({
             </div>
           </section>
         </PhDialog>
-      )}
+  ) : null;
+  // Opened from the location sheet: only the Add / Edit form (same form as Profile).
+  if (editorOnly) return <>{editor}</>;
+
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 space-y-5 shadow-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 className="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50">
+              <MapPin className="w-4 h-4 text-brand-700" />
+            </span>{" "}
+            Saved addresses
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Used for lab sample collection at home, home care visits and
+            medicine delivery. The default is filled in for you.
+          </p>
+        </div>
+        {!form && (
+          <button onClick={() => open()} className="ph-btn ph-primary">
+            <Plus className="w-4 h-4" /> Add address
+          </button>
+        )}
+      </div>
+
+      {editor}
 
       {addresses.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -139,7 +139,7 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
    {step===1&&<div className="dj-final-grid"><div className="dj-final-main">
     <header><h2>Patient &amp; address</h2><p>Who the doctor will see, and where.</p></header>
     <section className="dj-final-card"><h3>Who is the visit for?</h3>
-     <div className="dj-person-cards" role="radiogroup" aria-label="Visit patient"><button role="radio" aria-checked={!who} onClick={()=>onWho('')}><strong>{self.name||'You'}</strong><span>Self</span></button>{family.map(f=><button key={f.memberUserId} role="radio" aria-checked={who===String(f.memberUserId)} onClick={()=>onWho(String(f.memberUserId))}><strong>{f.name}</strong><span>{f.relationship}{f.age!=null?` · ${f.age} y`:''}</span></button>)}<Link to="/family-members">Add family member</Link></div>
+     <div className="dj-person-cards" role="radiogroup" aria-label="Visit patient"><button role="radio" aria-checked={!who} onClick={()=>onWho('')}><strong>{self.name||'You'}</strong><span>Self</span></button>{family.map(f=><button key={f.memberUserId} role="radio" aria-checked={who===String(f.memberUserId)} onClick={()=>onWho(String(f.memberUserId))}><strong>{f.name}</strong><span>{f.relationship}{f.age!=null?` · ${f.age} y`:''}</span></button>)}<Link to="/family-profiles">Add family member</Link></div>
     </section>
     <section className="dj-final-card"><h3>Visit address</h3><p className="dj-hint">{doctorLabel} visits {areaText}.</p>
      {saved===null?<p role="status">Loading your saved addresses…</p>:<div className="hv-addresses" role="radiogroup" aria-label="Visit address">

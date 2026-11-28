@@ -93,7 +93,7 @@ const mapProviderItem = (p: any, serviceId?: string): ProviderItem => {
   inClinicFee: p.doctor?.in_clinic_fee ?? null,
   videoFee: p.doctor?.video_fee ?? null,
   registrationVerified: Boolean(p.doctor?.registration_verified ?? p.doctor?.verification_status === 'VERIFIED'),
-  logo: p.logo ?? null, address: p.address?.replace(/\bNear\s+Near\b/gi, 'Near') ?? null, storePin: p.store_pin ?? null,
+  logo: p.logo ?? null, coverUrl: p.cover_url ?? null, address: p.address?.replace(/\bNear\s+Near\b/gi, 'Near') ?? null, storePin: p.store_pin ?? null,
   rating: p.rating && Number(p.rating.count) > 0 ? { average: Number(p.rating.average), count: Number(p.rating.count) } : null,
   pause: p.pause?.paused ? p.pause : null,
   licenseStatus: p.license_status ?? null,

@@ -47,6 +47,7 @@ import BookConsultationScreen from '../presentation/modules/consultations/BookCo
 import PharmacyOrdersScreen from '../presentation/modules/pharmacy/PharmacyOrdersScreen';
 import OrderBuilderScreen from '../presentation/modules/pharmacy/OrderBuilderScreen';
 import OrderDetailScreen from '../presentation/modules/pharmacy/OrderDetailScreen';
+import PharmacyInvoiceScreen from '../presentation/modules/pharmacy/PharmacyInvoiceScreen';
 import FamilyProfilesScreen from '../presentation/modules/family/FamilyProfilesScreen';
 import ReviewsScreen from '../presentation/modules/reviews/ReviewsScreen';
 import VideoConsultationScreen from '../presentation/modules/video/VideoConsultationScreen';
@@ -242,6 +243,7 @@ const AppNavigator = () => {
         <Route path="/video-consultation/:bookingId/waiting-room" element={<VideoConsultationScreen />} />
         <Route path="/pharmacy-orders" element={<PharmacyOrdersScreen />} />
         <Route path="/pharmacy-orders/new" element={<OrderBuilderScreen />} />
+        <Route path="/pharmacy-orders/:id/invoice" element={<PharmacyInvoiceScreen />} />
         <Route path="/pharmacy-orders/:id" element={<OrderDetailScreen />} />
         <Route path="/family-profiles" element={<FamilyProfilesScreen />} />
 

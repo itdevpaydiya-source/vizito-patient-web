@@ -40,6 +40,7 @@ import {
   type LabVisitType,
 } from './labReviewDetails';
 import './LabReview.css';
+import {mediaUrl, pickBusinessImage} from '../../../services/businessImage';
 
 export type ReviewPatient = {
   name?: string | null;
@@ -96,11 +97,11 @@ export default function LabReview(p: LabReviewProps) {
   const age = p.patient?.dateOfBirth
     ? ageLabelFromDob(p.patient.dateOfBirth)
     : p.patient?.age != null
-    ? `${p.patient.age} years`
+    ? (/[a-z]/i.test(String(p.patient.age)) ? String(p.patient.age) : `${p.patient.age} years`)
     : null;
   const tag = relativeAppointmentDay(p.date);
 
-  const heroLogo = p.lab.logo_url || p.lab.cover_url || p.lab.gallery?.[0]?.url;
+  const heroLogo = mediaUrl(p.lab.logo_url) || pickBusinessImage({cover: p.lab.cover_url || p.lab.gallery?.[0]?.url});
 
   const button = (
     <button
@@ -163,7 +164,7 @@ export default function LabReview(p: LabReviewProps) {
           <div className="flex items-start gap-3.5 pt-1">
             <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
               {heroLogo ? (
-                <img src={heroLogo} alt="" className="w-full h-full object-contain p-1" />
+                <img src={heroLogo} alt="" onError={(e)=>{e.currentTarget.style.display='none'}} className="w-full h-full object-contain p-1" />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-teal-50 to-blue-50 flex items-center justify-center text-teal-600">
                   <Building2 className="w-6 h-6" />

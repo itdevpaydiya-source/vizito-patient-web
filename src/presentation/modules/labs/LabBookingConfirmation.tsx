@@ -5,6 +5,7 @@ import {
   Copy,
   CalendarDays,
   Download,
+  Printer,
   FlaskConical,
   Building2,
   UserRound,
@@ -51,7 +52,9 @@ import {
   saveLabDocumentFile as saveConfirmationFile,
   type CalendarBooking,
 } from './labConfirmationDetails';
+import ShareBooking from '../../components/ShareBooking';
 import './LabBookingConfirmation.css';
+import {mediaUrl} from '../../../services/businessImage';
 
 export { saveLabDocumentFile as saveConfirmationFile } from './labConfirmationDetails';
 export function ConfirmationVisitCode({ code }: { code?: string | null }) {
@@ -206,7 +209,7 @@ export default function LabBookingConfirmation() {
   const age = person.dob ? ageLabelFromDob(person.dob) : null;
   const location = home
     ? [order.home_address, order.home_pincode].filter(Boolean).join(', ')
-    : [order.location_name, order.location_address].filter(Boolean).join(', ');
+    : [order.location_name, order.location_address].filter(Boolean).join(' · ');
   const payment = confirmationPayment(order);
   const date = order.visit_date?.slice(0, 10);
   const tag = date ? relativeAppointmentDay(date) : null;
@@ -265,7 +268,7 @@ export default function LabBookingConfirmation() {
     }
   };
 
-  const heroLogo = lab?.logo_url;
+  const heroLogo = mediaUrl(lab?.logo_url) || mediaUrl(lab?.cover_url);
 
   return (
     <div className="w-full space-y-6 pb-12">
@@ -383,7 +386,7 @@ export default function LabBookingConfirmation() {
               <div className="flex items-start gap-3.5 pt-1">
                 <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
                   {heroLogo ? (
-                    <img src={heroLogo} alt="" className="w-full h-full object-contain p-1" />
+                    <img src={heroLogo} alt="" onError={(e)=>{e.currentTarget.style.display='none'}} className="w-full h-full object-contain p-1" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-teal-50 to-blue-50 flex items-center justify-center text-teal-600">
                       <Building2 className="w-6 h-6" />
@@ -401,7 +404,7 @@ export default function LabBookingConfirmation() {
                     <p className="text-xs text-slate-600 flex items-start gap-1">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
                       <span>
-                        {[order.location_name, order.location_address].filter(Boolean).join(', ')}
+                        {[order.location_name, order.location_address].filter(Boolean).join(' · ')}
                         {distance && ` · ${comparisonDistance(distance.metres)} away`}
                       </span>
                     </p>
@@ -507,9 +510,10 @@ export default function LabBookingConfirmation() {
             </h2>
             <ul className="list-disc list-inside text-xs text-slate-600 space-y-1 pt-1">
               {!home && <li>Arrive 10–15 minutes early at the collection centre.</li>}
-              <li>Carry a valid government-issued photo ID.</li>
+              <li>{home ? 'Keep a valid government-issued photo ID ready for the collector.' : 'Carry a valid government-issued photo ID.'}</li>
+              {home && <li>Share the home visit code only with the collector at your door.</li>}
               {items.some((i) => prep(i.test_code)) && <li>Follow the preparation and fasting instructions listed above.</li>}
-              {validPin(centre?.pin) && <li>Check the lab location on the map prior to travel.</li>}
+              {!home && validPin(centre?.pin) && <li>Check the lab location on the map prior to travel.</li>}
             </ul>
           </section>
         </div>
@@ -579,7 +583,7 @@ export default function LabBookingConfirmation() {
             <div className="space-y-2 pt-2 border-t border-slate-100">
               <Link
                 className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow-sm hover:shadow transition"
-                to="/bookings"
+                to={`/lab-bookings?open=${encodeURIComponent(order.id)}`}
               >
                 <span>View in my bookings</span>
                 <ArrowRight className="w-4 h-4" />
@@ -625,7 +629,25 @@ export default function LabBookingConfirmation() {
                   <Download className="w-3.5 h-3.5 text-slate-500" />
                   <span>{receiptBusy ? 'Downloading…' : labDocumentLabel(order.payment_status)}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => { document.body.classList.add('print-page'); window.print(); document.body.classList.remove('print-page'); }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Print</span>
+                </button>
               </div>
+              {!cancelled && (
+                <ShareBooking
+                  title="My lab test booking on Vizito"
+                  lines={[
+                    `Booking ID: ${order.order_number || order.id}`,
+                    [order.lab_name, home ? 'Home sample collection' : order.location_name].filter(Boolean).join(' · '),
+                    [date ? appointmentLabel(date) : '', order.visit_time ? appointmentRange(order.visit_time, minutes) : ''].filter(Boolean).join(', '),
+                  ].filter(Boolean)}
+                />
+              )}
 
               <Link
                 to="/lab-tests"

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Mic, MicOff, Video, VideoOff, FileText, MessageSquare, PhoneOff,
+  Mic, Video, FileText, PhoneOff,
   MoreVertical, Calendar, User, Upload, Wifi, CheckCircle2, ShieldCheck,
   Paperclip, X
 } from 'lucide-react';
@@ -22,33 +22,27 @@ interface VideoInConsultationProps {
   booking: DoctorBooking;
   roomName: string;
   onEndCall: () => void;
-  attachedReports: { id: string; name: string; size?: string }[];
-  onAddReport: (report: { id: string; name: string; size?: string }) => void;
-  onRemoveReport: (id: string) => void;
+  attachedReports?: { id: string; name: string; size?: string }[];
+  onAddReport?: (report: { id: string; name: string; size?: string }) => void;
+  onRemoveReport?: (id: string) => void;
 }
 
 export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
   booking: b,
   roomName,
   onEndCall,
-  attachedReports,
-  onAddReport,
-  onRemoveReport,
 }) => {
   const d = b.provider?.doctor;
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Tabs in right panel
   const [activeTab, setActiveTab] = useState<'details' | 'notes'>('details');
-  const [notesText, setNotesText] = useState<string>('');
+  // Personal notes stay in this browser only (nothing is sent to the doctor).
+  const notesKey = `vizito_video_notes_${b.id}`;
+  const [notesText, setNotesText] = useState<string>(() => { try { return localStorage.getItem(notesKey) || ''; } catch { return ''; } });
+  const [notesSaved, setNotesSaved] = useState<string>('');
 
   // Call timer (starts counting from call start)
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-
-  // In-call media toggles
-  const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [isVideoOff, setIsVideoOff] = useState<boolean>(false);
-  const [showChatNotice, setShowChatNotice] = useState<boolean>(false);
 
   // PiP patient camera stream
   const pipVideoRef = useRef<HTMLVideoElement>(null);
@@ -99,15 +93,6 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
       }
     };
   }, []);
-
-  // Stop video track in PiP when video toggled
-  useEffect(() => {
-    if (pipStreamRef.current) {
-      pipStreamRef.current.getVideoTracks().forEach((t) => {
-        t.enabled = !isVideoOff;
-      });
-    }
-  }, [isVideoOff]);
 
   const patientName = b.patientName || 'You';
   const docDisplayName = doctorName(b) || 'Your doctor';
@@ -168,13 +153,7 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
 
           {/* Patient Selfie Picture-in-Picture */}
           <div className="video-pip-preview">
-            {!isVideoOff ? (
-              <video ref={pipVideoRef} autoPlay playsInline muted />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-slate-900 text-slate-500 text-xs">
-                Camera off
-              </div>
-            )}
+            <video ref={pipVideoRef} autoPlay playsInline muted />
             <div className="video-pip-label">
               <span>{patientName}</span>
               <MoreVertical className="w-3 h-3 text-slate-300" />
@@ -183,49 +162,11 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
 
           {/* Bottom Floating Controls Toolbar */}
           <div className="video-bottom-controls-bar">
-            {/* Mute Button */}
-            <button
-              type="button"
-              onClick={() => setIsMuted((m) => !m)}
-              className={`video-ctrl-btn ${isMuted ? 'off' : ''}`}
-              title={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-            >
-              {isMuted ? <MicOff className="w-4 h-4 text-rose-400" /> : <Mic className="w-4 h-4" />}
-              <span>{isMuted ? 'Unmute' : 'Mute'}</span>
-            </button>
-
-            {/* Camera Button */}
-            <button
-              type="button"
-              onClick={() => setIsVideoOff((v) => !v)}
-              className={`video-ctrl-btn ${isVideoOff ? 'off' : ''}`}
-              title={isVideoOff ? 'Start camera' : 'Stop camera'}
-            >
-              {isVideoOff ? <VideoOff className="w-4 h-4 text-rose-400" /> : <Video className="w-4 h-4" />}
-              <span>{isVideoOff ? 'Start video' : 'Stop video'}</span>
-            </button>
-
-            {/* Share Report Button */}
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="video-ctrl-btn"
-              title="Share report with doctor"
-            >
-              <FileText className="w-4 h-4" />
-              <span>Share report</span>
-            </button>
-
-            {/* Chat Button */}
-            <button
-              type="button"
-              onClick={() => setShowChatNotice((c) => !c)}
-              className="video-ctrl-btn"
-              title="Toggle in-call chat"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Chat</span>
-            </button>
+            {/* Mic and camera are controlled by the call's own toolbar (inside the video), which really mutes. */}
+            <span className="video-ctrl-btn" role="note" title="Use the microphone, camera and chat buttons at the bottom of the call">
+              <Mic className="w-4 h-4" />
+              <span>Mic, camera &amp; chat: use the call toolbar</span>
+            </span>
 
             {/* End Call Button */}
             <button
@@ -298,7 +239,7 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
                     <User className="icon" />
                     <div>
                       <div className="label">Patient</div>
-                      <div className="value">{patientName} (Self)</div>
+                      <div className="value">{patientName}</div>
                     </div>
                   </div>
 
@@ -306,84 +247,32 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
                     <Video className="icon" />
                     <div>
                       <div className="label">Consultation type</div>
-                      <div className="value">Video consultation (₹{b.totalAmount || 500})</div>
+                      <div className="value">Video consultation{b.totalAmount ? ` (₹${b.totalAmount.toLocaleString('en-IN')})` : ''}</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Share Reports Callout */}
                 <div className="video-callout-share-report">
                   <div className="text-row">
                     <div className="icon-box">
                       <FileText className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="title">You can share reports during the call</div>
-                      <p className="desc">Click Share report to show your reports to the doctor.</p>
+                      <div className="title">Showing a report to the doctor</div>
+                      <p className="desc">Reports you attached while booking are already with the doctor. To show another one, use Share screen in the call toolbar.</p>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="video-btn-outline orange"
-                    style={{ width: '100%', marginTop: '4px' }}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Share report
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const files = e.target.files;
-                      if (!files) return;
-                      for (let i = 0; i < files.length; i++) {
-                        const file = files[i];
-                        onAddReport({
-                          id: `live-report-${Date.now()}-${i}`,
-                          name: file.name,
-                          size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-                        });
-                      }
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                  />
                 </div>
-
-                {/* Attached Reports List */}
-                {attachedReports.length > 0 && (
-                  <div className="video-attached-reports-list">
-                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
-                      Shared with doctor ({attachedReports.length})
-                    </div>
-                    {attachedReports.map((item) => (
-                      <div key={item.id} className="video-attached-item">
-                        <span>📄 {item.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => onRemoveReport(item.id)}
-                          title="Remove report"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </>
             ) : (
               /* Tab 2: Shared Notes */
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', height: '100%' }}>
                 <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
-                  Take notes during your consultation. You can review them after the call.
+                  Private notes for yourself. They are saved on this device only and are not sent to the doctor.
                 </p>
                 <textarea
                   value={notesText}
-                  onChange={(e) => setNotesText(e.target.value)}
+                  onChange={(e) => { setNotesText(e.target.value); setNotesSaved(''); }}
                   placeholder="e.g. Doctor recommended taking medicine after meals, return for follow-up in 10 days..."
                   style={{
                     flex: 1,
@@ -399,12 +288,13 @@ export const VideoInConsultation: React.FC<VideoInConsultationProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => alert('Notes saved locally.')}
+                  onClick={() => { try { localStorage.setItem(notesKey, notesText); setNotesSaved('Saved on this device.'); } catch { setNotesSaved('Could not save. Copy your notes before leaving.'); } }}
                   className="video-btn-outline blue"
                   style={{ width: '100%' }}
                 >
                   Save notes
                 </button>
+                {notesSaved && <p role="status" style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>{notesSaved}</p>}
               </div>
             )}
           </div>

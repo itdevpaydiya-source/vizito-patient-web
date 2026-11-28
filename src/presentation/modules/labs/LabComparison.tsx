@@ -22,6 +22,7 @@ import LocationBar from '../../components/location/LocationBar';
 import { LabTrust } from './LabCatalogueDetail';
 import { homeCovers, partialCentres } from './labFlowDetails';
 import './LabComparison.css';
+import {pickBusinessImage} from '../../../services/businessImage';
 
 type Props = ComponentProps<typeof LabChooser> & {
   selectedLab?: LabHit | null;
@@ -194,7 +195,7 @@ export default function LabComparison(p: Props) {
             .sort((a, b) => a.total - b.total)
             .map((l, index) => {
               const distance = area ? nearest(area, l.locations) : null;
-              const heroImage = l.cover_url || l.gallery?.[0]?.url || l.logo_url;
+              const heroImage = pickBusinessImage({branch: l.locations?.[0]?.photo_url, cover: l.cover_url || l.gallery?.[0]?.url, logo: l.logo_url});
               const isLowest = index === 0 && p.labs && p.labs.length > 1;
 
               return (
@@ -210,6 +211,7 @@ export default function LabComparison(p: Props) {
                         alt={l.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         loading="lazy"
+                        onError={(e)=>{e.currentTarget.style.display='none'}}
                       />
                     ) : (
                       <div className="w-full h-full min-h-[140px] flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-teal-50 to-blue-50 p-4 text-center">

@@ -1,3 +1,4 @@
+import { formatDoctorName } from '../../../utils/doctorLabel';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
@@ -89,7 +90,7 @@ export default function VerifyPrescriptionScreen() {
                   </div>
                   <div className="grid grid-cols-[90px_1fr] items-center px-4 py-3.5">
                     <span className="text-slate-500 font-medium">Doctor</span>
-                    <span className="font-semibold text-slate-900">{res.doctor_name || '—'}</span>
+                    <span className="font-semibold text-slate-900">{formatDoctorName(res.doctor_name) || '—'}</span>
                   </div>
                   {res.doctor_registration_number && (
                     <div className="grid grid-cols-[90px_1fr] items-center px-4 py-3.5">
