@@ -1,7 +1,8 @@
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { openCareRequests } from './homeCareVisitsData';
 import { FlaskConical, Stethoscope, Target, TrendingDown, AlertTriangle, ShieldAlert, CheckCircle2, ClipboardList, Pill } from 'lucide-react';
 import { hcReferralsApi, hcDismissReferralApi, hcCareOptionsApi, hcReportProblemApi, hcSendMedicineRequestApi, TAB_OF, type HcReferral, type HcOrder, type HcMedicineRequest } from '../../../services/homecareHelper';
 import { getPrescriptionsApi, getProvidersApi, type PatientPrescription } from '../../../services/patientHelper';
@@ -97,7 +98,14 @@ export function CarePlanView({ o, onChanged }: { o: HcOrder; onChanged?: (o: HcO
 }
 
 /** Tests the care team asked for: book a home collection in one tap; see when the report is ready. */
-function LabRequests({ o }: { o: HcOrder }) {
+/** Orange chip linking to the open requests on the visit page; renders nothing when none wait. */
+export function CareActionsChip({ o }: { o: HcOrder }) {
+  const n = openCareRequests(o);
+  if (!n) return null;
+  return <Link className="hc-actions-chip" to={`/home-care?tab=mine&open=${encodeURIComponent(o.id)}#care-requests`}>{n} {n === 1 ? 'action' : 'actions'} needed</Link>;
+}
+
+export function LabRequests({ o }: { o: HcOrder }) {
   const navigate = useNavigate();
   const rows = (o.care?.lab_requests || []).filter((r) => r.status !== 'CANCELLED');
   if (!rows.length) return null;
@@ -121,7 +129,8 @@ function LabRequests({ o }: { o: HcOrder }) {
 }
 
 /** Medicines the care team said are needed. Send a prescription to a pharmacy. */
-function MedicineRequests({ o, onChanged }: { o: HcOrder; onChanged?: (o: HcOrder) => void }) {
+export function MedicineRequests({ o, onChanged }: { o: HcOrder; onChanged?: (o: HcOrder) => void }) {
+  const navigate = useNavigate();
   const rows = (o.care?.medicine_requests || []).filter((r) => r.status !== 'CANCELLED');
   const [activeReq, setActiveReq] = useState<HcMedicineRequest | null>(null);
   const [prescriptions, setPrescriptions] = useState<PatientPrescription[] | null>(null);
@@ -228,10 +237,22 @@ function MedicineRequests({ o, onChanged }: { o: HcOrder; onChanged?: (o: HcOrde
 {loading ? (
             <p className="text-xs text-slate-500">Checking your prescriptions…</p>
           ) : prescriptions && matchingRx.length === 0 ? (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1">
-              <p className="text-xs font-bold text-amber-900">
-                No prescription for {o.patient_name || 'this patient'} yet — ask the doctor
-              </p>
+            <div className="space-y-2 text-xs">
+              <p className="text-slate-500">Requested by {activeReq.requested_by}</p>
+              <p className="text-slate-700">Over-the-counter medicines can be ordered directly. For prescription-only medicines, upload your prescription at checkout.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.setItem('hc_med_link', JSON.stringify({ orderId: o.id, requestId: activeReq.id, items: activeReq.items }));
+                  // A booking for a family member orders the medicines for that member, so the care team link matches.
+                  const self = (() => { try { return JSON.parse(localStorage.getItem('vizito_user') || '{}').patient_id === o.patient_profile_id; } catch { return true; } })();
+                  const forMember = !self && o.patient_user_id ? `&family_member_id=${encodeURIComponent(o.patient_user_id)}` : '';
+                  navigate(`/pharmacy-orders/new?q=${encodeURIComponent(activeReq.items)}${forMember}`);
+                }}
+                className="w-full rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold py-2.5"
+              >
+                Find {activeReq.items} at a pharmacy
+              </button>
             </div>
           ) : (
             <div className="space-y-2 text-xs">
@@ -379,7 +400,7 @@ export function Problems({ o, onReported }: { o: HcOrder; onReported: (msg: stri
       ))}</ul>}
       {!open ? <button onClick={() => setOpen(true)} className="text-xs font-bold text-slate-600 hover:text-rose-700 inline-flex items-center gap-1"><ShieldAlert className="w-3.5 h-3.5" /> Report a problem with this care</button> : (
         <div role="region" aria-label="Report a problem" className="rounded-xl border border-rose-200 bg-rose-50/40 p-3 space-y-2">
-          <p className="text-[11px] text-rose-900 font-semibold">For an emergency call 108 first. Serious reports and complaints about a professional also go to Vizito support.</p>
+          <p className="text-[11px] text-rose-900 font-semibold">Serious reports and complaints about a professional also go to Vizito support.</p>
           <div className="grid sm:grid-cols-2 gap-2">
             <label className="text-[11px] font-bold text-slate-600">Kind of problem<ThemedSelect value={type} onChange={(e) => setType(e.target.value)} className="block w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm"><option value="">Choose…</option>{opts && FAMILY_TYPES.map((k) => <option key={k} value={k}>{opts.incident_types[k]}</option>)}</ThemedSelect></label>
             <label className="text-[11px] font-bold text-slate-600">How serious<ThemedSelect value={severity} onChange={(e) => setSeverity(e.target.value)} className="block w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm"><option value="">Choose…</option>{opts && Object.entries(opts.severity).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</ThemedSelect></label>

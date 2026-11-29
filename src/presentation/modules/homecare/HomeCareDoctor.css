@@ -1,0 +1,47 @@
+/* Doctor at home — layout on top of the shared .hc2 Home Care styles. */
+.hcd .hc2-page-title { margin: 4px 0 14px; font-size: clamp(22px, 2.4vw, 30px); }
+.hcd-search { max-width: 760px; }
+.hcd-search-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.hcd-search-row label { display: flex; flex: 1 1 220px; flex-direction: column; gap: 5px; color: #334155; font-size: 12.5px; font-weight: 700; }
+.hcd-search-row input { min-height: 46px; border: 1px solid var(--hc-line-strong); border-radius: 10px; background: #fff; padding: 10px 12px; color: #0f172a; font-size: 16px; font-weight: 700; letter-spacing: .08em; outline: none; }
+.hcd-search-row input:focus { border-color: var(--hc-green); box-shadow: 0 0 0 3px rgba(23, 122, 104, .12); }
+.hcd-search-row input[aria-invalid=true] { border-color: #dc2626; }
+.hcd-field-error { margin-top: 6px !important; color: #b91c1c; font-size: 12.5px; font-weight: 700; }
+.hcd-hint { margin-top: 6px !important; color: var(--hc-muted); font-size: 12.5px; }
+.hcd-results { margin-top: 16px; }
+.hcd-count { margin-bottom: 10px !important; color: var(--hc-muted); font-size: 13px; font-weight: 700; }
+.hcd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.hcd-skel { min-height: 170px; background: linear-gradient(90deg, #f1f5f4 25%, #e8efec 50%, #f1f5f4 75%); background-size: 200% 100%; animation: hcd-shimmer 1.2s infinite; }
+@keyframes hcd-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .hcd-skel { animation: none; } }
+.hcd-card { display: flex; flex-direction: column; gap: 12px; }
+.hcd-card-top { display: flex; align-items: center; gap: 12px; }
+.hcd-avatar { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--hc-green-soft); color: var(--hc-green); }
+.hcd-avatar svg { width: 22px; height: 22px; }
+.hcd-card-name { min-width: 0; }
+.hcd-card-name h3 { font-size: 15.5px; font-weight: 800; }
+.hcd-card-name small { display: block; color: var(--hc-muted); font-size: 12.5px; }
+.hcd-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; }
+.hcd-facts dt { color: var(--hc-muted); font-size: 11px; font-weight: 700; }
+.hcd-facts dd { margin: 1px 0 0; color: #1e293b; font-size: 13px; font-weight: 700; }
+.hcd-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; border-top: 1px dashed var(--hc-line); padding-top: 12px; }
+.hcd-card-foot b { display: block; color: var(--hc-ink); font-size: 20px; font-weight: 850; }
+.hcd-card-foot small { color: var(--hc-muted); font-size: 11.5px; }
+.hcd-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 960px; }
+.hcd-how > div { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.hcd-how > div > span { position: absolute; top: 14px; right: 16px; color: #cbd5d1; font-size: 22px; font-weight: 850; }
+.hcd-how svg { width: 26px; height: 26px; color: var(--hc-orange); }
+.hcd-how b { color: var(--hc-ink); font-size: 14.5px; }
+.hcd-how small { color: var(--hc-muted); font-size: 12.5px; line-height: 1.45; }
+.hcd .hc2-acc { margin-top: 4px; }
+.hcd-confirm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; margin-top: 14px; align-items: start; }
+.hcd-rrow { grid-template-columns: 34px 110px minmax(0, 1fr); }
+.hcd-confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+@media (max-width: 760px) {
+  .hcd-how { grid-template-columns: 1fr; }
+  .hcd-confirm-grid { grid-template-columns: 1fr; }
+  .hcd-search-row .hc2-btn { flex: 1 1 100%; }
+}
+@media (max-width: 600px) {
+  .hcd-rrow { grid-template-columns: 30px minmax(0, 1fr); }
+}

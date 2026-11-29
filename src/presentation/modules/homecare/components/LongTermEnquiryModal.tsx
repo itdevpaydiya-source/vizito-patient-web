@@ -3,7 +3,7 @@ import BookingForChip,{useFamilyBookingSelection} from '../../family/BookingForC
 import BookingDialog from '../../bookings/BookingDialog';
 import React, { useState, useEffect } from 'react';
 import HomePinField from '../../../components/location/HomePinField';
-import { X, Calendar, User, MapPin, Activity, ShieldCheck, HeartHandshake, AlertCircle, Clock, ChevronRight, CheckCircle2, Users } from 'lucide-react';
+import { Sun, Moon, Home as HomeIcon, X, Calendar, User, MapPin, Activity, ShieldCheck, HeartHandshake, AlertCircle, Clock, ChevronRight, CheckCircle2, Users } from 'lucide-react';
 import { hcEnquireApi, hcLtOptionsApi, hcCatalogueApi, type HcEnquiry } from '../../../../services/homecareHelper';
 import { getMyUserId, getFamilyMembersApi, type PatientFamilyMember } from '../../../../services/familyHelper';
 import { getAddressesApi } from '../../../../services/patientHelper';
@@ -18,6 +18,10 @@ interface LongTermEnquiryModalProps {
   preselectedCareType?: string;
   preselectedShiftPattern?: string;
   agencies?: { id: string; name: string; pincodes?: string[] }[];
+  /** Render in the page instead of a dialog (the /home-care?tab=long-term page). */
+  inline?: boolean;
+  /** Lets the page take over a server error (e.g. an already-open enquiry). Return true when handled. */
+  onError?: (message: string) => boolean;
 }
 
 const CARE_TYPE_OPTIONS = [
@@ -29,9 +33,9 @@ const CARE_TYPE_OPTIONS = [
 ];
 
 const SHIFT_OPTIONS = [
-  { id: 'DAY_12', label: '12-Hour Day (8:00 AM – 8:00 PM)', icon: '☀️', hint: 'Active daytime assistance & meals' },
-  { id: 'NIGHT_12', label: '12-Hour Night (8:00 PM – 8:00 AM)', icon: '🌙', hint: 'Nocturnal monitoring & fall prevention' },
-  { id: 'LIVE_IN_24', label: '24-Hour Live-in Care', icon: '🏡', hint: 'Round-the-clock continuous residential support' },
+  { id: 'DAY_12', label: '12-Hour Day (8:00 AM – 8:00 PM)', icon: Sun, hint: 'Active daytime assistance & meals' },
+  { id: 'NIGHT_12', label: '12-Hour Night (8:00 PM – 8:00 AM)', icon: Moon, hint: 'Nocturnal monitoring & fall prevention' },
+  { id: 'LIVE_IN_24', label: '24-Hour Live-in Care', icon: HomeIcon, hint: 'Round-the-clock continuous residential support' },
 ];
 
 const MOBILITY_OPTIONS = [
@@ -50,6 +54,8 @@ export default function LongTermEnquiryModal({
   preselectedCareType = 'ELDER_CARE',
   preselectedShiftPattern = 'DAY_12',
   agencies = [],
+  inline = false,
+  onError,
 }: LongTermEnquiryModalProps) {
   const [step, setStep] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
@@ -233,22 +239,23 @@ export default function LongTermEnquiryModal({
 
       const result = await hcEnquireApi(payload);
       onSuccess(result);
-      onClose();
+      if (!inline) onClose();
     } catch (err: any) {
       const msg = err?.response?.data?.message;
-      setError(Array.isArray(msg) ? msg.join(' ') : msg || 'Unable to submit enquiry. Please verify all details.');
+      const text = Array.isArray(msg) ? msg.join(' ') : msg || 'Unable to submit enquiry. Please verify all details.';
+      if (!onError?.(text)) setError(text);
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <BookingDialog label="Book Long-Term Home Care" onClose={onClose} className="hcj-quote-dialog">
+  const body = (
       <div
-        className="bg-white rounded-3xl max-w-2xl w-full border border-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className={inline ? "bg-white rounded-2xl w-full border border-slate-200 overflow-hidden flex flex-col" : "bg-white rounded-3xl max-w-2xl w-full border border-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"}
       >
         {/* Header */}
-        <div className="bg-white border-b border-slate-100 text-slate-900 p-5 sm:p-6 relative">
+        <div className="bg-white border-b border-[var(--hc-line)] text-slate-900 p-4 sm:p-5 relative">
+          {!inline && <>
           <button
             onClick={onClose}
             className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition"
@@ -256,7 +263,7 @@ export default function LongTermEnquiryModal({
           >
             <X className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2 text-teal-700 text-xs font-bold uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-[var(--hc-deep)] text-[13px] font-bold mb-1">
             <HeartHandshake className="w-4 h-4" />
             <span>Long-Term Care Planning (12h / 24h)</span>
           </div>
@@ -265,20 +272,28 @@ export default function LongTermEnquiryModal({
             No instant automated matching. A clinical coordinator will call to review needs and arrange a home assessment.
           </p>
 
+          </>}
           <BookingForChip family={familyMembers} value={familyMemberId} onChange={setFamilyMemberId}/>{/* Stepper Indicator */}
-          <div className="flex items-center gap-2 mt-4">
-            {[1, 2, 3].map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStep(s)}
-                className={`flex-1 h-2 rounded-full transition ${
-                  step >= s ? 'bg-amber-400' : 'bg-white/20'
-                }`}
-                aria-label={`Step ${s}`}
-              />
-            ))}
-          </div>
+          <ol className="mt-3 grid grid-cols-[auto_auto_auto] sm:grid-cols-3 justify-start sm:justify-stretch gap-2" aria-label="Enquiry steps">
+            {['Care needs', 'Shift & schedule', 'Address'].map((label, i) => {
+              const n = i + 1;
+              return (
+                <li key={label}>
+                  <button
+                    type="button"
+                    onClick={() => setStep(n)}
+                    aria-current={step === n ? 'step' : undefined}
+                    className={`flex w-full min-h-11 items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12.5px] font-bold transition focus-visible:outline-2 focus-visible:outline-[var(--hc-orange)] ${
+                      step === n ? 'border-[var(--hc-orange)] bg-white text-[var(--hc-ink)]' : step > n ? 'border-[var(--hc-line)] bg-[var(--hc-mint)] text-[var(--hc-deep)]' : 'border-[var(--hc-line)] bg-white text-slate-500'
+                    }`}
+                  >
+                    <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[11.5px] ${step === n ? 'bg-[var(--hc-orange)] text-white' : step > n ? 'bg-[var(--hc-green)] text-white' : 'bg-slate-100 text-slate-500'}`}>{step > n ? <CheckCircle2 className="size-3.5" /> : n}</span>
+                    <span className={`min-w-0 leading-tight ${step === n ? '' : 'max-sm:sr-only'}`}>{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
         {/* Error message */}
@@ -290,18 +305,13 @@ export default function LongTermEnquiryModal({
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-6 flex-1">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
           {step === 1 && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-slate-100 pb-2">
-                <span className="text-xs font-bold text-teal-800 uppercase tracking-wider">Step 1 of 3: Your care needs</span>
-                <span className="text-xs text-slate-400">Condition & Mobility</span>
-              </div>
-
+            <div className="space-y-4">
               {/* Patient / Family Member Selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-teal-700" />
+                <label className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1.5 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[var(--hc-deep)]" />
                   <span>Who is this care for?</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -310,7 +320,7 @@ export default function LongTermEnquiryModal({
                     onClick={() => setFamilyMemberId('')}
                     className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
                       !familyMemberId
-                        ? 'bg-teal-700 text-white border-teal-700'
+                        ? 'bg-[var(--hc-deep)] text-white border-[var(--hc-deep)]'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
                   >
@@ -323,7 +333,7 @@ export default function LongTermEnquiryModal({
                       onClick={() => setFamilyMemberId(String(m.memberUserId))}
                       className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
                         familyMemberId === String(m.memberUserId)
-                          ? 'bg-teal-700 text-white border-teal-700'
+                          ? 'bg-[var(--hc-deep)] text-white border-[var(--hc-deep)]'
                           : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >
@@ -335,8 +345,8 @@ export default function LongTermEnquiryModal({
 
               {/* Agency Selection */}
               <div>
-                <label htmlFor="lt-agency-select" className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Healthcare Partner Agency
+                <label htmlFor="lt-agency-select" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1.5">
+                  Agency
                 </label>
                 {agenciesList.length > 0 ? (
                   <ThemedSelect
@@ -371,7 +381,6 @@ export default function LongTermEnquiryModal({
                   )}
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 break-words">{preselectedAgencyName || (noneServes ? `No home care agency serves PIN code ${noneServes} on Vizito yet. Check the PIN code, or try a nearby one.` : addressPincode ? 'Loading agencies serving your area…' : 'Enter the PIN code of the home to see agencies.')}</span>
-                    <span className="text-[11px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-md font-bold">Verified</span>
                   </div>
                   </div>
                 )}
@@ -379,7 +388,7 @@ export default function LongTermEnquiryModal({
 
               {/* Care Type */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-[13px] font-bold text-[var(--hc-ink)] mb-2">
                   What kind of care is required?
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -388,9 +397,9 @@ export default function LongTermEnquiryModal({
                       key={opt.id}
                       type="button"
                       onClick={() => setCareType(opt.id)}
-                      className={`text-left p-3 rounded-2xl border transition ${
+                      className={`text-left px-3 py-2.5 rounded-xl border transition ${
                         careType === opt.id
-                          ? 'border-teal-600 bg-teal-50/70 text-teal-950 font-bold ring-2 ring-teal-600/20'
+                          ? 'border-[var(--hc-deep)] bg-[var(--hc-mint)] text-[var(--hc-ink)] ring-1 ring-[var(--hc-deep)]'
                           : 'border-slate-200 hover:border-slate-300 text-slate-700'
                       }`}
                     >
@@ -403,10 +412,10 @@ export default function LongTermEnquiryModal({
 
               {/* Mobility */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Patient Mobility Status
+                <label className="block text-[13px] font-bold text-[var(--hc-ink)] mb-2">
+                  Mobility
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {MOBILITY_OPTIONS.map((m) => (
                     <button
                       key={m.id}
@@ -414,7 +423,7 @@ export default function LongTermEnquiryModal({
                       onClick={() => setMobility(m.id)}
                       className={`text-left p-2.5 rounded-xl border transition ${
                         mobility === m.id
-                          ? 'border-teal-600 bg-teal-50 text-teal-900 font-bold'
+                          ? 'border-[var(--hc-deep)] bg-[var(--hc-mint)] text-[var(--hc-ink)] ring-1 ring-[var(--hc-deep)]'
                           : 'border-slate-200 text-slate-700 hover:border-slate-300'
                       }`}
                     >
@@ -428,8 +437,8 @@ export default function LongTermEnquiryModal({
               {/* Conditions & Needs */}
               <div className="space-y-3">
                 <div>
-                  <label htmlFor="lt-conditions" className="block text-xs font-bold text-slate-700 mb-1">
-                    Primary Medical Conditions (Optional)
+                  <label htmlFor="lt-conditions" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Medical conditions (optional)
                   </label>
                   <input
                     id="lt-conditions"
@@ -437,13 +446,13 @@ export default function LongTermEnquiryModal({
                     value={conditions}
                     onChange={(e) => setConditions(e.target.value)}
                     placeholder="e.g. Post-stroke recovery (Jul 2026), Type-2 Diabetes, Hypertension"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="enquiry-field-needs" className="block text-xs font-bold text-slate-700 mb-1">
-                    Describe Patient's Daily Needs <span className="text-rose-600 font-bold">* (min 20 characters)</span>
+                  <label htmlFor="enquiry-field-needs" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Daily care needs <span className="text-rose-600">*</span>
                   </label>
                   <textarea
                     id="enquiry-field-needs"
@@ -451,8 +460,8 @@ export default function LongTermEnquiryModal({
                     value={needs}
                     onChange={(e) => setNeeds(e.target.value)}
                     placeholder="e.g. Father, 74, requires help bathing, diaper changing, feeding, and walking with support. Blood pressure and sugar checks twice daily."
-                    className={`w-full rounded-xl border border-slate-200 p-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 transition-all duration-300 ${
-                      highlightField === 'needs' ? 'ring-4 ring-amber-400 border-amber-500' : ''
+                    className={`w-full rounded-xl border border-slate-200 p-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none transition-all duration-300 ${
+                      highlightField === 'needs' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
                     }`}
                     required
                   />
@@ -481,7 +490,7 @@ export default function LongTermEnquiryModal({
                     setError(null);
                     setStep(2);
                   }}
-                  className={`bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition ${
+                  className={`bg-[var(--hc-orange)] hover:bg-[var(--hc-orange-dark)] text-white font-bold text-[13px] px-5 min-h-11 rounded-xl flex items-center gap-1.5 transition ${
                     needs.trim().length < 20 ? 'opacity-60 cursor-pointer' : ''
                   }`}
                 >
@@ -489,42 +498,37 @@ export default function LongTermEnquiryModal({
                   <ChevronRight className="w-4 h-4" />
                 </button>
                 {needs.trim().length < 20 && (
-                  <p role="alert" className="text-[11px] text-amber-800 font-medium text-right">Describe daily care needs in at least 20 characters</p>
+                  <p role="alert" className="text-[12px] text-rose-700 font-semibold text-right">Describe daily care needs in at least 20 characters</p>
                 )}
               </div>
             </div>
           )}
 
           {step === 2 && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-slate-100 pb-2">
-                <span className="text-xs font-bold text-teal-800 uppercase tracking-wider">Step 2 of 3: Shift & Preferences</span>
-                <span className="text-xs text-slate-400">Duration & Language</span>
-              </div>
-
+            <div className="space-y-4">
               {/* Shift Pattern */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Shift Timing Preference
+                <label className="block text-[13px] font-bold text-[var(--hc-ink)] mb-2">
+                  Shift
                 </label>
-                <div className="space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {SHIFT_OPTIONS.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => setShiftPattern(s.id)}
-                      className={`w-full text-left p-3 rounded-2xl border transition flex items-center gap-3 ${
+                      className={`w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center gap-2.5 ${
                         shiftPattern === s.id
-                          ? 'border-teal-600 bg-teal-50/70 text-teal-950 font-bold ring-2 ring-teal-600/20'
+                          ? 'border-[var(--hc-deep)] bg-[var(--hc-mint)] text-[var(--hc-ink)] ring-1 ring-[var(--hc-deep)]'
                           : 'border-slate-200 hover:border-slate-300 text-slate-700'
                       }`}
                     >
-                      <span className="text-xl">{s.icon}</span>
+                      <s.icon className="size-5 shrink-0 text-[var(--hc-orange)]" aria-hidden="true" />
                       <div className="flex-1">
                         <div className="text-xs font-bold">{s.label}</div>
                         <div className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5">{s.hint}</div>
                       </div>
-                      {shiftPattern === s.id && <CheckCircle2 className="w-5 h-5 text-teal-700" />}
+                      {shiftPattern === s.id && <CheckCircle2 className="size-4 shrink-0 text-[var(--hc-deep)]" />}
                     </button>
                   ))}
                 </div>
@@ -533,8 +537,8 @@ export default function LongTermEnquiryModal({
               {/* Schedule Dates */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="enquiry-field-start-date" className="block text-xs font-bold text-slate-700 mb-1">
-                    Expected Start Date
+                  <label htmlFor="enquiry-field-start-date" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Start date
                   </label>
                   <input
                     id="enquiry-field-start-date"
@@ -542,22 +546,22 @@ export default function LongTermEnquiryModal({
                     value={startDate}
                     min={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 transition-all duration-300 ${
-                      highlightField === 'startDate' ? 'ring-4 ring-amber-400 border-amber-500' : ''
+                    className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none transition-all duration-300 ${
+                      highlightField === 'startDate' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
                     }`}
                     required
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="lt-duration" className="block text-xs font-bold text-slate-700 mb-1">
-                    Care Duration
+                  <label htmlFor="lt-duration" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Duration
                   </label>
                   <ThemedSelect
                     id="lt-duration"
                     value={durationDays}
                     onChange={(e) => setDurationDays(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none"
                   >
                     <option value={7}>1 Week (7 shifts trial)</option>
                     <option value={14}>2 Weeks (14 shifts cycle)</option>
@@ -571,8 +575,8 @@ export default function LongTermEnquiryModal({
               {/* Preferences: Gender & Language */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Preferred Caregiver Gender
+                  <label className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Preferred caregiver
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {[
@@ -586,7 +590,7 @@ export default function LongTermEnquiryModal({
                         onClick={() => setPreferredGender(g.id as any)}
                         className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition ${
                           preferredGender === g.id
-                            ? 'bg-teal-700 text-white border-teal-700'
+                            ? 'bg-[var(--hc-deep)] text-white border-[var(--hc-deep)]'
                             : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                         }`}
                       >
@@ -597,8 +601,8 @@ export default function LongTermEnquiryModal({
                 </div>
 
                 <div>
-                  <label htmlFor="lt-language" className="block text-xs font-bold text-slate-700 mb-1">
-                    Spoken Languages
+                  <label htmlFor="lt-language" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    Languages
                   </label>
                   <input
                     id="lt-language"
@@ -606,7 +610,7 @@ export default function LongTermEnquiryModal({
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
                     placeholder="e.g. Telugu, Hindi, English"
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                    className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none"
                   />
                 </div>
               </div>
@@ -615,7 +619,7 @@ export default function LongTermEnquiryModal({
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-xl transition"
+                  className="border border-[var(--hc-line-strong)] hover:bg-[var(--hc-mint)] text-[var(--hc-deep)] font-bold text-[13px] px-4 min-h-11 rounded-xl transition"
                 >
                   Back
                 </button>
@@ -633,7 +637,7 @@ export default function LongTermEnquiryModal({
                       }
                       setStep(3);
                     }}
-                    className={`bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl flex items-center gap-1.5 transition ${
+                    className={`bg-[var(--hc-orange)] hover:bg-[var(--hc-orange-dark)] text-white font-bold text-[13px] px-5 min-h-11 rounded-xl flex items-center gap-1.5 transition ${
                       !startDate ? 'opacity-60 cursor-pointer' : ''
                     }`}
                   >
@@ -641,7 +645,7 @@ export default function LongTermEnquiryModal({
                     <ChevronRight className="w-4 h-4" />
                   </button>
                   {!startDate && (
-                    <p role="alert" className="text-[11px] text-amber-800 font-medium text-right">Select expected start date</p>
+                    <p role="alert" className="text-[12px] text-rose-700 font-semibold text-right">Select expected start date</p>
                   )}
                 </div>
               </div>
@@ -649,16 +653,11 @@ export default function LongTermEnquiryModal({
           )}
 
           {step === 3 && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-slate-100 pb-2">
-                <span className="text-xs font-bold text-teal-800 uppercase tracking-wider">Step 3 of 3: Service Address</span>
-                <span className="text-xs text-slate-400">Home Location</span>
-              </div>
-
+            <div className="space-y-4">
               <div className="space-y-3">
                 <div>
-                  <label htmlFor="enquiry-field-addr-line" className="block text-xs font-bold text-slate-700 mb-1">
-                    House / Flat No., Apartment Name, Street <span className="text-rose-600">*</span>
+                  <label htmlFor="enquiry-field-addr-line" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">
+                    House / flat, building, street <span className="text-rose-600">*</span>
                   </label>
                   <input
                     id="enquiry-field-addr-line"
@@ -666,8 +665,8 @@ export default function LongTermEnquiryModal({
                     value={addressLine}
                     onChange={(e) => setAddressLine(e.target.value)}
                     placeholder="e.g. Flat 302, Sai Balaji Enclave, Road No. 4"
-                    className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 transition-all duration-300 ${
-                      highlightField === 'addressLine' ? 'ring-4 ring-amber-400 border-amber-500' : ''
+                    className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none transition-all duration-300 ${
+                      highlightField === 'addressLine' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
                     }`}
                     required
                   />
@@ -675,26 +674,26 @@ export default function LongTermEnquiryModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="lt-addr-area" className="block text-xs font-bold text-slate-700 mb-1">Area / Locality</label>
+                    <label htmlFor="lt-addr-area" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">Area</label>
                     <input
                       id="lt-addr-area"
                       type="text"
                       value={addressArea}
                       onChange={(e) => setAddressArea(e.target.value)}
                       placeholder="e.g. Madhapur"
-                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="enquiry-field-addr-city" className="block text-xs font-bold text-slate-700 mb-1">City <span className="text-rose-600">*</span></label>
+                    <label htmlFor="enquiry-field-addr-city" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">City <span className="text-rose-600">*</span></label>
                     <input
                       id="enquiry-field-addr-city"
                       type="text"
                       value={addressCity}
                       onChange={(e) => setAddressCity(e.target.value)}
                       placeholder="e.g. Hyderabad"
-                      className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 transition-all duration-300 ${
-                        highlightField === 'addressCity' ? 'ring-4 ring-amber-400 border-amber-500' : ''
+                      className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none transition-all duration-300 ${
+                        highlightField === 'addressCity' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
                       }`}
                       required
                     />
@@ -703,7 +702,7 @@ export default function LongTermEnquiryModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="enquiry-field-addr-pincode" className="block text-xs font-bold text-slate-700 mb-1">PIN Code (6 digits) <span className="text-rose-600">*</span></label>
+                    <label htmlFor="enquiry-field-addr-pincode" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">PIN code <span className="text-rose-600">*</span></label>
                     <input
                       id="enquiry-field-addr-pincode"
                       type="text"
@@ -711,21 +710,21 @@ export default function LongTermEnquiryModal({
                       onChange={(e) => setAddressPincode(e.target.value)}
                       placeholder="e.g. 500081"
                       maxLength={6}
-                      className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10 transition-all duration-300 ${
-                        highlightField === 'addressPincode' ? 'ring-4 ring-amber-400 border-amber-500' : ''
+                      className={`w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none transition-all duration-300 ${
+                        highlightField === 'addressPincode' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
                       }`}
                       required
                     />
                   </div>
                   <div>
-                    <label htmlFor="lt-addr-landmark" className="block text-xs font-bold text-slate-700 mb-1">Landmark (Optional)</label>
+                    <label htmlFor="lt-addr-landmark" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1">Landmark (optional)</label>
                     <input
                       id="lt-addr-landmark"
                       type="text"
                       value={addressLandmark}
                       onChange={(e) => setAddressLandmark(e.target.value)}
                       placeholder="e.g. Near Metro Pillar 14"
-                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:ring-4 focus:ring-teal-600/10"
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-semibold text-slate-800 focus:border-[var(--hc-green)] focus:ring-4 focus:ring-teal-600/10 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -733,11 +732,11 @@ export default function LongTermEnquiryModal({
               </div>
 
               {/* Service SLA Callout */}
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
-                <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div className="bg-[var(--hc-mint)] border border-[var(--hc-line)] rounded-xl p-3 text-xs text-[var(--hc-ink)] flex items-start gap-2.5">
+                <Clock className="w-4 h-4 text-[var(--hc-green)] shrink-0 mt-0.5" />
                 <div>
-                  <b className="block">Care Coordinator Call Commitment</b>
-                  <p className="mt-0.5 text-amber-800 text-[11px] leading-relaxed">
+                  <b className="block">What happens next</b>
+                  <p className="mt-0.5 text-slate-600 text-[12px] leading-relaxed">
                     Once submitted, our clinical care manager calls you to assess patient acuity, calculate rates, and schedule the home visit before any payment is taken.
                   </p>
                 </div>
@@ -747,7 +746,7 @@ export default function LongTermEnquiryModal({
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-xl transition"
+                  className="border border-[var(--hc-line-strong)] hover:bg-[var(--hc-mint)] text-[var(--hc-deep)] font-bold text-[13px] px-4 min-h-11 rounded-xl transition"
                 >
                   Back
                 </button>
@@ -757,14 +756,14 @@ export default function LongTermEnquiryModal({
                     disabled={loading}
                     aria-disabled={Boolean(getMissingEnquiryField())}
                     data-testid="submit-enquiry-btn"
-                    className={`bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs px-6 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition ${
+                    className={`bg-[var(--hc-orange)] hover:bg-[var(--hc-orange-dark)] text-white font-bold text-[13px] px-6 min-h-11 rounded-xl flex items-center gap-2 shadow-sm transition ${
                       Boolean(getMissingEnquiryField()) || loading ? 'opacity-50 cursor-pointer' : ''
                     }`}
                   >
                     {loading ? 'Submitting Enquiry...' : 'Submit Care Enquiry'}
                   </button>
                   {getMissingEnquiryField() && (
-                    <p role="alert" className="text-[11px] text-amber-800 font-medium text-right max-w-[220px] text-wrap">
+                    <p role="alert" className="text-[12px] text-rose-700 font-semibold text-right max-w-[220px] text-wrap">
                       {getMissingEnquiryField()?.label}
                     </p>
                   )}
@@ -774,6 +773,12 @@ export default function LongTermEnquiryModal({
           )}
         </form>
       </div>
+  );
+
+  if (inline) return body;
+  return (
+    <BookingDialog label="Book Long-Term Home Care" onClose={onClose} className="hcj-quote-dialog">
+      {body}
     </BookingDialog>
   );
 }

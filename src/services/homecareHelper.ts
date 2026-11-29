@@ -4,7 +4,7 @@ import apiClient from './index';
 // Home care by agencies (nursing, physiotherapy, caregivers): catalogue, booking and my bookings.
 export type HcCategory = 'NURSING' | 'PHYSIOTHERAPY' | 'CAREGIVER';
 export interface HcService {
-  team?: {available_genders: ('MALE'|'FEMALE')[]; languages:string[]; qualifications:string[]; police_verified:number};
+  team?: {available_genders: ('MALE'|'FEMALE')[]; languages:string[]; qualifications:string[]};
   earliest_start?: {date:string;time:string}|null;
   id: string; category: HcCategory; category_label: string; kind: 'VISIT' | 'SHIFT'; name: string; description: string | null; includes: string | null;
   duration_minutes: number | null; shift_hours: number | null; price: number; required_role: string;
@@ -150,13 +150,6 @@ export interface HcEnquiry {
 export interface HcStaffCard {
   id: string; full_name: string; role: string; role_label: string; qualification: string | null;
   experience_years: number | null; gender: string | null; languages: string[];
-  badges: string[];
-  trust_badges: {
-    police_verified: { verified: boolean; date: string; certificate_no: string } | null;
-    id_verified: { verified: boolean; aadhaar_last4: string } | null;
-    training_certificate: { verified: boolean; certificate: string } | null;
-    health_checked: { verified: boolean; date: string } | null;
-  };
   credentials_checked?: boolean;
 }
 
@@ -208,7 +201,6 @@ export interface HcReplacement {
 
 export interface HcSosResponse {
   incident_number: string | null;
-  call_first: { label: string; number: string }[];
   agency: { name: string; phone: string | null };
   message: string;
 }

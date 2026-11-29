@@ -286,7 +286,7 @@ export function OrderCard({
               className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Emergency SOS / 108</span>
+              <span>Emergency SOS</span>
             </button>
 
             <button
@@ -361,7 +361,9 @@ export function OrderCard({
                 ? paidLabel(o.payment_mode).toLowerCase()
                 : o.payment_status === 'REFUNDED'
                 ? 'refunded'
-                : 'to pay at the visit'}{' '}
+                : o.payment_mode === 'CASH'
+                ? 'cash at the visit (older booking)'
+                : 'payment pending'}{' '}
               · {o.order_number}
             </p>
             {o.refund && (
@@ -564,7 +566,7 @@ export function OrderCard({
                     Your professional is already on the way.
                     {fee
                       ? ` A late cancellation fee of ${rupees(fee)} applies (half of one visit, at most ₹300) and goes to the agency for their travel.`
-                      : ' No fee is charged because you chose to pay at the visit, but please cancel earlier next time.'}
+                      : ' No fee is charged on this booking, but please cancel earlier next time.'}
                   </p>
                 )}
                 <input

@@ -73,39 +73,6 @@ export default function EmergencySosSheet({
 {/* Content Body */}
 
 <div className="p-6 space-y-4">
-          {/* Government Emergency Numbers FIRST */}
-          <div className="space-y-2.5">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">
-              National Emergency Hotlines (Immediate Free Dispatch)
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <a
-                href="tel:108"
-                data-testid="sos-call-108"
-                className="p-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white flex flex-col items-center justify-center text-center shadow-lg shadow-rose-600/30 transition group active:scale-95"
-              >
-                <div className="w-10 h-10 rounded-full bg-white/20 grid place-items-center mb-1 group-hover:scale-110 transition">
-                  <PhoneCall className="w-5 h-5" />
-                </div>
-                <span className="text-2xl font-black tracking-tight">108</span>
-                <span className="text-[11px] font-bold text-rose-100">Ambulance & Trauma</span>
-              </a>
-
-              <a
-                href="tel:112"
-                data-testid="sos-call-112"
-                className="p-4 rounded-2xl bg-slate-900 hover:bg-black text-white flex flex-col items-center justify-center text-center shadow-lg transition group active:scale-95"
-              >
-                <div className="w-10 h-10 rounded-full bg-white/20 grid place-items-center mb-1 group-hover:scale-110 transition">
-                  <PhoneCall className="w-5 h-5" />
-                </div>
-                <span className="text-2xl font-black tracking-tight">112</span>
-                <span className="text-[11px] font-bold text-slate-300">National Emergency</span>
-              </a>
-            </div>
-          </div>
-
           {/* Agency On-Call Desk */}
           <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 space-y-2">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">
@@ -114,7 +81,7 @@ export default function EmergencySosSheet({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs font-black text-slate-900">{name}</div>
-                <div className="text-[11px] text-slate-600">{phone ? `On-call supervisor${patientName ? ` for ${patientName}` : ''}` : 'This agency has not set an on-call number yet — call 108 / 112 for emergencies.'}</div>
+                <div className="text-[11px] text-slate-600">{phone ? `On-call supervisor${patientName ? ` for ${patientName}` : ''}` : 'This agency has not set an on-call number yet.'}</div>
               </div>
               {phone && <a
                 href={`tel:${phone}`}
@@ -131,7 +98,7 @@ export default function EmergencySosSheet({
           <div className="pt-2 border-t border-slate-100 space-y-3">
             {failed && (
               <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 font-semibold">
-                We couldn’t alert the agency (no connection). Call 108 or 112 now{phone ? `, then the agency on ${phone}` : ''}. You can try sending the alert again.
+                We couldn’t alert the agency (no connection).{phone ? ` Call the agency on ${phone}.` : ''} You can try sending the alert again.
               </div>
             )}
             {!logged ? (
@@ -162,7 +129,7 @@ export default function EmergencySosSheet({
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
                   <b className="block">Agency alerted{result?.incident_number ? ` · ${result.incident_number}` : ''}</b>
-                  <span>The agency and Vizito support were alerted as a critical incident. Keep calling 108 / 112 if the patient is in danger.</span>
+                  <span>The agency and Vizito support were alerted as a critical incident.</span>
                 </div>
               </div>
             )}
