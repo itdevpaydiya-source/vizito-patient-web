@@ -8,6 +8,11 @@ import {
   deletionOtpApi,
   deletePatientAccountApi,
   downloadPatientDataApi,
+  notificationPrefsApi,
+  saveNotificationPrefsApi,
+  patientDataApi,
+  type NotificationPrefs,
+  type NotifyGroup,
   profileError,
   type PatientDevice,
   type DeletionPreview,
@@ -22,7 +27,45 @@ import {
   PASSWORD_POLICY_MESSAGE,
 } from "../../../utils/passwordPolicy";
 import { PhDialog, phDate } from "./ProfileUi";
-export function NotificationCard() {
+import { dataSummaryHtml } from "./dataSummary";
+const GROUPS: [NotifyGroup, string][] = [
+  ["appointments", "Appointments & reminders"],
+  ["lab", "Lab test reports"],
+  ["prescriptions", "Prescriptions & pharmacy orders"],
+  ["payments", "Payments & refunds"],
+  ["support", "Help & support"],
+];
+export function NotificationCard({ onAddEmail }: { onAddEmail?: () => void }) {
+  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null),
+    [error, setError] = useState(""),
+    [saving, setSaving] = useState<NotifyGroup | null>(null),
+    [saved, setSaved] = useState("");
+  const load = async () => {
+    try {
+      setPrefs(await notificationPrefsApi());
+      setError("");
+    } catch (e) {
+      setError(profileError(e));
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, []);
+  const toggle = async (g: NotifyGroup, on: boolean) => {
+    setSaving(g);
+    setSaved("");
+    setError("");
+    try {
+      setPrefs(await saveNotificationPrefsApi({ [g]: on }));
+      const label = GROUPS.find(([k]) => k === g)?.[1] || "";
+      setSaved(`Email for ${label.toLowerCase()} turned ${on ? "on" : "off"}.`);
+    } catch (e) {
+      setError(profileError(e));
+    } finally {
+      setSaving(null);
+    }
+  };
+  const noEmail = prefs && !prefs.email;
   return (
     <section
       className="ph-card ph-notification"
@@ -37,33 +80,54 @@ export function NotificationCard() {
           <tr>
             <th>Send via</th>
             <th>In-app</th>
+            <th>Email</th>
           </tr>
         </thead>
         <tbody>
-          {[
-            "Appointments & reminders",
-            "Lab test reports",
-            "Prescriptions & pharmacy orders",
-            "Payments & refunds",
-            "Help & support",
-          ].map((c) => (
-            <tr key={c}>
-              <td>{c}</td>
-              <td>
-                <span className="ph-badge">
-                  <Lock
-                    size={11}
-                    style={{ display: "inline", marginRight: 4 }}
-                  />
-                  On · always on
-                </span>
-              </td>
-            </tr>
-          ))}
+          {GROUPS.map(([g, label]) => {
+            const on = !!prefs?.email_copies[g];
+            return (
+              <tr key={g}>
+                <td>{label}</td>
+                <td>
+                  <span className="ph-badge" title="Care alerts always reach you in the app">
+                    <Lock size={11} style={{ display: "inline", marginRight: 4 }} />
+                    Always on
+                  </span>
+                </td>
+                <td>
+                  <label className="ph-switch">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={`Email for ${label}`}
+                      checked={on}
+                      disabled={!prefs || !!noEmail || saving !== null}
+                      onChange={(e) => void toggle(g, e.target.checked)}
+                    />
+                    <span aria-hidden="true" />
+                    <em>{saving === g ? "Saving…" : on ? "On" : "Off"}</em>
+                  </label>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
+      {saved && <p className="ph-success" role="status" style={{ marginTop: 10 }}>{saved}</p>}
+      {error && (
+        <p className="ph-error" role="alert" style={{ marginTop: 10 }}>
+          {error} <button className="ph-btn" onClick={load}>Retry</button>
+        </p>
+      )}
       <p className="ph-muted" style={{ marginTop: 12 }}>
-        These alerts are about your care, reports and payments, so they always reach you in the Vizito app and can’t be turned off. Sign-in codes come by SMS or email.
+        Alerts about your care, reports and payments always reach you in the Vizito app.
+        {prefs?.email
+          ? <> Turn on Email to also get a copy at <b>{prefs.email}</b>{prefs.email_verified ? "" : " (not verified yet)"}.</>
+          : noEmail
+            ? <> Add an email address to get copies by email. {onAddEmail && <button className="ph-link" onClick={onAddEmail}>Add email</button>}</>
+            : null}
+        {prefs && !prefs.email_ready && " Email sending is being set up, so copies may not arrive yet."} Sign-in codes come by SMS or email.
       </p>
     </section>
   );
@@ -225,7 +289,7 @@ export function DevicesDialog({ onClose }: { onClose: () => void }) {
           rows.map((d) => (
             <article className="ph-info" key={d.id}>
               <div className="ph-row">
-                <b>{d.device || "Unknown device"}</b>
+                <span><b>{d.model || d.device || "Unknown device"}</b>{(d.browser || d.os) && <small className="ph-muted" style={{ display: "block" }}>{[d.browser, d.os].filter(Boolean).join(" · ")}</small>}</span>
                 {d.is_current ? (
                   <span className="ph-badge">This device</span>
                 ) : (
@@ -279,19 +343,49 @@ export function DevicesDialog({ onClose }: { onClose: () => void }) {
   );
 }
 export function ExportDialog({ onClose }: { onClose: () => void }) {
-  const [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState<"" | "view" | "json">(""),
     [error, setError] = useState(""),
-    [done, setDone] = useState(false);
-  const download = async () => {
-    setBusy(true);
+    [done, setDone] = useState("");
+  const viewReadable = async () => {
+    // Open the tab inside the click (pop-up blockers allow only that), then fill it.
+    const tab = window.open("", "_blank");
+    setBusy("view");
     setError("");
+    setDone("");
+    try {
+      const html = dataSummaryHtml(await patientDataApi());
+      if (tab) {
+        tab.document.open();
+        tab.document.write(html);
+        tab.document.close();
+        setDone("Your data opened in a new tab. Use Print or save as PDF there to keep a copy.");
+      } else {
+        const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `vizito-my-data-${new Date().toISOString().slice(0, 10)}.html`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        setDone("Your browser blocked the new tab, so a readable copy was downloaded instead.");
+      }
+    } catch (e) {
+      tab?.close();
+      setError(profileError(e));
+    } finally {
+      setBusy("");
+    }
+  };
+  const download = async () => {
+    setBusy("json");
+    setError("");
+    setDone("");
     try {
       await downloadPatientDataApi();
-      setDone(true);
+      setDone("Your data file (JSON) has been downloaded.");
     } catch (e) {
       setError(profileError(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
   return (
@@ -310,12 +404,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
         <p className="ph-info">
-          Your data downloads instantly as a JSON file. Prescriptions and
-          reports can be downloaded separately from Medical Records.
+          <b>Readable copy</b> opens your data as a clear page you can read,
+          print or save as PDF. <b>JSON file</b> is for moving your data to
+          another app. Prescriptions and reports are downloaded separately from
+          Medical Records.
         </p>
         {done && (
           <p className="ph-success" role="status">
-            Your data file has been downloaded.
+            {done}
           </p>
         )}
         {error && (
@@ -327,12 +423,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <button className="ph-btn" onClick={onClose}>
             Close
           </button>
+          <button className="ph-btn" disabled={!!busy} onClick={download}>
+            {busy === "json" ? "Preparing file…" : "Download JSON file"}
+          </button>
           <button
             className="ph-btn ph-primary"
-            disabled={busy}
-            onClick={download}
+            disabled={!!busy}
+            onClick={viewReadable}
           >
-            {busy ? "Preparing download…" : "Download my data"}
+            {busy === "view" ? "Preparing…" : "View readable copy"}
           </button>
         </div>
       </div>

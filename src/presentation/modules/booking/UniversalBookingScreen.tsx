@@ -1,3 +1,4 @@
+import { branchAddress } from '../../../services/branchAddress';
 import BookingForChip,{useFamilyBookingSelection} from '../family/BookingForChip';
 import {providerDistance} from '../../components/ProviderCard';
 import {SuccessCheck} from '../../components/motion/Motion';
@@ -270,7 +271,7 @@ export default function UniversalBookingScreen() {
                         <div className="space-y-2 text-xs text-slate-600">
                           {p.org.locations.length > 0 && (
                             <p className="flex items-start gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                              <span>{p.org.locations.slice(0, 2).map((l) => [l.area || l.name, l.city].filter(Boolean).join(', ')).join(' · ')}{p.org.locations.length > 2 ? ` +${p.org.locations.length - 2} more` : ''}</span>
+                              <span>{p.org.locations.slice(0, 2).map((l) => branchAddress(l) || l.name).join(' · ')}{p.org.locations.length > 2 ? ` +${p.org.locations.length - 2} more` : ''}</span>
                             </p>
                           )}
                           {p.org.departments.length > 0 && (

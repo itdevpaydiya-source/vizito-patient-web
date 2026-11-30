@@ -17,9 +17,21 @@ const apiClient: AxiosInstance = axios.create({
 const PUBLIC_PATIENT_AUTH_RE =
   /\/patient\/auth\/(login|register(\/send-otp|\/verify-otp)?|send-otp|verify-otp|google|forgot-password(\/verify)?|reset-password|refresh-token)\/?$/;
 
+// The phone model for "Logged-in devices". Chrome no longer puts it in the user-agent, but
+// it gives it to the page through User-Agent Client Hints (Android Chrome/Edge only; others: none).
+let deviceModel = '';
+try {
+  const uad = (navigator as Navigator & { userAgentData?: { getHighEntropyValues?: (h: string[]) => Promise<{ model?: string }> } }).userAgentData;
+  void uad?.getHighEntropyValues?.(['model']).then((v) => {
+    const m = String(v?.model || '').trim();
+    if (/^[\w .()+-]{1,40}$/.test(m)) deviceModel = m;
+  }).catch(() => undefined);
+} catch { /* not supported */ }
+
 // Request Interceptor: Attach bearer token if it exists in localStorage
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    if (deviceModel) config.headers.set('x-device-model', deviceModel);
     try {
       if (PUBLIC_PATIENT_AUTH_RE.test(config.url || '')) {
         return config;

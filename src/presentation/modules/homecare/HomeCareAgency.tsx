@@ -324,6 +324,7 @@ export default function HomeCareAgencyBook({ category, onBooked, referral, prefi
               <label htmlFor="home-care-sort" className="sr-only">Sort results</label>
               <ThemedSelect
                 id="home-care-sort"
+                variant="menu"
                 aria-label="Sort"
                 value={sort}
                 onChange={(e) => setSort(e.target.value as any)}
@@ -362,6 +363,16 @@ export default function HomeCareAgencyBook({ category, onBooked, referral, prefi
           </div>
         )}
       </section>
+
+      {/* No PIN yet (no location, no saved address): ask for it instead of an empty page. */}
+      {!list && !validatePinCode(pin).ok && (
+        <div role="status" className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 px-6 py-10 text-center space-y-3">
+          <MapPin className="mx-auto h-7 w-7 text-amber-600" aria-hidden />
+          <p className="text-base font-bold text-slate-800">Where is the care needed?</p>
+          <p className="text-sm text-slate-600 max-w-md mx-auto">Enter the PIN code of the patient’s home to see agencies that visit that area, with prices and ratings.</p>
+          <button type="button" onClick={() => { setTempPin(''); setEditingPin(true); }} className="inline-flex min-h-[44px] items-center rounded-xl bg-[#C2410C] px-5 text-sm font-bold text-white hover:bg-[#9A3412]">Enter PIN code</button>
+        </div>
+      )}
 
       {/* Services Results List */}
       {list && (

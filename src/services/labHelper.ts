@@ -112,7 +112,7 @@ export const openSharedLabReportPdf = async (token: string) => {
 
 // ── Home Care H1: doctor home visits ──
 export interface HomeVisitArea { name: string; pincode: string }
-export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes: string[]; areas?: HomeVisitArea[]; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
+export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes: string[]; areas?: HomeVisitArea[]; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null; nearest_area?: { name: string; pincode: string } }
 /** "Kondapur · 500084" when the doctor named the area, else just the PIN code. */
 export const homeVisitAreaLabels = (d: Pick<HomeVisitDoctor, 'pincodes' | 'areas'>): string[] =>
   d.areas?.length ? d.areas.map(a => (a.name?.trim() ? `${a.name.trim()} · ${a.pincode}` : a.pincode)) : d.pincodes;
@@ -131,6 +131,8 @@ export interface MyHomeVisit {
   payment_mode?: string | null; paid_at_visit?: boolean;
 }
 export const homeVisitDoctorsApi = async (pincode: string): Promise<HomeVisitDoctor[]> => (await apiClient.get('/home-visits/doctors', { params: { pincode } })).data;
+/** No doctor covers this PIN: home-visit doctors in nearby areas (same postal region), closest first. */
+export const homeVisitNearbyDoctorsApi = async (pincode: string): Promise<HomeVisitDoctor[]> => (await apiClient.get('/home-visits/doctors', { params: { pincode, nearby: '1' } })).data;
 export const homeVisitOfferApi = async (doctorId: string, date: string): Promise<HomeVisitDoctor> => (await apiClient.get(`/home-visits/doctors/${encodeURIComponent(doctorId)}`, { params: { date } })).data;
 export const bookHomeVisitApi = async (body: {
   doctor_partner_id: string; visit_date: string; visit_time: string; reason: string; family_member_id?: string;

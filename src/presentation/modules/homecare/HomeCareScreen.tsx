@@ -39,7 +39,7 @@ import {
   Shield,
   Sparkles,
 } from 'lucide-react';
-import { homeVisitDoctorsApi, homeVisitAreaSummary, myHomeVisitsApi, cancelHomeVisitApi, labError, rupees, type HomeVisitDoctor, type MyHomeVisit } from '../../../services/labHelper';
+import { homeVisitDoctorsApi, homeVisitNearbyDoctorsApi, homeVisitAreaSummary, myHomeVisitsApi, cancelHomeVisitApi, labError, rupees, type HomeVisitDoctor, type MyHomeVisit } from '../../../services/labHelper';
 import { homeVisitView, FIND_ANOTHER_DOCTOR, VISIT_CODE_HINT, type HomeVisitTone } from '../consultations/homeVisitStatus';
 import { validatePinCode } from '../../../utils/validators/india';
 
@@ -136,16 +136,19 @@ export default function HomeCareScreen() {
   if (params.get('tab') === 'mine') return <HomeCareVisits onBookAgain={handleBookAgain} doctorVisits={<Mine/>}/>;
 
   // Booking a service picked in Home care › search: a focused page (no banner), back to the results.
-  if (params.get('service') && CATEGORY[tab]) {
+  // Every nursing / physio / caregiver entry (search pick, dashboard link, agency link, referral, Book again)
+  // opens this new booking page; the old tabbed view is only for long-term care and doctor-at-home.
+  const fromSearch = !!params.get('service');
+  if (CATEGORY[tab] && track !== 'longterm' && (rawTab || params.get('agency') || referral || rebookOrder || booked)) {
     return (
       <div className="mx-auto w-full max-w-[1240px] space-y-4 pb-12">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[13px] text-slate-600">
-          <a href="/home-care" onClick={(e) => { e.preventDefault(); setParams({}, { replace: false }); }} className="font-semibold text-orange-700">Home care</a><span aria-hidden>›</span>
-          <button type="button" onClick={() => window.history.back()} className="font-semibold text-orange-700">Search results</button><span aria-hidden>›</span><span>Book</span>
+          <a href="/home-care" onClick={(e) => { e.preventDefault(); setBooked(null); setReferral(null); setRebookOrder(null); setParams({}, { replace: false }); }} className="font-semibold text-orange-700">Home care</a><span aria-hidden>›</span>
+          {fromSearch && <><button type="button" onClick={() => window.history.back()} className="font-semibold text-orange-700">Search results</button><span aria-hidden>›</span></>}<span>Book</span>
         </nav>
         {booked
           ? <BookedNote o={booked} onOpen={() => { setBooked(null); setParams({ tab: 'mine', open: booked.id }, { replace: true }); }} />
-          : <HomeCareAgencyBook key={`${tab}-search`} category={CATEGORY[tab]} onCategory={(c) => setTab(TAB_OF[c] as HcTab)} onBooked={(o) => setBooked(o)} />}
+          : <HomeCareAgencyBook key={`${tab}-${referral?.id || ''}-${rebookOrder?.id || ''}`} category={CATEGORY[tab]} referral={referral} prefill={rebookOrder} onCategory={(c) => setTab(TAB_OF[c] as HcTab)} onBooked={(o) => setBooked(o)} />}
       </div>
     );
   }
@@ -839,6 +842,7 @@ function Book() {
   const [place, setPlace] = useState<VisitPlace | null>(null);
   const [picking, setPicking] = useState(false);
   const [doctors, setDoctors] = useState<HomeVisitDoctor[] | null>(null);
+  const [nearby, setNearby] = useState<HomeVisitDoctor[] | null>(null);
   const [sort, setSort] = useState<'soonest' | 'fee'>('soonest');
   const [err, setErr] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
@@ -869,17 +873,21 @@ function Book() {
     if (!place) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a place without a usable area can't be searched
     if (!validatePinCode(place.pincode).ok) { setDoctors(null); setErr(`We couldn’t work out the exact area for “${place.detail || place.label}”. Choose a nearby locality or one of your saved addresses.`); return; }
-    let alive = true; setErr(null); setDoctors(null); setSearching(true);
+    let alive = true; setErr(null); setDoctors(null); setNearby(null); setSearching(true);
     homeVisitDoctorsApi(place.pincode)
-      .then((res) => { if (alive) setDoctors(res); })
+      .then(async (res) => {
+        // Nobody covers this PIN: also fetch doctors visiting nearby areas so the list is never empty.
+        const near = res.length ? [] : await homeVisitNearbyDoctorsApi(place.pincode).catch(() => [] as HomeVisitDoctor[]);
+        if (alive) { setNearby(near); setDoctors(res); }
+      })
       .catch((e) => { if (alive) setErr(labError(e, 'Could not load doctors for this location.')); })
       .finally(() => { if (alive) setSearching(false); });
     return () => { alive = false; };
   }, [place, retry]);
 
   // Picking a doctor opens the booking on its own page (same flow as Find doctors › Home visit).
-  const open = (d: HomeVisitDoctor) => {
-    const q = new URLSearchParams({ pincode: place?.pincode || '' });
+  const open = (d: HomeVisitDoctor, pin = place?.pincode || '') => {
+    const q = new URLSearchParams({ pincode: pin });
     if (familyMemberId) q.set('family_member_id', familyMemberId);
     navigate(`/home-care/doctor/${encodeURIComponent(d.doctor_partner_id)}?${q}`);
   };
@@ -949,11 +957,41 @@ function Book() {
             {shown && !shown.length && !searching && (
               <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 space-y-2">
                 <p className="font-bold">No doctor makes home visits in {where} yet.</p>
-                <p className="text-amber-800">Try a nearby area, or consult a doctor by video.</p>
+                <p className="text-amber-800">{nearby?.length ? 'These doctors visit areas close to you. Book for an address in their area, or consult them by video or at the clinic.' : 'Try a nearby area, or consult a doctor by video.'}</p>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setPicking(true)} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold">Try another area</button>
                   <button type="button" onClick={() => navigate('/find-doctors?mode=video')} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-bold">Video consultation</button>
                 </div>
+              </div>
+            )}
+            {shown && !shown.length && !searching && !!nearby?.length && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">{nearby.length === 1 ? '1 doctor visits' : `${nearby.length} doctors visit`} nearby areas</p>
+                <ul className="space-y-2" aria-label="Doctors who visit nearby areas">
+                  {nearby.map((d) => {
+                    const near = d.nearest_area!;
+                    const nearName = near.name?.trim() || `PIN ${near.pincode}`;
+                    return (
+                      <li key={d.doctor_partner_id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <span className="font-black text-slate-900 flex items-center gap-1.5 text-sm">
+                              <Stethoscope className="w-4 h-4 text-teal-700 shrink-0" /><span className="truncate">{d.name}</span>
+                            </span>
+                            <span className="block text-xs text-slate-600">{[d.qualification, d.specialization, d.experience ? `${d.experience} yrs exp` : null].filter(Boolean).join(' · ')}</span>
+                            <span className="flex items-start gap-1 text-[11px] text-slate-600"><MapPin className="w-3 h-3 mt-0.5 shrink-0 text-slate-500" /><span>Visits {homeVisitAreaSummary(d)} · nearest to you: <b>{nearName}</b></span></span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-md px-2 py-0.5 text-amber-800 bg-amber-50">Doesn’t visit {where}</span>
+                          </div>
+                          <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+                            <span className="text-base font-black text-slate-900 tabular-nums">{rupees(d.fee)}<span className="ml-1 text-[11px] font-semibold text-slate-500">per visit</span></span>
+                            <button type="button" onClick={() => open(d, near.pincode)} className="inline-flex items-center gap-1 rounded-lg bg-orange-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-800">Book for an address in {nearName} <ArrowRight className="h-3.5 w-3.5" /></button>
+                            <button type="button" onClick={() => navigate(`/find-doctors?doctor=${encodeURIComponent(d.doctor_partner_id)}`)} className="text-xs font-bold text-teal-800 hover:underline">Video or clinic consult</button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
             {shown && shown.length > 0 && (

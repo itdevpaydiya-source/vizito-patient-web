@@ -1,3 +1,4 @@
+import { branchAddress } from '../../../services/branchAddress';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {
@@ -263,10 +264,10 @@ export default function ExploreProviderCard({
   const distanceMetres = distance?.metres ?? (p.nearestKm != null ? p.nearestKm * 1000 : null);
   const distFormatted = distanceMetres != null ? formatDistance(distanceMetres) : null;
 
+  // Nearest branch/clinic address; any part the business filled (area, street, city, PIN), else the profile city.
   const location = p.org?.locations[0];
-  const where = location
-    ? [location.area, location.city].filter(Boolean).join(', ')
-    : p.city || p.address;
+  const locWhere = branchAddress(location);
+  const where = locWhere || p.address || p.city;
 
   const friendly: Record<string, string> = {
     pharmacy: 'Pharmacy and wellness products',

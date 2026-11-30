@@ -64,7 +64,7 @@ export interface HospitalFacts {
 }
 
 export interface OrgSummary {
-  locations: { facility_id?: number; name: string; area: string | null; city: string | null; pin?: { lat: number; lng: number } | null; photo_url?: string | null }[];
+  locations: { facility_id?: number; name: string; area: string | null; address?: string | null; city: string | null; pincode?: string | null; pin?: { lat: number; lng: number } | null; photo_url?: string | null }[];
   departments: { name: string; from_fee: number | null }[];
   doctors: { name: string; specialization: string | null }[];
   doctor_count: number;

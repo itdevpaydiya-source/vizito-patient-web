@@ -10,6 +10,11 @@ import { addBasketMedicine } from '../pharmacy/medicineBasket';
 import { labDocumentLabel, receiptFilename, saveLabDocumentFile as saveConfirmationFile } from '../labs/labConfirmationDetails';
 import { getPharmacyRequestsApi } from '../../../services/pharmacyOrderHelper';
 import { formatDoctorName } from '../../../utils/doctorLabel';
+import { bookingReceiptPage, invoicePages, openDocWindow, renderDocWindow, showAppointmentDocuments } from '../../../utils/glassDocs';
+import { pharmacyInvoiceToDoc, pharmacyOrderToInvoiceDoc, type PharmacyInvoice } from '../pharmacy/pharmacyInvoiceDoc';
+import apiClient from '../../../services/index';
+import { getPatientProfileApi } from '../../../services/patientHelper';
+import { getDashboardApi } from '../../../services/dashboardHelper';
 import ShareBooking from '../../components/ShareBooking';
 import { homeVisitView, FIND_ANOTHER_DOCTOR, VISIT_CODE_HINT } from '../consultations/homeVisitStatus';
 import { addressOf, canCancel, canReschedule, dateLabel, dateOf, permissionsOf, placeOf, refOf, statusClass, statusText, timeRange, typeOf, type Booking } from './bookingsPresentation';
@@ -41,26 +46,81 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
   return <div className="bk-fact">{icon}<span>{label}</span><div>{children}</div></div>;
 }
 /** Documents contain only the patient-owned API response. Text nodes prevent HTML injection. */
+/** Doctor / hospital visits: glass A4 confirmation page, plus a payment receipt page when paid. */
+// Status of the visit itself, so a cancelled or finished booking never prints as confirmed.
+const apptState = (b: Booking): 'confirmed' | 'completed' | 'cancelled' => {
+  const s = [(b as { appointmentStatus?: string | null }).appointmentStatus, b.status].filter(Boolean).join(' ').toUpperCase();
+  return /CANCEL|DECLIN|REJECT/.test(s) ? 'cancelled' : /COMPLETED|NO_SHOW/.test(s) ? 'completed' : 'confirmed';
+};
+export function printAppointmentDocument(b: Booking, w: Window = openDocWindow()) {
+  const payment = b.provider?.payment, doc = b.provider?.doctor, place = b.provider?.place, hospital = typeOf(b) === 'Hospital';
+  const ref = refOf(b) || b.id, doctorName = formatDoctorName(doc?.name || b.doctorName) || 'Doctor', date = dateLabel(dateOf(b)), time = timeRange(b);
+  const type = b.kind === 'VIDEO_CONSULT' ? 'Video consultation' : b.kind === 'HOME_VISIT' ? 'Home visit' : hospital ? 'Hospital OPD visit' : 'In-clinic consultation';
+  const address = b.kind === 'VIDEO_CONSULT' ? null : addressOf(b);
+  const directionsUrl = place?.pin_confirmed && place.latitude != null && place.longitude != null ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}` : address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null;
+  const fee = payment?.amount ?? b.totalAmount;
+  const payLabel = payment ? `Paid${payment.method ? ` · ${paymentMethodLabel(payment.method)}` : ''}` : /refund|waiv/i.test(b.paymentStatus || '') ? String(b.paymentStatus).replaceAll('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : b.kind === 'VIDEO_CONSULT' ? 'Payment pending' : 'Pay at clinic';
+  // Patient extras only for the account holder's own booking; family bookings show the name alone.
+  void getPatientProfileApi().catch(() => null).then(me => {
+    const self = !!me && !!b.patientName && me.fullName?.trim().toLowerCase() === b.patientName.trim().toLowerCase();
+    showAppointmentDocuments(w, {
+      bookingId: ref, state: apptState(b), doctor: { name: doctorName, photo: doc?.photo_url, qualification: doc?.qualification, speciality: doc?.speciality || b.department, experienceYears: doc?.experience_years },
+      date, time, consultationType: type, fee: fee != null ? Number(fee) : null,
+      clinic: { name: b.kind === 'VIDEO_CONSULT' ? 'Video consultation on Vizito' : place?.name || b.business?.name, address, directionsUrl: b.kind === 'VIDEO_CONSULT' ? null : directionsUrl },
+      patient: { name: b.patientName || me?.fullName || 'Patient', ...(self ? { gender: me!.gender, dateOfBirth: me!.dateOfBirth, phone: me!.phone, email: me!.email } : {}) },
+      reason: b.reasonForVisit, payment: { amount: fee != null ? Number(fee) : null, label: payLabel, paid: !!payment },
+      tips: b.kind === 'VIDEO_CONSULT' ? ['Join 5 minutes early from My bookings.', 'Use a quiet place with good internet.', 'Keep previous reports ready.'] : undefined,
+    }, payment ? {
+      receiptNumber: payment.receipt_number, bookingId: ref, transactionId: payment.transaction_number || payment.payment_reference, paidAt: payment.paid_at, mode: paymentMethodLabel(payment.method),
+      amount: Number(payment.amount), statusLabel: 'Paid', doctor: doctorName, speciality: doc?.speciality || b.department, clinic: b.kind === 'VIDEO_CONSULT' ? 'Video consultation' : place?.name || b.business?.name,
+      date, time, lines: [{ label: 'Consultation Fee', amount: Number(payment.amount) }],
+    } : null);
+  });
+}
+/** From a just-made booking id (confirmation screens): open the window now, load the saved booking, render it. */
+export function printAppointmentById(id: string) {
+  const w = openDocWindow();
+  void getDashboardApi().then(d => {
+    const b = [...d.active, ...d.upcoming, ...d.history].find(x => x.id === String(id));
+    if (!b) throw new Error('missing');
+    printAppointmentDocument({ ...b, section: 'upcoming' }, w);
+  }).catch(() => { w.document.body.innerHTML = '<p style="font:16px system-ui;padding:40px">Could not load this booking. Close this tab and try again from My bookings.</p>'; });
+}
 export function printBookingDocument(b: Booking) {
-  const invoice = !!b.pharmacy, payment = b.provider?.payment, slip = !invoice && !payment;
-  const documentName = invoice ? 'Invoice' : slip ? 'Booking slip' : 'Receipt';
-  const popup = window.open('', '_blank');
-  if (!popup) throw new Error('Allow pop-ups to view this document.');
-  const doc = popup.document;
-  doc.title = `Vizito ${documentName.toLowerCase()} — ${refOf(b) || b.id}`;
-  const style = doc.createElement('style');
-  style.textContent = 'body{font:14px Arial,sans-serif;max-width:760px;margin:48px auto;color:#071252;padding:20px}h1{font-size:24px}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dd{margin:0}table{width:100%;border-collapse:collapse;margin:24px 0}td,th{padding:10px;text-align:left;border-bottom:1px solid #ddd}button{padding:10px 20px} @media print{button{display:none}}';
-  doc.head.append(style);
-  const heading = doc.createElement('h1'); heading.textContent = `Vizito ${documentName}`; doc.body.append(heading);
-  const rows: [string, unknown][] = invoice ? [
-    ['Order ID', shortOrderId(b.pharmacy!.id)], ['Pharmacy', b.pharmacyProvider?.business_name], ['Order date', dateLabel(dateOf(b))], ['Delivery address', b.deliveryAddress], ['Amount', money(b.pharmacy!.total_amount)], ['Payment status', b.pharmacy!.payment_status], ['Payment mode', paymentMethodLabel(b.pharmacy!.payment_method)], 
-  ] : [
-    ['Receipt number', payment?.receipt_number], ['Booking ID', refOf(b)], ['Doctor', b.provider?.doctor?.name || b.doctorName], ['Hospital / clinic', b.provider?.place?.name || b.business?.name], ['Address', addressOf(b)], ['Visit date', dateLabel(dateOf(b))], ['Visit time', timeRange(b)], ['Amount', money(payment?.amount ?? b.totalAmount)], ['Patient', b.patientName], ['Payment status', payment ? 'Paid' : /refund|waiv/i.test(b.paymentStatus||'') ? b.paymentStatus : 'Pay at clinic'], ['Payment mode', payment?.method ? paymentMethodLabel(payment.method) : null], ['Paid at', payment?.paid_at ? new Date(payment.paid_at).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'}) : null], ['Transaction ID', payment?.transaction_number], 
-  ];
-  const dl = doc.createElement('dl');
-  rows.forEach(([label, value]) => { if (value == null || value === '') return; const dt=doc.createElement('dt'),dd=doc.createElement('dd');dt.textContent=label;dd.textContent=String(value);dl.append(dt,dd); });doc.body.append(dl);
-  if (invoice) { const table=doc.createElement('table');const head=table.createTHead().insertRow();['Item','Quantity','Unit price','Subtotal'].forEach(v=>{const th=doc.createElement('th');th.textContent=v;head.append(th);});const body=table.createTBody();b.pharmacy!.items.forEach(item=>{const tr=body.insertRow();[item.medicine?.medicine_name || item.medicine_id,String(item.quantity),money(item.unit_price),money(item.subtotal)].forEach(v=>{tr.insertCell().textContent=v;});});doc.body.append(table); }
-  const print=doc.createElement('button');print.textContent='Print';print.onclick=()=>popup.print();doc.body.append(print);doc.close();
+  const t = typeOf(b);
+  if (!b.pharmacy && (t === 'Doctor' || t === 'Hospital')) return printAppointmentDocument(b);
+  if (b.pharmacy) {
+    const order = b.pharmacy;
+    const w = openDocWindow();
+    void Promise.all([
+      apiClient.get(`/orders/${encodeURIComponent(order.id)}/mine/invoice`).then(r => r.data as PharmacyInvoice).catch(() => null),
+      getPatientProfileApi().catch(() => null),
+    ]).then(([inv, me]) => {
+      const doc = inv?.order_id
+        ? pharmacyInvoiceToDoc(inv)
+        : pharmacyOrderToInvoiceDoc(order, b.pharmacyProvider || null, b.deliveryAddress, b.patientName || me?.fullName);
+      renderDocWindow(w, `Vizito ${doc.docType.toLowerCase()} — ${order.invoice_number || shortOrderId(order.id)}`, invoicePages(doc));
+    }).catch(() => {
+      w.document.body.innerHTML = '<p style="font:16px system-ui;padding:40px">Could not load this invoice. Close this tab and try again from My bookings.</p>';
+    });
+    return;
+  }
+  const payment = b.provider?.payment;
+  const w = openDocWindow();
+  const ref = refOf(b) || b.id;
+  const amount = Number(payment?.amount ?? b.totalAmount ?? 0);
+  renderDocWindow(w, `Vizito ${payment ? 'receipt' : 'booking slip'} — ${ref}`, [bookingReceiptPage({
+    reference: ref,
+    doctor: formatDoctorName(b.provider?.doctor?.name || b.doctorName) || placeOf(b) || 'Provider',
+    place: b.provider?.place?.name || b.business?.name || null,
+    address: addressOf(b),
+    date: dateOf(b) || '',
+    time: timeRange(b) || null,
+    patient: b.patientName || null,
+    paymentMode: payment?.method ? paymentMethodLabel(payment.method) : null,
+    amount,
+    paid: !!payment,
+  })]);
 }
 export default function BookingDetailsContent({ booking: b, hideActions, onReschedule, onCancel, onError, children }: { booking: Booking; hideActions: boolean; onReschedule: () => void; onCancel: () => void; onError: (text: string) => void; children?: ReactNode }) {
   const type = typeOf(b), doctor = type === 'Doctor', hospital = type === 'Hospital', pharmacy = !!b.pharmacy;

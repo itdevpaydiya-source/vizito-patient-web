@@ -1,7 +1,7 @@
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { addressAt, useSearchArea } from "../../../services/location";
+import { addressAt, pinLookup, useSearchArea } from "../../../services/location";
 import { PhDialog } from "./ProfileUi";
 import { landmarkText } from "../../../utils/address";
 import {
@@ -92,6 +92,8 @@ const empty = (who: { name: string; phone: string }, first: boolean) => ({
   contactPhone: who.phone,
   isDefault: first,
 });
+// Order of fields on screen, for "go to the first error" on Save.
+const FIELD_ORDER = ["label", "line1", "line2", "pincode", "city", "state", "contactName", "contactPhone"];
 const field =
   "w-full min-w-0 p-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-shadow";
 
@@ -128,6 +130,7 @@ export default function AddressBook({
 
   // The address found at the pin replaces the street, city, state and PIN code (house number stays).
   const fillFrom = (a: PinAddress) => {
+    setErrors((p) => { const n = { ...p }; for (const k of ["line2", "city", "state", "pincode"]) delete n[k]; return n; });
     const st = INDIAN_STATES.find(
       (x) => x.toLowerCase() === a.state.toLowerCase(),
     );
@@ -144,7 +147,22 @@ export default function AddressBook({
     );
   };
 
+  // A full PIN code fills an empty city/state (typed values are kept).
+  const [pinNote, setPinNote] = useState("");
+  const fillFromPin = async (pincode: string) => {
+    setPinNote("Looking up PIN code…");
+    try {
+      const r = await pinLookup(pincode);
+      if (!r) { setPinNote("PIN code not found on the map. Type the city and state."); return; }
+      const st = INDIAN_STATES.find((x) => x.toLowerCase() === r.state.toLowerCase());
+      setForm((f) => f && f.pincode === pincode ? { ...f, city: f.city.trim() ? f.city : r.city, state: f.state || st || "" } : f);
+      setErrors((p) => ({ ...p, city: "", state: "", pincode: "" }));
+      setPinNote([r.city, st].filter(Boolean).length ? `PIN code ${pincode}: ${[r.city, st].filter(Boolean).join(", ")}` : "");
+    } catch { setPinNote(""); }
+  };
+
   const open = (a?: PatientAddress) => {
+    setPinNote("");
     setErrors({});
     setMapPin(null);
     if (!a) {
@@ -231,7 +249,15 @@ export default function AddressBook({
     if (!form) return;
     const e = validate(form);
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      // Take the patient to the first field that needs fixing (form order), not just a silent red line.
+      const first = FIELD_ORDER.find((k) => e[k]);
+      const el = first ? document.querySelector<HTMLElement>(`[data-field="${first}"]`) : null;
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const target = el?.matches("input,select,textarea,button") ? el : el?.querySelector<HTMLElement>("input,button,select");
+      target?.focus({ preventScroll: true });
+      return;
+    }
     setBusy(true);
     const body: AddressInput = {
       address_type: form.kind,
@@ -277,8 +303,17 @@ export default function AddressBook({
         {errors[k]}
       </p>
     ) : null;
-  const set = (patch: Partial<NonNullable<typeof form>>) =>
+  // Editing a field (or filling it from the map/PIN) clears its old error message.
+  const set = (patch: Partial<NonNullable<typeof form>>) => {
     setForm((f) => (f ? { ...f, ...patch } : f));
+    setErrors((p) => {
+      const ks = Object.keys(patch).filter((k) => p[k]);
+      if (!ks.length) return p;
+      const n = { ...p };
+      ks.forEach((k) => delete n[k]);
+      return n;
+    });
+  };
 
   const editor = form ? (
         <PhDialog
@@ -309,6 +344,7 @@ export default function AddressBook({
                 onChange={(p) => set({ pin: p })}
                 onDraft={setMapPin}
                 onUseAddress={fillFrom}
+                autoFill
               />
             </div>
             <div
@@ -340,6 +376,7 @@ export default function AddressBook({
                 <input
                   className={field}
                   aria-label="Address label"
+                  data-field="label"
                   value={form.label}
                   onChange={(e) => set({ label: e.target.value })}
                   placeholder="e.g. Parents’ home"
@@ -356,6 +393,7 @@ export default function AddressBook({
                 <input
                   className={field}
                   aria-label="House / flat no., building"
+                  data-field="line1"
                   value={form.line1}
                   onChange={(e) => set({ line1: e.target.value })}
                   placeholder="e.g. Flat 302, Sai Residency"
@@ -370,6 +408,7 @@ export default function AddressBook({
                 <input
                   className={field}
                   aria-label="Street / area"
+                  data-field="line2"
                   value={form.line2}
                   onChange={(e) => set({ line2: e.target.value })}
                   placeholder="e.g. Road No. 12, Banjara Hills"
@@ -399,12 +438,13 @@ export default function AddressBook({
                   inputMode="numeric"
                   maxLength={6}
                   aria-label="PIN code"
+                  data-field="pincode"
                   value={form.pincode}
-                  onChange={(e) =>
-                    set({
-                      pincode: e.target.value.replace(/\D/g, "").slice(0, 6),
-                    })
-                  }
+                  onChange={(e) => {
+                    const pincode = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    set({ pincode });
+                    if (pincode.length === 6) void fillFromPin(pincode);
+                  }}
                   onBlur={() => {
                     if (form.pincode) {
                       const p = validatePinCode(form.pincode);
@@ -416,7 +456,7 @@ export default function AddressBook({
                   }}
                   placeholder="6 digits"
                 />
-                {err("pincode")}
+                {err("pincode") || (pinNote && <p className="text-[11px] text-slate-500 mt-1" role="status">{pinNote}</p>)}
               </div>
               <div>
                 <label className="text-[11px] font-bold text-slate-600">
@@ -425,6 +465,7 @@ export default function AddressBook({
                 <input
                   className={field}
                   aria-label="City"
+                  data-field="city"
                   value={form.city}
                   onChange={(e) => set({ city: e.target.value })}
                   placeholder="e.g. Hyderabad"
@@ -436,6 +477,7 @@ export default function AddressBook({
                 <label className="text-[11px] font-bold text-slate-600">
                   State
                 </label>
+                <div data-field="state">
                 <ThemedSelect
                   className={field}
                   aria-label="State"
@@ -447,6 +489,7 @@ export default function AddressBook({
                     <option key={s}>{s}</option>
                   ))}
                 </ThemedSelect>
+                </div>
                 {err("state")}
               </div>
               <div>
@@ -456,6 +499,7 @@ export default function AddressBook({
                 <input
                   className={field}
                   aria-label="Person to call on arrival"
+                  data-field="contactName"
                   value={form.contactName}
                   onChange={(e) => set({ contactName: e.target.value })}
                   onBlur={() => {
@@ -481,6 +525,7 @@ export default function AddressBook({
                   className={field}
                   inputMode="tel"
                   aria-label="Their mobile number"
+                  data-field="contactPhone"
                   value={form.contactPhone}
                   onChange={(e) =>
                     set({
