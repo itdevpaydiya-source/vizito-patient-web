@@ -134,7 +134,8 @@ export const VideoConsultationScreen: React.FC = () => {
   const finishedLabel = /COMPLETED/.test(lifecycle) ? 'Completed'
     : /NO_SHOW/.test(lifecycle) ? 'Missed'
     : /CANCEL|REFUND|REJECT|EXPIRED/.test(lifecycle) ? 'Cancelled'
-    : videoStatus?.video_ended_at || booking.visit?.video?.video_ended_at ? 'Call ended'
+    // The live status wins over the booking copy: a doctor who restarts the call clears video_ended_at.
+    : (videoStatus ? videoStatus.video_ended_at : booking.visit?.video?.video_ended_at) ? 'Call ended'
     : null;
 
   // Doctor has admitted / call is ready (only while the call is live).

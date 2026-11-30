@@ -117,8 +117,16 @@ export function useVideoCall(opts: { appointmentId?: string | null; bookingId?: 
     });
     s.on("connect", join);
     s.on("connect_error", () => setStatus((x) => (x === "connected" ? "reconnecting" : x)));
-    s.on("peer-joined", () => { if (role.current === "doctor") void offer(); else setStatus("connecting"); });
-    s.on("peer-left", () => { closePeer(); if (!endedRef.current) setStatus("waiting"); });
+    s.on("peer-joined", () => { setMessage(""); if (role.current === "doctor") void offer(); else setStatus("connecting"); });
+    s.on("peer-left", (p: { role?: string }) => {
+      closePeer();
+      if (endedRef.current) return;
+      setStatus("waiting");
+      // Tell the doctor plainly that the patient left (not a silent "waiting" that looks like the call is still on).
+      if (role.current === "doctor" && p?.role === "patient") setMessage("The patient left the call. They can rejoin from their appointment, or press End call.");
+    });
+    // The doctor started or restarted the call while this (patient) screen was waiting or ended: join again.
+    s.on("call-started", () => { endedRef.current = false; setMessage(""); join(); });
     s.on("replaced", () => { closePeer(); setStatus("error"); setMessage("You joined this call in another tab or device."); });
     s.on("call-ended", () => { endedRef.current = true; closePeer(); setStatus("ended"); setMessage("The doctor ended the call."); });
     s.on("signal", async (m: { type: string; data: any }) => {
@@ -136,6 +144,9 @@ export function useVideoCall(opts: { appointmentId?: string | null; bookingId?: 
         } else if (m.type === "ice") {
           if (pc.current?.remoteDescription) await pc.current.addIceCandidate(m.data).catch(() => undefined);
           else pendingIce.current.push(m.data);
+        } else if (m.type === "hangup") {
+          closePeer();
+          if (role.current === "doctor") { setStatus("waiting"); setMessage("The patient left the call. They can rejoin from their appointment, or press End call."); }
         } else if (m.type === "media") setPeerMedia({ mic: !!m.data?.mic, cam: !!m.data?.cam });
       } catch { /* a stale offer/answer during reconnect: the next offer fixes it */ }
     });
@@ -165,7 +176,7 @@ export function useVideoCall(opts: { appointmentId?: string | null; bookingId?: 
   const toggleMic = () => { const on = !micOn; localRef.current?.getAudioTracks().forEach((t) => (t.enabled = on)); setMicOn(on); send("media", { mic: on, cam: camOn }); };
   const toggleCam = () => { const on = !camOn; localRef.current?.getVideoTracks().forEach((t) => (t.enabled = on)); setCamOn(on); send("media", { mic: micOn, cam: on }); };
   /** Leave this screen (the call itself is ended by the doctor through the API). */
-  const hangUp = () => { endedRef.current = true; sock.current?.emit("leave"); closePeer(); localRef.current?.getTracks().forEach((t) => t.stop()); setLocal(null); };
+  const hangUp = () => { endedRef.current = true; send("hangup"); sock.current?.emit("leave"); closePeer(); localRef.current?.getTracks().forEach((t) => t.stop()); setLocal(null); };
   const retry = () => { endedRef.current = false; setMessage(""); setLocal(null); setStatus("preparing"); localRef.current?.getTracks().forEach((t) => t.stop()); localRef.current = null;
     navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }))
       .then((s) => { localRef.current = s; setLocal(s); setCamOn(s.getVideoTracks().length > 0); }).catch(() => { setStatus("error"); setMessage("Allow camera and microphone for this site, then press Try again."); }); };
