@@ -423,14 +423,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <button className="ph-btn" onClick={onClose}>
             Close
           </button>
-          <button className="ph-btn" disabled={!!busy} onClick={download}>
+          <button className="ph-btn" aria-busy={busy === "json"} disabled={!!busy} onClick={download}>
+            {busy === "json" && <span className="vz-btn__spinner" aria-hidden="true" />}
             {busy === "json" ? "Preparing file…" : "Download JSON file"}
           </button>
           <button
             className="ph-btn ph-primary"
+            aria-busy={busy === "view"}
             disabled={!!busy}
             onClick={viewReadable}
           >
+            {busy === "view" && <span className="vz-btn__spinner" aria-hidden="true" />}
             {busy === "view" ? "Preparing…" : "View readable copy"}
           </button>
         </div>

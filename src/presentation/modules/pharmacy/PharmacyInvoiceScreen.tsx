@@ -9,6 +9,7 @@ import { mediaUrl } from '../../../services/businessImage';
 import { paymentMethodLabel } from '../../../utils/paymentLabels';
 import { GLASS_LOGO, invoicePages, openDocWindow, renderDocWindow } from '../../../utils/glassDocs';
 import { pharmacyInvoiceToDoc, rupeesInWords, type PharmacyInvoice } from './pharmacyInvoiceDoc';
+import { notifySuccess } from '../../../utils/feedback';
 import './PharmacyInvoiceScreen.css';
 
 export { rupeesInWords };
@@ -108,7 +109,7 @@ export default function PharmacyInvoiceScreen() {
     const url = window.location.href;
     try {
       if (navigator.share) await navigator.share({ title: docName, url });
-      else { await navigator.clipboard.writeText(url); setNote('Invoice link copied. It opens after signing in to Vizito.'); }
+      else { await navigator.clipboard.writeText(url); setNote('Invoice link copied. It opens after signing in to Vizito.'); notifySuccess('Invoice link copied'); }
     } catch { /* share sheet closed */ }
   };
 

@@ -84,7 +84,7 @@ export default function LabDetailSelection({
   const first = lab.locations[0];
 
   return (
-    <main className="lab-v2-detail">
+    <div className="lab-v2-detail">
       {/* Top Navigation Bar */}
       <div className="lab-detail-top-nav">
         <button type="button" className="lab-detail-back-btn" onClick={onBack}>
@@ -447,6 +447,6 @@ export default function LabDetailSelection({
           <p className="facility-item">✓ Reports shared online on Vizito</p>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

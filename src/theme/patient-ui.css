@@ -1,0 +1,877 @@
+/* ==========================================================================
+   Vizito Patient Portal — Shared Primitives, Shell & Interaction Layer
+   ========================================================================== */
+
+/* 1. Shell & Responsive Container Query Context */
+.vz-main {
+  container-type: inline-size;
+  container-name: main;
+  padding: var(--vz-gutter) !important;
+  scroll-behavior: smooth;
+}
+
+.vz-main:focus {
+  outline: none;
+}
+
+/* Skip link for keyboard & screen-reader users */
+.vz-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 2000;
+  padding: 12px 16px;
+  border-radius: var(--vz-radius-control);
+  background: var(--vz-brand-deep);
+  color: var(--vz-on-brand);
+  font-size: var(--vz-text-label);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--vz-shadow-sheet);
+  transition: top var(--vz-dur-fast) var(--vz-ease-out);
+}
+.vz-skip-link:focus {
+  top: 12px;
+}
+
+/* Top header responsive safeguards so 390px phone NEVER clips avatar/bell */
+.patient-header {
+  gap: 8px;
+}
+
+.patient-header button,
+.patient-header a {
+  min-height: 44px;
+  transition:
+    transform var(--vz-dur-fast) var(--vz-ease-out),
+    background-color var(--vz-dur-fast) var(--vz-ease-out),
+    border-color var(--vz-dur-fast) var(--vz-ease-out);
+}
+
+.patient-header button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (max-width: 639px) {
+  .patient-header {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    min-height: 60px;
+  }
+  .patient-header > div {
+    gap: 6px !important;
+    min-width: 0;
+  }
+  .patient-header .ls-pill {
+    min-height: 44px;
+    max-width: 132px;
+    padding: 6px 10px;
+  }
+  .patient-header .ls-pill-text {
+    max-width: 74px;
+  }
+}
+
+/* Sidebar typography floor >= 12px */
+aside[aria-label] p,
+aside[aria-label] span,
+.patient-sidebar p,
+.patient-sidebar span {
+  font-size: max(12px, 0.75rem);
+}
+
+/* 2. Global Keyboard Focus Ring & Interactive Feedback */
+/* Global focus-visible ring is unified in polish-motion.css (2px solid --vz-focus). */
+
+.vz-pressable,
+.patient-app-layout :is(button, a[href], [role="button"], [role="tab"]):not(.no-press) {
+  cursor: pointer;
+}
+
+.patient-app-layout :is(button, [role="button"]):disabled,
+.patient-app-layout :is(button, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vz-pressable:active:not(:disabled),
+  .vz-btn:active:not(:disabled),
+  .vz-chip:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+/* 3. Route Cross-fade / Slide Transition */
+@media (prefers-reduced-motion: no-preference) {
+  .vz-route-stage {
+    animation: vz-route-enter var(--vz-dur-base) var(--vz-ease-out);
+  }
+  .vz-route-stage[data-nav-dir="back"] {
+    animation-name: vz-route-back;
+  }
+}
+
+@keyframes vz-route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vz-route-back {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 4. Shared Layout Primitives (PageContainer, PageHeader, BackHeader, StickyActionBar) */
+.vz-container {
+  width: 100%;
+  max-width: var(--vz-max-width);
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.vz-container--form {
+  max-width: var(--vz-form-width);
+}
+
+.vz-page-header,
+.vz-back-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vz-sp-3) var(--vz-sp-4);
+  margin-bottom: var(--vz-sp-4);
+  min-width: 0;
+}
+
+.vz-page-header__lead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vz-sp-3);
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.vz-page-header__titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.vz-title {
+  margin: 0;
+  font-size: var(--vz-text-title);
+  line-height: var(--vz-lh-tight);
+  font-weight: 600;
+  color: var(--vz-ink);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.vz-section-title {
+  margin: 0;
+  font-size: var(--vz-text-section);
+  line-height: var(--vz-lh-tight);
+  font-weight: 600;
+  color: var(--vz-ink);
+  text-wrap: balance;
+}
+
+.vz-subtitle {
+  margin: 4px 0 0;
+  font-size: var(--vz-text-body);
+  line-height: var(--vz-lh-body);
+  color: var(--vz-ink-muted);
+  max-width: 60ch;
+}
+
+.vz-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--vz-target);
+  min-height: var(--vz-target);
+  padding: 0 var(--vz-sp-3);
+  border-radius: var(--vz-radius-control);
+  border: 1px solid var(--vz-border);
+  background: var(--vz-surface);
+  color: var(--vz-ink);
+  font-size: var(--vz-text-label);
+  font-weight: 500;
+  transition:
+    background-color var(--vz-dur-fast) var(--vz-ease-out),
+    border-color var(--vz-dur-fast) var(--vz-ease-out),
+    transform var(--vz-dur-fast) var(--vz-ease-out);
+}
+.vz-back-btn:hover {
+  background: var(--vz-surface-subtle);
+  border-color: var(--vz-border-strong);
+}
+
+.vz-header-action {
+  display: flex;
+  align-items: center;
+  gap: var(--vz-sp-2);
+  flex-shrink: 0;
+}
+
+/* Sticky bottom CTA bar on phone */
+.vz-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vz-sp-3);
+  margin-top: var(--vz-sp-5);
+  padding: var(--vz-sp-3) var(--vz-sp-4);
+  padding-bottom: max(var(--vz-sp-3), env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--vz-border);
+  border-radius: var(--vz-radius-card) var(--vz-radius-card) 0 0;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06);
+}
+
+@media (max-width: 767px) {
+  .vz-sticky-bar {
+    margin-inline: calc(var(--vz-gutter) * -1);
+    border-radius: 0;
+  }
+}
+
+.vz-sticky-bar__meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.vz-sticky-bar__price {
+  font-size: var(--vz-text-price);
+  font-weight: 600;
+  color: var(--vz-ink);
+  line-height: 1.25;
+}
+
+.vz-sticky-bar__caption {
+  font-size: var(--vz-text-small);
+  color: var(--vz-ink-muted);
+}
+
+/* 5. Buttons */
+.vz-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vz-sp-2);
+  min-height: var(--vz-target);
+  padding: 10px 16px;
+  border-radius: var(--vz-radius-control);
+  border: 1px solid transparent;
+  font-size: var(--vz-text-label);
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--vz-dur-fast) var(--vz-ease-out),
+    border-color var(--vz-dur-fast) var(--vz-ease-out),
+    color var(--vz-dur-fast) var(--vz-ease-out),
+    transform var(--vz-dur-fast) var(--vz-ease-out),
+    box-shadow var(--vz-dur-fast) var(--vz-ease-out);
+}
+
+.vz-btn--primary {
+  background: var(--vz-cta);
+  color: var(--vz-on-brand);
+}
+.vz-btn--primary:hover:not(:disabled) {
+  background: var(--vz-cta-hover);
+}
+
+.vz-btn--brand {
+  background: var(--vz-brand);
+  color: var(--vz-on-brand);
+}
+.vz-btn--brand:hover:not(:disabled) {
+  background: var(--vz-brand-hover);
+}
+
+.vz-btn--secondary {
+  background: var(--vz-surface);
+  color: var(--vz-ink);
+  border-color: var(--vz-border-strong);
+}
+.vz-btn--secondary:hover:not(:disabled) {
+  background: var(--vz-surface-subtle);
+  border-color: var(--vz-ink-subtle);
+}
+
+.vz-btn--ghost {
+  background: transparent;
+  color: var(--vz-brand);
+  border-color: transparent;
+}
+.vz-btn--ghost:hover:not(:disabled) {
+  background: var(--vz-brand-soft);
+}
+
+.vz-btn--danger {
+  background: var(--vz-status-danger-bg);
+  color: var(--vz-status-danger-text);
+  border-color: var(--vz-status-danger-border);
+}
+
+.vz-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vz-btn__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: vz-spin 0.7s linear infinite;
+}
+
+@keyframes vz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 6. Status Badge & Live Indicator */
+.vz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 3px 10px;
+  border-radius: var(--vz-radius-pill);
+  border: 1px solid transparent;
+  font-size: var(--vz-text-small);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.vz-badge--success {
+  background: var(--vz-status-success-bg);
+  border-color: var(--vz-status-success-border);
+  color: var(--vz-status-success-text);
+}
+
+.vz-badge--warning {
+  background: var(--vz-status-warning-bg);
+  border-color: var(--vz-status-warning-border);
+  color: var(--vz-status-warning-text);
+}
+
+.vz-badge--danger {
+  background: var(--vz-status-danger-bg);
+  border-color: var(--vz-status-danger-border);
+  color: var(--vz-status-danger-text);
+}
+
+.vz-badge--info {
+  background: var(--vz-status-info-bg);
+  border-color: var(--vz-status-info-border);
+  color: var(--vz-status-info-text);
+}
+
+.vz-badge--neutral {
+  background: var(--vz-status-neutral-bg);
+  border-color: var(--vz-status-neutral-border);
+  color: var(--vz-status-neutral-text);
+}
+
+.vz-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vz-badge.is-live .vz-live-dot {
+    animation: vz-pulse 1.8s var(--vz-ease-out) infinite;
+  }
+}
+
+@keyframes vz-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+}
+
+/* 7. Filter Chips & Scrollable Tab Strip with Subtle Right Cue */
+.vz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vz-sp-2);
+  align-items: center;
+}
+
+.vz-chips--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.vz-chips--scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.vz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--vz-target);
+  padding: 6px 14px;
+  border-radius: var(--vz-radius-pill);
+  border: 1px solid var(--vz-border-strong);
+  background: var(--vz-surface);
+  color: var(--vz-ink-secondary);
+  font-size: var(--vz-text-label);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--vz-dur-base) var(--vz-ease-out),
+    border-color var(--vz-dur-base) var(--vz-ease-out),
+    color var(--vz-dur-base) var(--vz-ease-out),
+    transform var(--vz-dur-fast) var(--vz-ease-out);
+}
+
+.vz-chip:hover {
+  border-color: var(--vz-brand);
+  background: var(--vz-brand-soft);
+}
+
+.vz-chip[aria-pressed="true"],
+.vz-chip.is-active {
+  background: var(--vz-brand);
+  border-color: var(--vz-brand);
+  color: var(--vz-on-brand);
+  font-weight: 600;
+}
+
+.vz-chip__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--vz-radius-pill);
+  background: rgba(15, 23, 42, 0.08);
+  font-size: var(--vz-text-small);
+  font-weight: 600;
+}
+
+.vz-chip[aria-pressed="true"] .vz-chip__count,
+.vz-chip.is-active .vz-chip__count {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--vz-on-brand);
+}
+
+/* 8. Standard Cards & Provider / Booking / Record Cards */
+.vz-card {
+  background: var(--vz-surface);
+  border: 1px solid var(--vz-border);
+  border-radius: var(--vz-radius-card);
+  padding: var(--vz-sp-4);
+  box-shadow: var(--vz-shadow-card);
+  transition:
+    border-color var(--vz-dur-base) var(--vz-ease-out),
+    box-shadow var(--vz-dur-base) var(--vz-ease-out),
+    transform var(--vz-dur-fast) var(--vz-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vz-card--interactive:hover {
+    border-color: var(--vz-brand-border);
+    box-shadow: var(--vz-shadow-hover);
+  }
+}
+
+.vz-thumb {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--vz-radius-control);
+  overflow: hidden;
+  background: var(--vz-surface-subtle);
+  flex-shrink: 0;
+}
+.vz-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 9. Empty State & Skeletons */
+.vz-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--vz-sp-3);
+  padding: var(--vz-sp-8) var(--vz-sp-4);
+  background: var(--vz-surface);
+  border: 1px solid var(--vz-border);
+  border-radius: var(--vz-radius-card);
+}
+
+.vz-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--vz-brand-soft);
+  color: var(--vz-brand);
+}
+
+.vz-empty__title {
+  margin: 0;
+  font-size: var(--vz-text-section);
+  font-weight: 600;
+  color: var(--vz-ink);
+}
+
+.vz-empty__desc {
+  margin: 0;
+  font-size: var(--vz-text-body);
+  color: var(--vz-ink-muted);
+  max-width: 42ch;
+}
+
+.vz-skel {
+  border-radius: var(--vz-radius-control);
+  background: linear-gradient(90deg, var(--vz-skeleton-base) 25%, var(--vz-skeleton-highlight) 50%, var(--vz-skeleton-base) 75%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vz-skel {
+    animation: vz-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes vz-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* 10. Stepper */
+.vz-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vz-sp-2);
+  list-style: none;
+  margin: 0 0 var(--vz-sp-4);
+  padding: var(--vz-sp-3) var(--vz-sp-4);
+  background: var(--vz-surface);
+  border: 1px solid var(--vz-border);
+  border-radius: var(--vz-radius-card);
+}
+
+.vz-stepper__step {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  font-size: var(--vz-text-small);
+  font-weight: 500;
+  color: var(--vz-ink-muted);
+}
+
+.vz-stepper__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--vz-border-strong);
+  background: var(--vz-surface);
+  color: var(--vz-ink-muted);
+  font-size: var(--vz-text-small);
+  font-weight: 600;
+  transition: background-color var(--vz-dur-base) var(--vz-ease-out), border-color var(--vz-dur-base) var(--vz-ease-out);
+}
+
+.vz-stepper__step.is-active .vz-stepper__dot {
+  background: var(--vz-cta);
+  border-color: var(--vz-cta);
+  color: var(--vz-on-brand);
+}
+
+.vz-stepper__step.is-active {
+  color: var(--vz-ink);
+  font-weight: 600;
+}
+
+.vz-stepper__step.is-done .vz-stepper__dot {
+  background: var(--vz-brand);
+  border-color: var(--vz-brand);
+  color: var(--vz-on-brand);
+}
+
+/* 11. BottomSheet / Modal / Dialog motion & safe area */
+dialog.vz-dialog,
+dialog.bk-dialog {
+  overscroll-behavior: contain;
+}
+
+dialog.vz-dialog::backdrop,
+dialog.bk-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.vz-dialog[open],
+  dialog.bk-dialog[open] {
+    animation: vz-modal-in var(--vz-dur-slow) var(--vz-ease-out);
+  }
+  @media (max-width: 639px) {
+    dialog.vz-dialog[open],
+    dialog.bk-dialog[open],
+    dialog.ls-sheet[open] {
+      animation: vz-sheet-up var(--vz-dur-slow) var(--vz-ease-spring);
+    }
+  }
+}
+
+@keyframes vz-modal-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes vz-sheet-up {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.vz-sheet__handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto var(--vz-sp-3);
+  border-radius: 999px;
+  background: var(--vz-border-strong);
+}
+
+/* Desktop right drawer motion */
+@media (prefers-reduced-motion: no-preference) {
+  .vz-drawer-panel {
+    animation: vz-drawer-in var(--vz-dur-slow) var(--vz-ease-out);
+  }
+}
+@keyframes vz-drawer-in {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Responsive stacked tables on phone */
+@media (max-width: 639px) {
+  .vz-responsive-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .vz-responsive-table tbody,
+  .vz-responsive-table tr,
+  .vz-responsive-table td {
+    display: block;
+    width: 100%;
+  }
+  .vz-responsive-table tr {
+    padding: 12px;
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-control);
+    background: var(--vz-surface);
+    margin-bottom: 10px;
+  }
+  .vz-responsive-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 4px 0;
+    font-size: var(--vz-text-body);
+  }
+  .vz-responsive-table td::before {
+    content: attr(data-label);
+    font-size: var(--vz-text-label);
+    font-weight: 500;
+    color: var(--vz-ink-muted);
+  }
+}
+
+/* Desktop icon-only tooltip via data-tooltip */
+@media (hover: hover) and (pointer: fine) {
+  [data-tooltip] {
+    position: relative;
+  }
+  [data-tooltip]:hover::after,
+  [data-tooltip]:focus-visible::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--vz-ink);
+    color: var(--vz-on-brand);
+    font-size: var(--vz-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 60;
+  }
+}
+
+/* Enforce floor of 12px typography and clean radii across core utilities */
+.patient-app-layout button,
+.patient-app-layout input,
+.patient-app-layout select,
+.patient-app-layout textarea {
+  font-family: inherit;
+}
+
+/* Reduced motion opacity-first rules are handled in polish-motion.css. */
+
+/* ==========================================================================
+   12. UNIFIED DATA TABLE PATTERN (aligned to design-refs/data-table-pattern-2026-11-17.png,
+       patient portal teal/copper tokens only — never doctor purple)
+   ========================================================================== */
+main.vz-main :is(
+  table.vz-data-table,
+  table.ph-data,
+  table.ph-ticket-table,
+  table.pinv-table,
+  table.ph2-orders-table,
+  table.ph2-cart-table,
+  .bk-item-table > table,
+  .mr-report table,
+  .mr-rx-table
+) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--vz-border);
+  border-radius: var(--vz-radius-card);
+  overflow: hidden;
+  background: var(--vz-surface);
+}
+
+main.vz-main :is(
+  table.vz-data-table,
+  table.ph-data,
+  table.ph-ticket-table,
+  table.pinv-table,
+  table.ph2-orders-table,
+  table.ph2-cart-table,
+  .bk-item-table > table,
+  .mr-report table,
+  .mr-rx-table
+) thead th {
+  background: var(--vz-surface-muted);
+  color: var(--vz-ink-secondary);
+  font-size: var(--vz-text-label);
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--vz-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+main.vz-main :is(
+  table.vz-data-table,
+  table.ph-data,
+  table.ph-ticket-table,
+  table.pinv-table,
+  table.ph2-orders-table,
+  table.ph2-cart-table,
+  .bk-item-table > table,
+  .mr-report table,
+  .mr-rx-table
+) tbody td {
+  padding: 12px 16px;
+  font-size: var(--vz-text-body);
+  color: var(--vz-ink);
+  border-bottom: 1px solid var(--vz-border-soft);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+main.vz-main :is(
+  table.vz-data-table,
+  table.ph-data,
+  table.ph-ticket-table,
+  table.pinv-table,
+  table.ph2-orders-table,
+  table.ph2-cart-table,
+  .bk-item-table > table,
+  .mr-report table,
+  .mr-rx-table
+) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  main.vz-main :is(
+    table.vz-data-table,
+    table.ph-data,
+    table.ph-ticket-table,
+    table.pinv-table,
+    table.ph2-orders-table,
+    table.ph2-cart-table,
+    .bk-item-table > table,
+    .mr-report table,
+    .mr-rx-table
+  ) tbody tr:hover td {
+    background: var(--vz-surface-muted);
+  }
+}
+
+main.vz-main :is(
+  table.pinv-table th:last-child,
+  table.pinv-table td:last-child,
+  table.ph2-cart-table th:last-child,
+  table.ph2-cart-table td:last-child,
+  .bk-item-table table td:last-child
+) {
+  text-align: right;
+  white-space: nowrap;
+}

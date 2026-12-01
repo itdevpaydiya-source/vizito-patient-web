@@ -152,7 +152,8 @@ export function PersonalEditor({
           <button type="button" className="ph-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="ph-btn ph-primary" disabled={busy}>
+          <button className="ph-btn ph-primary" aria-busy={busy} disabled={busy}>
+            {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
             {busy ? "Saving…" : "Save changes"}
           </button>
         </div>
@@ -486,7 +487,8 @@ export function MedicalEditor({
           <button type="button" className="ph-btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="ph-btn ph-primary" disabled={busy}>
+          <button className="ph-btn ph-primary" aria-busy={busy} disabled={busy}>
+            {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
             {busy ? "Saving…" : "Save changes"}
           </button>
         </div>
@@ -758,7 +760,8 @@ export function ContactEditor({
             <button type="button" className="ph-btn" onClick={onClose}>
               Cancel
             </button>
-            <button className="ph-btn ph-primary" disabled={busy}>
+            <button className="ph-btn ph-primary" aria-busy={busy} disabled={busy}>
+              {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
               {busy ? "Please wait…" : sent ? "Verify & continue" : "Send OTP"}
             </button>
           </div>

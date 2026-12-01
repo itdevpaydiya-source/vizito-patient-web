@@ -3,6 +3,7 @@ import {CalendarDays,ChevronLeft,ChevronRight,Clock,Info,MapPin,Moon,Sun,Sunrise
 import {formatSlotTime,type AvailableSlot,type Branch,type ProviderAvailability} from '../../../services/bookingHelper';
 import type {ProviderItem} from '../../../services/types';
 import MediaImage from '../../components/MediaImage';
+import { formatDoctorName } from '../../../utils/doctorLabel';
 import './DoctorSlotPicker.css';
 
 export const bookingDayLabel=(date:string)=>new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
@@ -29,7 +30,7 @@ export default function DoctorSlotPicker({doctor,clinic,mode,date,today,slots,sl
  const selectDate=(value:string)=>{onDate(value);setCalendar(false);};
  return <div className="ds-picker">
   <section className="ds-summary" aria-label="Doctor and clinic summary">
-   <div className="ds-identity"><MediaImage src={doctor.logo||undefined} name={doctor.name} kind="doctor"/><div><h2>{doctor.name}</h2><p>{doctor.specialization||doctor.specialtyOrType}</p><p>{clinic?.name}</p></div></div>
+   <div className="ds-identity"><MediaImage src={doctor.logo||undefined} name={formatDoctorName(doctor.name)||doctor.name} kind="doctor"/><div><h2>{formatDoctorName(doctor.name)||doctor.name}</h2><p>{doctor.specialization||doctor.specialtyOrType}</p><p>{clinic?.name}</p></div></div>
    <div className="ds-place">{clinic&&<p><MapPin/>{[clinic.area,clinic.city].filter(Boolean).join(', ')||clinic.address_line_1}</p>}<p><Clock/>{mode==='Video'?'Video consultation':'In-clinic visit'}</p></div>
    <div className="ds-price"><small>Consultation fee</small><strong>{price!=null?money(price):summaryLoading?'Checking…':'Select an available slot'}</strong>{duration!=null&&duration>0&&<small>({duration} minutes)</small>}</div>
    <button className="ds-change" onClick={onChange}>Change <ChevronRight/></button>

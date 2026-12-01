@@ -430,8 +430,8 @@ function AboutTests({ tests, onRemove }: { tests: LabTestDef[]; onRemove: (code:
               />
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button type="button" aria-expanded={open === t.code} aria-label={`About ${t.name}`} onClick={() => setOpen(open === t.code ? null : t.code)} className="text-teal-700"><Info className="w-4 h-4" /></button>
-              <button type="button" aria-label={`Remove ${t.name}`} onClick={() => onRemove(t.code)} className="text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
+              <button type="button" data-tooltip={`About ${t.name}`} aria-expanded={open === t.code} aria-label={`About ${t.name}`} onClick={() => setOpen(open === t.code ? null : t.code)} className="text-teal-700"><Info className="w-4 h-4" /></button>
+              <button type="button" data-tooltip={`Remove ${t.name}`} aria-label={`Remove ${t.name}`} onClick={() => onRemove(t.code)} className="text-slate-400 hover:text-slate-700"><X className="w-4 h-4" /></button>
             </div>
           </div>
           {open === t.code && (

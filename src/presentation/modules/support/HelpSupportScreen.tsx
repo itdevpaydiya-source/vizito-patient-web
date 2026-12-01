@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import {
   Search,
@@ -9,6 +9,7 @@ import {
   Ambulance,
   Droplet,
   UserRound,
+  HelpCircle,
   ChevronDown,
   ChevronRight,
   Plus,
@@ -167,7 +168,7 @@ export default function HelpSupportScreen() {
     <div className="ph-page ph-stack">
       <header>
         <h1 className="ph-title">
-          <UserRound />
+          <HelpCircle />
           Help & support
         </h1>
         <p className="ph-sub">
@@ -506,7 +507,7 @@ export default function HelpSupportScreen() {
                 <p role="status">Loading tickets…</p>
               ) : tickets?.items.length ? (
                 <div className="ph-mobile-scroll">
-                  <table className="ph-data ph-ticket-table">
+                  <table className="ph-data ph-ticket-table vz-data-table">
                     <thead>
                       <tr>
                         <th>Ticket ID</th>
@@ -519,7 +520,7 @@ export default function HelpSupportScreen() {
                     <tbody>
                       {tickets.items.map((t) => (
                         <tr key={t.id}>
-                          <td>
+                          <td data-label="Ticket ID">
                             <button
                               className="ph-link"
                               onClick={() => go({ ticket: t.id })}
@@ -527,8 +528,8 @@ export default function HelpSupportScreen() {
                               {t.ticket_number}
                             </button>
                           </td>
-                          <td>{t.category}</td>
-                          <td>
+                          <td data-label="Category">{t.category}</td>
+                          <td data-label="Subject">
                             <button
                               className="ph-link"
                               onClick={() => go({ ticket: t.id })}
@@ -536,12 +537,12 @@ export default function HelpSupportScreen() {
                               {t.subject}
                             </button>
                           </td>
-                          <td>
+                          <td data-label="Status">
                             <span className="ph-badge" data-status={t.status}>
                               {ticketStatus(t.status)}
                             </span>
                           </td>
-                          <td>{phDate(t.created_at).split(",")[0]}</td>
+                          <td data-label="Created on">{phDate(t.created_at).split(",")[0]}</td>
                         </tr>
                       ))}
                     </tbody>

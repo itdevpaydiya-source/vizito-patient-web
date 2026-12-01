@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Navigation, MapPin, Copy, AlertTriangle } from 'lucide-react';
 import MapPreview from './MapPreview';
 import { directionsUrl, appleMapsUrl, addressSearchUrl, isApple, metresBetween, formatDistance, useSearchArea, type LatLng } from '../../../services/location';
+import { notifyError, notifySuccess } from '../../../utils/feedback';
 
 // Where to go for a booked visit: the exact branch/centre, its address, the map pin and directions.
 // The destination is always the booked place (never the patient's own location). When the business
@@ -29,7 +30,7 @@ const VisitLocation: React.FC<{ title: string; name: string; address: string; pi
         <a href={pin ? directionsUrl(pin) : addressSearchUrl(`${name}, ${address}`)} target="_blank" rel="noreferrer"
           className="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5"><Navigation className="w-3.5 h-3.5" /> Get directions</a>
         {pin && isApple() && <a href={appleMapsUrl(pin, name)} target="_blank" rel="noreferrer" className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Apple Maps</a>}
-        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${name}, ${address}`); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } }}
+        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${name}, ${address}`); setCopied(true); notifySuccess('Address copied'); setTimeout(() => setCopied(false), 1500); } catch { notifyError('Could not copy address'); } }}
           className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"><Copy className="w-3.5 h-3.5" /> {copied ? 'Copied' : 'Copy address'}</button>
       </div>
     </section>

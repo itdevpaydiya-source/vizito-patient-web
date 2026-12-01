@@ -995,7 +995,7 @@ export default function PharmacyV2() {
           <p>Find your medicine, compare nearby pharmacies by price and distance, then get it delivered or pick it up.</p>
           <LocationBar compact purpose="find pharmacies near you" />
           <div className="ph3-hero-actions">
-            <button type="button" className="ph3-hero-btn" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />{uploading ? 'Uploading...' : 'Upload prescription'}</button>
+            <button type="button" className="ph3-hero-btn" aria-busy={uploading} disabled={uploading} onClick={() => fileInput.current?.click()}>{uploading ? <span className="vz-btn__spinner" aria-hidden="true" /> : <Upload />}{uploading ? 'Uploading...' : 'Upload prescription'}</button>
             <Link className="ph3-hero-btn" to="/pharmacy-orders"><Package />My orders</Link>
           </div>
         </div>

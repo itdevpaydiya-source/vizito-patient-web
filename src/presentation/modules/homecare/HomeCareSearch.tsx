@@ -72,45 +72,46 @@ export default function HomeCareSearch() {
 
   const filters = (
     <div className="space-y-5">
-      <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold">Filters</h2>{active > 0 && <button type="button" onClick={clearFilters} className="min-h-[36px] text-[13px] font-semibold text-[#C2410C]">Clear all</button>}</div>
-      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-bold tracking-wide text-[#33476B]">TYPE OF CARE</legend>
+      <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold text-[var(--vz-ink)]">Filters</h2>{active > 0 && <button type="button" onClick={clearFilters} className="min-h-[44px] px-2 text-[13px] font-semibold text-[var(--vz-cta)]">Clear all</button>}</div>
+      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-semibold tracking-wide text-[var(--vz-ink-secondary)]">TYPE OF CARE</legend>
         {CARES.map((c) => (
-          <label key={c} className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm">
-            <input type="checkbox" checked={care.includes(c)} disabled={!counts(c) && !care.includes(c)} onChange={() => toggleCare(c)} className="h-[18px] w-[18px] accent-[#C2410C] disabled:opacity-40" />
-            <span className="flex-1">{CARE_LABEL[c]}</span><span className="text-xs text-[#4E6587]">{counts(c)}</span>
+          <label key={c} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm">
+            <input type="checkbox" checked={care.includes(c)} disabled={!counts(c) && !care.includes(c)} onChange={() => toggleCare(c)} className="h-[18px] w-[18px] accent-[var(--vz-cta)] disabled:opacity-40" />
+            <span className="flex-1">{CARE_LABEL[c]}</span><span className="text-xs text-[var(--vz-ink-muted)]">{counts(c)}</span>
           </label>
         ))}
       </fieldset>
-      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-bold tracking-wide text-[#33476B]">AVAILABLE</legend>
-        <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm"><input type="checkbox" checked={today} onChange={() => set('today', today ? '' : '1')} className="h-[18px] w-[18px] accent-[#C2410C]" />Can start today</label>
+      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-semibold tracking-wide text-[var(--vz-ink-secondary)]">AVAILABLE</legend>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm"><input type="checkbox" checked={today} onChange={() => set('today', today ? '' : '1')} className="h-[18px] w-[18px] accent-[var(--vz-cta)]" />Can start today</label>
       </fieldset>
-      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-bold tracking-wide text-[#33476B]">VISIT OR SHIFT</legend>
+      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-semibold tracking-wide text-[var(--vz-ink-secondary)]">VISIT OR SHIFT</legend>
         {[['', 'All'], ['VISIT', 'Single visits'], ['SHIFT', '12 / 24-hour shifts']].map(([k, label]) => (
-          <label key={k} className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm"><input type="radio" name="hc-kind" checked={kind === k} onChange={() => set('kind', k)} className="h-[18px] w-[18px] accent-[#C2410C]" />{label}</label>
+          <label key={k} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm"><input type="radio" name="hc-kind" checked={kind === k} onChange={() => set('kind', k)} className="h-[18px] w-[18px] accent-[var(--vz-cta)]" />{label}</label>
         ))}
       </fieldset>
-      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-bold tracking-wide text-[#33476B]">PRICE</legend>
+      <fieldset className="space-y-1.5"><legend className="mb-2 text-xs font-semibold tracking-wide text-[var(--vz-ink-secondary)]">PRICE</legend>
         {PRICES.map((p) => (
-          <label key={p.k} className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-sm"><input type="radio" name="hc-price" checked={price === p.k} onChange={() => set('price', p.k)} className="h-[18px] w-[18px] accent-[#C2410C]" />{p.label}</label>
+          <label key={p.k} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm"><input type="radio" name="hc-price" checked={price === p.k} onChange={() => set('price', p.k)} className="h-[18px] w-[18px] accent-[var(--vz-cta)]" />{p.label}</label>
         ))}
       </fieldset>
     </div>
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] space-y-4 pb-12 text-[#0A1948]">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-[#4E6587]"><Link to="/home-care" className="text-[#C2410C]">Home care</Link><ChevronRight className="h-3.5 w-3.5" /><span>Search</span></nav>
+    <div className="mx-auto w-full max-w-[1200px] space-y-4 pb-12 text-[var(--vz-ink)]">
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-[var(--vz-ink-muted)]"><Link to="/home-care" className="min-h-[44px] inline-flex items-center text-[var(--vz-cta)] font-semibold">Home care</Link><ChevronRight className="h-3.5 w-3.5" /><span>Search</span></nav>
+      <h1 className="text-[20px] sm:text-[24px] font-semibold leading-tight text-[var(--vz-ink)]">Search home care</h1>
       <form role="search" onSubmit={(e) => { e.preventDefault(); set('q', text.trim()); }} className="flex flex-wrap gap-2.5">
-        <label className="flex h-[50px] min-w-0 flex-[1_1_380px] items-center gap-2.5 rounded-2xl border-2 border-[#C2410C] bg-white px-3.5">
-          <Search className="h-5 w-5 shrink-0 text-[#4E6587]" />
+        <label className="flex h-[50px] min-w-0 flex-[1_1_380px] items-center gap-2.5 rounded-2xl border-2 border-[var(--vz-cta)] bg-[var(--vz-surface)] px-3.5">
+          <Search className="h-5 w-5 shrink-0 text-[var(--vz-ink-muted)]" />
           <span className="sr-only">Search home care</span>
           <input type="search" autoFocus={!q} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} placeholder="Search “injection”, “physiotherapy”, “doctor visit”, “attendant”…" className="min-w-0 flex-1 border-0 bg-transparent text-base outline-none" />
-          {text && <button type="button" aria-label="Clear search" onClick={() => { setText(''); set('q', ''); }} className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[#F1F4F9]"><X className="h-4 w-4" /></button>}
+          {text && <button type="button" aria-label="Clear search" onClick={() => { setText(''); set('q', ''); }} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-[var(--vz-surface-subtle)]"><X className="h-4 w-4" /></button>}
         </label>
       </form>
       <CarePlaceBar saved={saved} place={place} onPlace={setPlace} compact />
 
-      {!place && saved !== null && <p className={`${card} p-4 text-sm text-[#33476B]`}>Choose where the care is needed to see who comes to your home.</p>}
+      {!place && saved !== null && <p className={`${card} p-4 text-sm text-[var(--vz-ink-secondary)]`}>Choose where the care is needed to see who comes to your home.</p>}
 
       {place && (
         <div className="flex flex-wrap items-start gap-[18px]">
@@ -118,14 +119,14 @@ export default function HomeCareSearch() {
 
           <section aria-label="Results" className="min-w-0 flex-[999_1_520px] space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <p role="status" className="text-sm text-[#33476B]">
-                {loading ? 'Searching…' : q ? <><b className="text-[#0A1948]">{exact?.length || 0} result{exact?.length === 1 ? '' : 's'}</b> for “{q}” near {where}</> : <><b className="text-[#0A1948]">{exact?.length || 0}</b> ways to get care at home near {where}</>}
+              <p role="status" className="text-sm text-[var(--vz-ink-secondary)]">
+                {loading ? 'Searching…' : q ? <><b className="text-[var(--vz-ink)]">{exact?.length || 0} result{exact?.length === 1 ? '' : 's'}</b> for “{q}” near {where}</> : <><b className="text-[var(--vz-ink)]">{exact?.length || 0}</b> ways to get care at home near {where}</>}
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#DFE8F3] bg-white px-3.5 text-[13px] font-semibold lg:hidden"><SlidersHorizontal className="h-4 w-4" />Filters{active ? ` (${active})` : ''}</button>
+                <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--vz-border)] bg-[var(--vz-surface)] px-3.5 text-[13px] font-semibold lg:hidden"><SlidersHorizontal className="h-4 w-4" />Filters{active ? ` (${active})` : ''}</button>
                 <div role="group" aria-label="Sort" className="flex flex-wrap gap-1.5">
                   {[['relevance', 'Relevance'], ['soonest', 'Soonest'], ['price', 'Price: low to high']].map(([k, label]) => (
-                    <button key={k} type="button" aria-pressed={sort === k} onClick={() => set('sort', k === 'relevance' ? '' : k)} className={`min-h-[38px] rounded-full border px-3.5 text-[13px] font-semibold ${sort === k ? 'border-[#0A1948] bg-[#0A1948] text-white' : 'border-[#DFE8F3] bg-white'}`}>{label}</button>
+                    <button key={k} type="button" aria-pressed={sort === k} onClick={() => set('sort', k === 'relevance' ? '' : k)} className={`min-h-[44px] rounded-full border px-3.5 text-[13px] font-semibold ${sort === k ? 'border-[var(--vz-brand-deep)] bg-[var(--vz-brand-deep)] text-[var(--vz-on-brand)]' : 'border-[var(--vz-border)] bg-[var(--vz-surface)]'}`}>{label}</button>
                   ))}
                 </div>
               </div>
@@ -133,29 +134,29 @@ export default function HomeCareSearch() {
             {filtersOpen && <div className={`${card} p-4 lg:hidden`}>{filters}</div>}
 
             {error ? (
-              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#F5C9C9] bg-[#FDF0F0] p-4 text-sm text-[#8F1D1D]">{error}<button type="button" onClick={() => setRetry((n) => n + 1)} className="inline-flex items-center gap-1 font-bold underline"><RotateCcw className="h-4 w-4" />Retry</button></div>
+              <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--vz-status-danger-border)] bg-[var(--vz-status-danger-bg)] p-4 text-sm text-[var(--vz-status-danger-text)]">{error}<button type="button" onClick={() => setRetry((n) => n + 1)} className="inline-flex min-h-[44px] items-center gap-1 font-bold underline"><RotateCcw className="h-4 w-4" />Retry</button></div>
             ) : loading ? (
-              <div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-[#E9EEF5]" />)}</div>
+              <div className="space-y-3" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-2xl bg-[var(--vz-skeleton-base)]" />)}</div>
             ) : (
               <>
                 {q && <h2 className="pt-1 text-base font-bold">Exact matches</h2>}
                 {exact && exact.length === 0 && (
-                  <div className={`${card} space-y-2 border-dashed p-5 text-center text-sm text-[#33476B]`}>
+                  <div className={`${card} space-y-2 border-dashed p-5 text-center text-sm text-[var(--vz-ink-secondary)]`}>
                     <p>{active ? 'Nothing matches these filters.' : q ? `No exact match for “${q}” near ${where}.` : `No home care near ${where} yet.`}</p>
                     <div className="flex flex-wrap justify-center gap-2">
-                      {active > 0 && <button type="button" onClick={clearFilters} className="min-h-[40px] rounded-lg border border-[#C2410C] px-3.5 font-bold text-[#C2410C]">Clear filters</button>}
-                      {q && <button type="button" onClick={() => { setText(''); set('q', ''); }} className="min-h-[40px] rounded-lg border border-[#DFE8F3] px-3.5 font-semibold">See everything near you</button>}
+                      {active > 0 && <button type="button" onClick={clearFilters} className="min-h-[44px] rounded-lg border border-[var(--vz-cta)] px-3.5 font-bold text-[var(--vz-cta)]">Clear filters</button>}
+                      {q && <button type="button" onClick={() => { setText(''); set('q', ''); }} className="min-h-[44px] rounded-lg border border-[var(--vz-border)] px-3.5 font-semibold">See everything near you</button>}
                     </div>
                   </div>
                 )}
                 <div className="space-y-3">{(exact || []).slice(0, shown).map((h) => <ResultRow key={h.key} h={h} query={q} pincode={pin} />)}</div>
-                {exact && exact.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mx-auto block min-h-[44px] rounded-xl border border-[#DFE8F3] bg-white px-5 text-sm font-semibold">Show more ({exact.length - shown} more)</button>}
+                {exact && exact.length > shown && <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mx-auto block min-h-[44px] rounded-xl border border-[var(--vz-border)] bg-[var(--vz-surface)] px-5 text-sm font-semibold">Show more ({exact.length - shown} more)</button>}
 
                 {q && related && related.length > 0 && (
                   <>
                     <div className="flex flex-wrap items-baseline justify-between gap-2.5 pt-3">
                       <h2 className="text-base font-bold">Related to “{q}”</h2>
-                      <span className="text-[13px] text-[#4E6587]">Often booked together or instead</span>
+                      <span className="text-[13px] text-[var(--vz-ink-muted)]">Often booked together or instead</span>
                     </div>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">{related.slice(0, 6).map((h) => <ResultCard key={h.key} h={h} pincode={pin} />)}</div>
                   </>

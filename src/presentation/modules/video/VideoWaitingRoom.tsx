@@ -201,11 +201,11 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
       {/* Header */}
       <header className="video-wr-header">
         <div className="video-wr-title-area">
-          <h1>{finishedLabel ? 'This video consultation is over' : 'Your video consultation will start soon'}</h1>
-          <p>{finishedLabel ? 'The call can no longer be joined. Your visit summary and any prescription are in My Bookings.' : 'Please check your device and be ready. You will be able to join when the doctor admits you.'}</p>
+          <h1>{finishedLabel ? 'This video consultation is over' : canJoin ? 'Your doctor is ready — join consultation' : 'Your video consultation will start soon'}</h1>
+          <p>{finishedLabel ? 'The call can no longer be joined. Your visit summary and any prescription are in My Bookings.' : canJoin ? 'Your doctor has opened the consultation room. Check your camera and audio, then join below.' : 'Please check your device and be ready. You will be able to join when the doctor admits you.'}</p>
         </div>
 
-        <div className="video-starts-in-card">
+        <div className={`video-starts-in-card ${canJoin && !finishedLabel ? 'is-live vz-badge-live' : ''}`}>
           <div className="video-starts-in-icon">
             <Clock className="w-5 h-5" />
           </div>

@@ -164,7 +164,8 @@ const MainLayout = () => {
   );
 
   return (
-    <BookingActivityProvider><div className="patient-app-layout flex h-screen overflow-hidden relative" style={{ fontFamily: "var(--font-sans)" }}>
+    <BookingActivityProvider><div className="patient-app-layout flex h-dvh overflow-hidden relative" style={{ fontFamily: "var(--font-sans)" }}>
+      <a href="#main-content" className="vz-skip-link">Skip to main content</a>
 
       <PortalScrollRestoration/><SharedMotionLayer/>
       {/* Mobile Sidebar Overlay */}
@@ -181,12 +182,12 @@ const MainLayout = () => {
       {/* Main Content Area */}
       <div className="patient-content flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        <header className="patient-header h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 relative z-30 shrink-0">
+        <header className="patient-header min-h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-6 relative z-30 shrink-0">
 
-          <div className="flex items-center gap-3 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
             {/* Hamburger - mobile only */}
             <button
-              className="p-2 -ml-2 text-slate-500 hover:bg-slate-100 rounded-xl lg:hidden transition-colors"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 -ml-1 text-slate-600 hover:bg-slate-100 rounded-xl lg:hidden transition-colors shrink-0"
               aria-label="Open navigation"
               onClick={() => setIsMobileMenuOpen(true)}
             >
@@ -200,23 +201,35 @@ const MainLayout = () => {
                   if (window.history.state && window.history.state.idx > 0) navigate(-1);
                   else navigate('/dashboard');
                 }}
-                className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                data-tooltip="Go back"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
                 aria-label="Back"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
             )}
 
-            {/* Home */}
+            {/* Home (desktop/tablet; mobile uses sidebar drawer + logo) */}
             {!isDashboard && (
               <button
                 onClick={() => navigate('/dashboard')}
-                className="p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                data-tooltip="Go to Dashboard"
+                className="hidden sm:inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                 aria-label="Home"
               >
                 <Home className="w-5 h-5" />
               </button>
             )}
+
+            {/* Mobile Search Shortcut */}
+            <button
+              type="button"
+              onClick={() => navigate('/healthcare-services')}
+              className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
+              aria-label="Search care services"
+            >
+              <Search className="w-5 h-5" />
+            </button>
 
             {/* Location (Swiggy-style pill): area + city/PIN, opens the location sheet */}
             <LocationPill />
@@ -370,33 +383,33 @@ const MainLayout = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Notification Bell — badge is the real unread count from the backend feed. */}
             <div className="relative" ref={notificationsRef}>
-              <button onClick={() => setIsNotificationsOpen(v => !v)} className="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded-full transition-colors cursor-pointer" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={isNotificationsOpen} aria-haspopup="dialog">
+              <button data-tooltip="Notifications" onClick={() => setIsNotificationsOpen(v => !v)} className="relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-full transition-colors cursor-pointer" aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={isNotificationsOpen} aria-haspopup="dialog">
                 <Bell className="w-5 h-5" />
-                {unreadCount > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 rounded-full border-2 border-white flex items-center justify-center shadow-sm"><span className="text-[9px] font-extrabold text-white leading-none">{unreadCount > 99 ? '99+' : unreadCount}</span></span>}
+                {unreadCount > 0 && <span className="absolute top-0.5 right-0.5 min-w-[20px] h-[20px] px-1 bg-rose-600 rounded-full border-2 border-white flex items-center justify-center shadow-sm"><span className="text-xs font-bold text-white leading-none">{unreadCount > 99 ? '99+' : unreadCount}</span></span>}
               </button>
-              {isNotificationsOpen&&<section role="dialog" aria-label="Recent notifications" className="absolute right-0 mt-2 w-[min(380px,calc(100vw-24px))] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
-                <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100"><strong className="text-sm text-slate-900">Notifications {unreadCount>0&&<span className="text-orange-600">({unreadCount} unread)</span>}</strong><button disabled={!unreadCount} onClick={()=>void markAllRead()} className="min-h-11 text-xs font-bold text-teal-700 disabled:opacity-40">Mark all as read</button></header>
-                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notificationsâ€¦</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path);}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
+              {isNotificationsOpen&&<section role="dialog" aria-label="Recent notifications" className="vz-dialog-popover absolute right-0 mt-2 w-[min(380px,calc(100vw-24px))] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100"><strong className="text-sm text-slate-900">Notifications {unreadCount>0&&<span className="text-orange-700 font-semibold">({unreadCount} unread)</span>}</strong><button disabled={!unreadCount} onClick={()=>void markAllRead()} className="min-h-11 px-2 text-xs font-bold text-teal-700 disabled:opacity-40">Mark all as read</button></header>
+                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notifications…</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path);}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
                 <button onClick={()=>{setIsNotificationsOpen(false);navigate('/notifications');}} className="w-full min-h-12 bg-slate-50 text-sm font-bold text-slate-800 hover:bg-teal-50">View all notifications &rarr;</button>
               </section>}
             </div>
 
-            <div className="w-px h-6 bg-slate-200" />
+            <div className="w-px h-6 bg-slate-200 hidden sm:block" />
 
             {/* Patient Profile Dropdown Trigger */}
             <div className="relative">
-              <button type="button" aria-label="Patient profile menu" aria-expanded={isProfileMenuOpen}
+              <button type="button" data-tooltip="Account menu" aria-label="Patient profile menu" aria-expanded={isProfileMenuOpen}
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                className="flex items-center gap-2.5 cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-all"
+                className="flex items-center gap-2 min-h-[44px] cursor-pointer group hover:bg-slate-50 p-1 sm:p-1.5 rounded-xl transition-all"
               >
-                <div className="w-8 h-8 rounded-full bg-slate-200 overflow-hidden shrink-0 ring-2 ring-white shadow-sm">
+                <div className="w-9 h-9 rounded-full bg-slate-200 overflow-hidden shrink-0 ring-2 ring-white shadow-sm">
                   {topPhoto ? (
                     <img src={topPhoto} alt="" className="w-full h-full object-cover" onError={() => setTopPhoto('')} />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center">
+                    <div className="w-full h-full bg-gradient-to-br from-teal-600 to-teal-800 flex items-center justify-center">
                       <span className="text-white text-xs font-bold">
                         {getInitials(displayName)}
                       </span>
@@ -407,11 +420,11 @@ const MainLayout = () => {
                   <p className="text-sm font-bold text-slate-800 leading-none">
                     {displayName}
                   </p>
-                  <p className="text-[10px] text-teal-600 leading-none mt-1 font-bold">
+                  <p className="text-xs text-teal-700 leading-none mt-1 font-semibold">
                     Patient Profile
                   </p>
                 </div>
-                <ChevronDown className="w-4 h-4 text-slate-400 hidden sm:block" />
+                <ChevronDown className="w-4 h-4 text-slate-500 hidden sm:block" />
               </button>
 
               {isProfileMenuOpen && (
@@ -421,24 +434,25 @@ const MainLayout = () => {
                     onClick={() => setIsProfileMenuOpen(false)}
                   />
                   <div
-                    className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40 animate-fade"
+                    role="menu"
+                    className="vz-dialog-popover absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl py-1.5 z-40"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       onClick={() => { setIsProfileMenuOpen(false); navigate('/profile'); }}
-                      className="w-full text-left px-4.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full min-h-11 text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer transition-colors"
                     >
-                      <User className="w-4 h-4 text-slate-400" /> Profile & Account
+                      <User className="w-4 h-4 text-slate-500" /> Profile &amp; Account
                     </button>
 
                     <button
                       onClick={() => { setIsProfileMenuOpen(false); navigate('/settings'); }}
-                      className="w-full text-left px-4.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full min-h-11 text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer transition-colors"
                     >
-                      <Settings className="w-4 h-4 text-slate-400" /> {t("Settings")}
+                      <Settings className="w-4 h-4 text-slate-500" /> {t("Settings")}
                     </button>
 
-                    <button onClick={()=>{setIsProfileMenuOpen(false);navigate('/reviews');}} className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2"><Star className="w-4 h-4"/>Ratings &amp; Reviews</button>
+                    <button onClick={()=>{setIsProfileMenuOpen(false);navigate('/reviews');}} className="w-full min-h-11 text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer transition-colors"><Star className="w-4 h-4 text-slate-500"/>Ratings &amp; Reviews</button>
                     <div className="border-t border-slate-100 my-1" />
 
                     <button
@@ -448,9 +462,9 @@ const MainLayout = () => {
                         localStorage.removeItem('vizito_token');
                         navigate('/auth/login');
                       }}
-                      className="w-full text-left px-4.5 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer transition-colors"
+                      className="w-full min-h-11 text-left px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer transition-colors"
                     >
-                      <LogOut className="w-4 h-4 text-rose-500" /> {t("Sign Out")}
+                      <LogOut className="w-4 h-4 text-rose-600" /> {t("Sign Out")}
                     </button>
                   </div>
                 </>
@@ -460,8 +474,8 @@ const MainLayout = () => {
         </header>
 
         {/* Scrollable Page Content */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-5 md:p-6 lg:p-8 xl:p-10">
-          <div className="w-full min-w-0">
+        <main id="main-content" tabIndex={-1} className="vz-main flex-1 overflow-y-auto overflow-x-hidden">
+          <div key={location.pathname} className="w-full min-w-0 vz-route-stage">
             <PharmacyBasketProvider><Outlet /></PharmacyBasketProvider>
           </div>
         </main>

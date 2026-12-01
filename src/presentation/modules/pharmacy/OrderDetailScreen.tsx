@@ -68,7 +68,7 @@ export function OrderSummaryTable({order, prescription}: {order: PatientOrder; p
             <h2 className="text-sm font-extrabold text-slate-900">Order summary</h2>
             <span className="text-xs font-semibold text-slate-500">{(order.items || []).length} {(order.items || []).length === 1 ? 'item' : 'items'}</span>
           </div>
-          <div className="rounded-xl border border-slate-200"><table className="block w-full text-left text-sm sm:table"><caption className="sr-only">Ordered medicines, quantities and prices</caption><thead className="hidden bg-slate-50 text-xs text-slate-500 sm:table-header-group"><tr><th scope="col" className="min-w-[130px] p-3 font-medium">Item</th><th scope="col" className="p-3 text-center font-medium">Quantity</th><th scope="col" className="p-3 text-right font-medium">Unit price</th><th scope="col" className="p-3 text-right font-medium">Total</th></tr></thead><tbody className="block divide-y divide-slate-100 sm:table-row-group">
+          <div className="rounded-2xl border border-slate-200 overflow-hidden"><table className="vz-data-table block w-full text-left text-sm sm:table"><caption className="sr-only">Ordered medicines, quantities and prices</caption><thead className="hidden bg-slate-50 text-xs text-slate-600 sm:table-header-group"><tr><th scope="col" className="min-w-[130px] p-3 font-semibold">Item</th><th scope="col" className="p-3 text-center font-semibold">Quantity</th><th scope="col" className="p-3 text-right font-semibold">Unit price</th><th scope="col" className="p-3 text-right font-semibold">Total</th></tr></thead><tbody className="block divide-y divide-slate-100 sm:table-row-group">
             {(order.items || []).map((item) => {
               const rxMed = prescription ? findMedicineDetails(item.medicine?.medicine_name, prescription.medicines) : null;
               return (
@@ -78,9 +78,9 @@ export function OrderSummaryTable({order, prescription}: {order: PatientOrder; p
                     
                     {rxMed && (rxMed.dosage || rxMed.frequency || rxMed.duration) && (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        {rxMed.dosage && <span className="text-[9px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded"><span className="text-slate-400 uppercase mr-0.5">Dose</span>{rxMed.dosage}</span>}
-                        {rxMed.frequency && <span className="text-[9px] font-bold text-orange-900 bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded"><span className="text-orange-700 uppercase mr-0.5">Freq</span>{rxMed.frequency}</span>}
-                        {rxMed.duration && <span className="text-[9px] font-bold text-teal-700 bg-teal-50 border border-teal-100 px-1.5 py-0.5 rounded"><span className="text-teal-400 uppercase mr-0.5">For</span>{rxMed.duration}</span>}
+                        {rxMed.dosage && <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded"><span className="text-slate-500 uppercase mr-1">Dose</span>{rxMed.dosage}</span>}
+                        {rxMed.frequency && <span className="text-xs font-semibold text-orange-900 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded"><span className="text-orange-800 uppercase mr-1">Freq</span>{rxMed.frequency}</span>}
+                        {rxMed.duration && <span className="text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded"><span className="text-teal-700 uppercase mr-1">For</span>{rxMed.duration}</span>}
                       </div>
                     )}
                   </div>

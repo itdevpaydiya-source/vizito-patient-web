@@ -21,6 +21,8 @@ export interface PatientRegisterPayload {
     longitude?: number;
     is_default: boolean;
   };
+  // The terms documents ticked at sign-up (id + version); the server records them with the account.
+  accepted_terms?: { document_id: string; version: string }[];
 }
 
 // NEW-patient registration Step 1: request a registration OTP for a not-yet-registered phone/email.

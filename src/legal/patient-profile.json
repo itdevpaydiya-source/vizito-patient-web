@@ -1,0 +1,146 @@
+{
+ "id": "PAT-PRO-02",
+ "slug": "patient-profile",
+ "title": "Vizito Patient Profile Terms & Conditions",
+ "version": "1.1",
+ "date": "03 November 2026",
+ "status": "Working draft for review by Indian legal counsel; do not publish until approved and all [BRACKETED] items are completed.",
+ "summary": "These terms cover your profile: your details, family or dependent profiles, uploaded health documents, appointment history and reviews. Please keep your information accurate, upload documents only for the right person, and share health information only with Providers you recognise. What Vizito shows may not be your complete medical record; Providers keep their own records. In an emergency, call 112.",
+ "sections": [
+  {
+   "num": 1,
+   "heading": "Acceptance, purpose and relationship to other documents",
+   "clauses": [
+    "1.1 These Patient Profile Terms and Conditions (the \"Profile Terms\") apply when you create, complete, update or use your patient profile, family or dependent profiles, health information area, appointment history and related profile features on Vizito.",
+    "1.2 These Profile Terms supplement the Vizito Patient Onboarding Terms and Conditions (PAT-ONB-01) (the \"Patient Terms\") and the Privacy Policy. Capitalised terms not defined here have the meaning given in the Patient Terms.",
+    "1.3 Order of precedence. If there is a conflict, and subject always to mandatory law: (a) feature-specific terms accepted for that feature prevail; then (b) these Profile Terms, but only for profile features; then (c) the Patient Terms. Privacy and data-protection matters are governed by the Privacy Policy and applicable law."
+   ]
+  },
+  {
+   "num": 2,
+   "heading": "Profile information and accuracy",
+   "clauses": [
+    "2.1 Give accurate and current profile information, including your name, date of birth, contact details, address and any other field a feature requires. Review your information and correct errors promptly.",
+    "2.2 Vizito displays details that you or an authorised representative submit, and information received from Providers or connected services. Vizito does not independently confirm every personal or medical detail in a profile and does not guarantee that user-supplied or third-party information is accurate, authentic, complete or current.",
+    "2.3 This does not remove any duty that applies to Vizito under law to keep personal data accurate or to correct it on request."
+   ]
+  },
+  {
+   "num": 3,
+   "heading": "Family members and dependent profiles",
+   "clauses": [
+    "3.1 You may create or manage a family or dependent profile only where the feature is enabled and you have lawful authority to do so, for example as a parent, lawful guardian or person authorised by an adult family member. You confirm that the information is accurate and that you have given any notice and obtained any permission required from the individual or their lawful representative.",
+    "3.2 You must not create a profile for another adult, or disclose their health information, without their authority. For a person who can act for themselves, we may require [their own confirmation / linked account acceptance].",
+    "3.3 You must update or remove your access when your authority ends, for example when a child turns 18. [COUNSEL TO CONFIRM: process for handing a dependent profile to the individual at age 18.]",
+    "3.4 For children, data is handled as the Privacy Policy and applicable law require, including verifiable parental or guardian consent and restrictions on tracking, behavioural monitoring and targeted advertising directed at children.",
+    "3.5 The relevant Provider remains responsible for obtaining clinical consent and for determining who may lawfully make healthcare decisions for the person."
+   ]
+  },
+  {
+   "num": 4,
+   "heading": "Health information and document uploads",
+   "clauses": [
+    "4.1 You may be able to upload prescriptions, reports, referral letters, images or other documents for your own use or to share with a Provider you select. You are responsible for uploading the correct document, checking that it relates to the correct person, and ensuring you are authorised to share it.",
+    "4.2 Vizito does not certify the medical accuracy, authenticity, completeness or validity of a document because it is stored or displayed on the Platform. A document you upload is not a Provider-issued prescription or report unless the Provider issued and authenticated it through an authorised process.",
+    "4.3 Do not alter documents or upload forged, misleading or unrelated material.",
+    "4.4 You give Vizito a limited licence to store, process and display what you upload only to operate your profile, to share it with Providers you choose, and as the Privacy Policy describes."
+   ]
+  },
+  {
+   "num": 5,
+   "heading": "Sharing information with Providers",
+   "clauses": [
+    "5.1 When you choose to share profile details or health documents with a Provider, the Platform may transmit them or make them accessible for the stated booking or service purpose. Review the recipient and the selected information before you confirm.",
+    "5.2 You are responsible for choosing the intended Provider and for not sharing information with a recipient you do not recognise.",
+    "5.3 After you share information, the Provider is responsible for its own access, use, disclosure, security and retention of it. Vizito remains responsible for the processing and security obligations that apply to Vizito in its own role. Separate permissions may be requested where law or the feature requires.",
+    "5.4 You can [stop sharing / revoke access] to a Provider through [PRIVACY CONTROLS]. Revoking access does not delete copies the Provider already holds in its own capacity; to ask for that, contact the Provider directly."
+   ]
+  },
+  {
+   "num": 6,
+   "heading": "Provider information and independent choice",
+   "clauses": [
+    "6.1 Provider details shown in your profile, appointment history or search results may be supplied by the Provider or third parties. Except for a Verification Check Vizito expressly shows as completed, Vizito does not independently verify every statement, qualification, licence, service, fee or record. A profile, rating, listing or verification indicator is not a guarantee of authenticity, competence, legal compliance or service quality.",
+    "6.2 You decide whether to engage a Provider. We encourage you to confirm important information directly with the Provider, including credentials, registration status, service scope, price, location and availability. Your choice is not a recommendation or endorsement by Vizito.",
+    "6.3 Vizito may act on complaints or legal notices, and will review credible reports, but does not promise continuous monitoring of all Provider information."
+   ]
+  },
+  {
+   "num": 7,
+   "heading": "Appointments, reminders and profile communications",
+   "clauses": [
+    "7.1 Your profile may show appointment requests, confirmations, reminders, cancellations, service status and messages. These are based on information received from the Platform or the Provider and may be delayed, changed or incomplete. Confirm critical details with the Provider, especially where timing or preparation matters.",
+    "7.2 Do not assume that a message sent through Vizito has been read by a clinician or that it is clinical advice. For urgent symptoms or an emergency, contact a healthcare professional or emergency service directly."
+   ]
+  },
+  {
+   "num": 8,
+   "heading": "Appointment history and records",
+   "clauses": [
+    "8.1 Appointment history, uploaded documents and Provider-created records may be displayed where the function is available. What the Platform displays may not be the complete or legally authoritative clinical record kept by a Provider.",
+    "8.2 A Provider is responsible for its own clinical records and statutory retention duties. Ask the relevant Provider for copies or corrections where appropriate."
+   ]
+  },
+  {
+   "num": 9,
+   "heading": "Account access and security",
+   "clauses": [
+    "9.1 Keep your device and credentials secure. Do not let another person access your profile unless you have authorised them and the feature permits it.",
+    "9.2 Tell Vizito promptly at [SUPPORT EMAIL / PHONE] if you suspect a family profile, health document or your account was accessed without permission.",
+    "9.3 Vizito uses access controls, authentication, audit logs and other reasonable security safeguards. No online system is completely secure. This does not relieve Vizito of security duties imposed by law, including its duty to notify of personal data breaches where required."
+   ]
+  },
+  {
+   "num": 10,
+   "heading": "Reviews, ratings and user-submitted content",
+   "clauses": [
+    "10.1 Where enabled, you may submit a review or rating based on your genuine experience. Do not fabricate experiences, impersonate another user, threaten or harass a Provider, disclose another person's confidential information, include health details about yourself or others, or post unlawful content.",
+    "10.2 Reviews are subjective opinions, not verified clinical assessments or medical advice. Vizito may moderate, label, restrict or remove content under its policies and applicable law. Displaying a review does not mean Vizito has verified every statement in it.",
+    "10.3 You give Vizito a non-exclusive, royalty-free licence to host, display and moderate your reviews on the Platform while they are displayed. You remain the owner."
+   ]
+  },
+  {
+   "num": 11,
+   "heading": "Privacy choices, retention and account closure",
+   "clauses": [
+    "11.1 Your personal and health information is handled under the Privacy Policy and applicable data-protection law. Use the available privacy controls or contact [PRIVACY CONTACT] to ask for access, correction, withdrawal of a permission or deletion, as applicable.",
+    "11.2 Account closure does not require deletion of information that Vizito or a Provider must retain under law, or needs for security, dispute resolution or another lawful purpose. Where a Provider holds data in its own capacity, you may need to make a separate request to that Provider.",
+    "11.3 [COUNSEL TO CONFIRM: retention period for profile and health data after closure, and how it is disclosed to the Patient.]"
+   ]
+  },
+  {
+   "num": 12,
+   "heading": "Prohibited profile activity and reporting",
+   "clauses": [
+    "12.1 Do not submit false information, use another person's identity, upload forged reports, access profiles without authority, manipulate reviews or use another patient's information for an unrelated purpose.",
+    "12.2 Report suspected fake profiles, incorrect Provider details, impersonation, suspicious communications or fraud through [REPORT CHANNEL].",
+    "12.3 Vizito may review a report, seek clarification, restrict access or content and cooperate with competent authorities where appropriate or legally required.",
+    "12.4 Vizito is not responsible for independent fraud or misconduct by a user or Provider. This does not exclude responsibility for Vizito's own conduct or statutory duties."
+   ]
+  },
+  {
+   "num": 13,
+   "heading": "Emergency and clinical limitations",
+   "clauses": [
+    "Vizito is not an emergency response service. Do not use a profile message, appointment request or ambulance request as a substitute for emergency services. In an emergency in India, call 112 or go to the nearest appropriate emergency facility. Do not delay urgent care while waiting for a Platform response."
+   ]
+  },
+  {
+   "num": 14,
+   "heading": "Profile declarations",
+   "clauses": [
+    "By completing or updating your profile, you confirm that: (a) the information you submit is accurate to the best of your knowledge; (b) you are authorised to create or manage any dependent profile; (c) documents you upload belong to the correct person and may lawfully be shared; (d) you will correct material errors promptly; (e) you will use Provider information to make your own informed decision; and (f) you will not use the Platform for impersonation, fraud or unlawful activity."
+   ]
+  },
+  {
+   "num": 15,
+   "heading": "Liability, support, changes and governing law",
+   "clauses": [
+    "15.1 The disclaimers, limitation of liability, indemnity and exclusions in clauses 19 and 20 of the Patient Terms apply to your profile and these Profile Terms. Nothing in these Profile Terms excludes liability that cannot lawfully be excluded.",
+    "15.2 For profile issues, contact [SUPPORT EMAIL / PHONE]. For formal grievances, contact [GRIEVANCE OFFICER DETAILS], who will handle them within the timelines stated in the Patient Terms.",
+    "15.3 Vizito may update these Profile Terms and will notify you of material changes and obtain fresh acceptance where law requires or where the change materially affects you.",
+    "15.4 These Profile Terms are governed by the laws of India. Courts and consumer forums with jurisdiction under applicable law may hear disputes, and nothing restricts a consumer from approaching a forum with mandatory jurisdiction. Clauses on privacy, records, complaints, liability and dispute resolution continue after closure where their nature requires. If a provision is unenforceable, the rest continues to the extent lawful."
+   ]
+  }
+ ]
+}

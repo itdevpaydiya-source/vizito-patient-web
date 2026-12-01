@@ -1,0 +1,151 @@
+/* ==========================================================================
+   Vizito Patient Portal — Design Standard Tokens (STEP 2)
+   6-step type scale, 4/8 spacing grid, AA colours, radii, motion tokens.
+   ========================================================================== */
+
+:root {
+  /* Palette: Calm clinical teal primary + warm copper patient CTA (AA verified) */
+  --vz-brand: #0f766e;
+  --vz-brand-hover: #0d5e58;
+  --vz-brand-deep: #024d50;
+  --vz-brand-soft: #f0fdfa;
+  --vz-brand-border: #99f6e4;
+
+  --vz-cta: #b45f28;
+  --vz-cta-hover: #93491d;
+  --vz-cta-soft: #fdf4ee;
+  --vz-cta-border: #f3cdb6;
+  --vz-on-brand: #ffffff;
+
+  /* Surfaces & Neutrals */
+  --vz-bg: #f4f7fb;
+  --vz-surface: #ffffff;
+  --vz-surface-muted: #f8fafc;
+  --vz-surface-subtle: #f1f5f9;
+  --vz-border: #dce6ef;
+  --vz-border-soft: #e6eef5;
+  --vz-border-strong: #cbd5e1;
+  --vz-skeleton-base: #eef2f6;
+  --vz-skeleton-highlight: #f8fafc;
+
+  /* Ink (WCAG AA >= 4.5:1 on white & surface-muted) */
+  --vz-ink: #0f172a;
+  --vz-ink-secondary: #334155;
+  --vz-ink-muted: #475569;
+  --vz-ink-subtle: #64748b;
+
+  /* Semantic Status Colours (status ONLY) */
+  --vz-status-success-bg: #ecfdf5;
+  --vz-status-success-border: #a7f3d0;
+  --vz-status-success-text: #065f46;
+  --vz-status-success-dot: #059669;
+
+  --vz-status-warning-bg: #fffbeb;
+  --vz-status-warning-border: #fde68a;
+  --vz-status-warning-text: #92400e;
+  --vz-status-warning-dot: #d97706;
+
+  --vz-status-danger-bg: #fef2f2;
+  --vz-status-danger-border: #fecaca;
+  --vz-status-danger-text: #b91c1c;
+  --vz-status-danger-dot: #dc2626;
+
+  --vz-status-info-bg: #eff6ff;
+  --vz-status-info-border: #bfdbfe;
+  --vz-status-info-text: #1e40af;
+  --vz-status-info-dot: #2563eb;
+
+  --vz-status-neutral-bg: #f1f5f9;
+  --vz-status-neutral-border: #cbd5e1;
+  --vz-status-neutral-text: #334155;
+
+  /* Focus ring (3:1+ UI contrast) */
+  --vz-focus: #0f766e;
+  --vz-focus-ring: 0 0 0 3px rgba(15, 118, 110, 0.28);
+
+  /* Type scale (6 semantic steps, rem for 200% zoom compliance) */
+  --vz-text-title: 1.5rem;       /* 24px desktop -> 20px on phone */
+  --vz-text-section: 1.125rem;   /* 18px section heading */
+  --vz-text-body: 0.9375rem;     /* 15px primary content body (>=14px) */
+  --vz-text-label: 0.8125rem;    /* 13px metadata & form labels */
+  --vz-text-small: 0.75rem;      /* 12px floor for badges & small print */
+  --vz-text-price: 1.1875rem;    /* 19px prices & key stats */
+
+  --vz-lh-tight: 1.3;
+  --vz-lh-body: 1.55;
+
+  /* Spacing: 4/8 grid only */
+  --vz-sp-1: 4px;
+  --vz-sp-2: 8px;
+  --vz-sp-3: 12px;
+  --vz-sp-4: 16px;
+  --vz-sp-5: 20px;
+  --vz-sp-6: 24px;
+  --vz-sp-8: 32px;
+
+  --vz-gutter: 16px;
+  --vz-max-width: 1200px;
+  --vz-form-width: 720px;
+
+  /* Radii */
+  --vz-radius-control: 10px;
+  --vz-radius-card: 16px;
+  --vz-radius-sheet: 20px;
+  --vz-radius-pill: 999px;
+
+  /* Soft Elevation Scale */
+  --vz-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --vz-shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --vz-shadow-hover: 0 10px 24px rgba(2, 77, 80, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --vz-shadow-sheet: 0 24px 48px rgba(15, 23, 42, 0.2), 0 4px 14px rgba(15, 23, 42, 0.08);
+
+  /* Touch targets */
+  --vz-target-phone: 44px;
+  --vz-target-desktop: 40px;
+  --vz-target: var(--vz-target-phone);
+
+  /* Motion */
+  --vz-dur-fast: 120ms;
+  --vz-dur-base: 200ms;
+  --vz-dur-slow: 300ms;
+  --vz-dur-fade: 160ms;
+  --vz-dur-stagger: 30ms;
+  --vz-lift-card: -2px;
+  --vz-press-scale: 0.97;
+  --vz-focus-width: 2px;
+  --vz-focus-offset: 2px;
+  --vz-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --vz-ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --vz-gutter: 24px;
+    --vz-target: var(--vz-target-desktop);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --vz-gutter: 32px;
+  }
+}
+
+@media (max-width: 639px) {
+  :root {
+    --vz-text-title: 1.25rem;   /* 20px on phone */
+    --vz-text-section: 1.0625rem; /* 17px on phone */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vz-dur-fast: 120ms;
+    --vz-dur-base: 140ms;
+    --vz-dur-slow: 160ms;
+    --vz-dur-fade: 140ms;
+    --vz-dur-stagger: 0ms;
+    --vz-lift-card: 0px;
+    --vz-press-scale: 1;
+  }
+}

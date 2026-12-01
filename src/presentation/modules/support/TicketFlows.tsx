@@ -265,7 +265,8 @@ export function TicketForm({
           <button type="button" className="ph-btn" onClick={onCancel}>
             Cancel
           </button>
-          <button className="ph-btn ph-primary" disabled={busy || !loaded}>
+          <button className="ph-btn ph-primary" aria-busy={busy} disabled={busy || !loaded}>
+            {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
             {busy ? "Sending…" : "Submit ticket"}
           </button>
         </div>
@@ -431,9 +432,10 @@ export function TicketThread({
                 </button>
                 <button
                   className="ph-btn ph-primary"
+                  aria-busy={busy}
                   disabled={busy || reply.trim().length < 2}
                 >
-                  <Send size={14} />
+                  {busy ? <span className="vz-btn__spinner" aria-hidden="true" /> : <Send size={14} />}
                   {busy ? "Sending…" : "Send reply"}
                 </button>
               </div>

@@ -1366,7 +1366,8 @@ function ReviewPage({ tab, pkg, service, draft, setDraft, family, total, referra
             </div>
             {draft.pay === 'ONLINE' && <TestPaymentNote />}
             {error && <p className="hc2-pay-error" role="alert">{error}</p>}
-            <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg" disabled={busy} onClick={() => void book()}>
+            <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg" aria-busy={busy} disabled={busy} onClick={() => void book()}>
+              {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
               {busy ? (draft.pay === 'ONLINE' ? 'Opening payment…' : 'Booking…') : draft.pay === 'ONLINE' ? `Pay ${money(total)} & book` : `Confirm booking`} {!busy && <ArrowRight />}
             </button>
             <p className="hc2-secure"><ShieldCheck />Your payment is secure and encrypted.</p>
@@ -1458,7 +1459,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
             <p>{cancelled ? (refund?.status === 'REFUNDED' ? 'Your booking was cancelled and the refund is recorded.' : 'Your booking was cancelled.') : order.status === 'CONFIRMED' ? 'Your home care service has been confirmed.' : 'Your booking is in. The agency will confirm your professional.'}</p>
             <div className="hc2-booking-id">
               <span>Booking ID: <b>{order.order_number}</b></span>
-              <button type="button" aria-label="Copy booking ID" onClick={() => void copy(order.order_number, 'order')}>{copied === 'order' ? <Check /> : <Copy />}</button>
+              <button type="button" data-tooltip={copied === 'order' ? 'Copied' : 'Copy booking ID'} aria-label="Copy booking ID" onClick={() => void copy(order.order_number, 'order')}>{copied === 'order' ? <Check /> : <Copy />}</button>
               <span className={`hc2-paidbadge ${paid || refunded ? 'is-paid' : ''}`}>{badgeText}</span>
             </div>
           </div>
@@ -1643,7 +1644,7 @@ function CancelDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () 
         {error && <p className="hc2-pay-error" role="alert">{error}</p>}
         <div className="hc2-dialog-actions">
           <button type="button" className="hc2-btn hc2-btn--ghost" onClick={onClose}>Keep booking</button>
-          <button type="button" className="hc2-btn hc2-btn--danger" disabled={busy} onClick={() => void cancel()}>{busy ? 'Cancelling…' : 'Cancel booking'}</button>
+          <button type="button" className="hc2-btn hc2-btn--danger" aria-busy={busy} disabled={busy} onClick={() => void cancel()}>{busy && <span className="vz-btn__spinner" aria-hidden="true" />}{busy ? 'Cancelling…' : 'Cancel booking'}</button>
         </div>
       </div>
     </BookingDialog>
@@ -1704,7 +1705,7 @@ function RescheduleDialog({ order, onClose, onDone }: { order: HcOrder; onClose:
         {error && <p className="hc2-pay-error" role="alert">{error}</p>}
         <div className="hc2-dialog-actions">
           <button type="button" className="hc2-btn hc2-btn--ghost" onClick={onClose}>Keep current</button>
-          <button type="button" className="hc2-btn hc2-btn--primary" disabled={busy || !date || !time} onClick={() => void save()}>{busy ? 'Saving…' : 'Save new time'}</button>
+          <button type="button" className="hc2-btn hc2-btn--primary" aria-busy={busy} disabled={busy || !date || !time} onClick={() => void save()}>{busy && <span className="vz-btn__spinner" aria-hidden="true" />}{busy ? 'Saving…' : 'Save new time'}</button>
         </div>
       </div>
     </BookingDialog>

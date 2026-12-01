@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { MapPin, LocateFixed, Search, X, Home, Briefcase, Plus, MoreVertical, ChevronRight, ChevronDown, Loader2, Check, WifiOff, RefreshCw } from 'lucide-react';
-import { getAddressesApi, setDefaultAddressApi, deleteAddressApi, type PatientAddress } from '../../../services/patientHelper';
+import { getAddressesApi, setDefaultAddressApi, deleteAddressApi, saveAddressApi, type PatientAddress, type AddressInput } from '../../../services/patientHelper';
 import { useSearchArea, setSearchArea, getSearchArea, locateOnce, findPlaces, addressAt, locationWasDenied, LOCATE_ERROR_TEXT, type SearchArea, type LocateError, type PlaceResult } from '../../../services/location';
+import { notifySuccess, notifyUndo } from '../../../utils/feedback';
 import AddressBook from '../../modules/profile/AddressBook';
 import './LocationSheet.css';
 
@@ -46,7 +47,28 @@ export default function LocationSheet({ onClose }: { onClose: () => void }) {
   const [editing, setEditing] = useState<PatientAddress | 'new' | 'current' | null>(null);
   const [confirmDel, setConfirmDel] = useState<PatientAddress | null>(null);
   const [note, setNote] = useState('');
+  const [dragY, setDragY] = useState(0);
+  const dragStartY = useRef<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const handleTouchStart = (e: ReactTouchEvent) => {
+    if (window.innerWidth > 639) return;
+    dragStartY.current = e.touches[0].clientY;
+  };
+  const handleTouchMove = (e: ReactTouchEvent) => {
+    if (dragStartY.current == null) return;
+    const delta = e.touches[0].clientY - dragStartY.current;
+    if (delta > 0) setDragY(Math.min(delta, 180));
+  };
+  const handleTouchEnd = () => {
+    if (dragY >= 72) {
+      setDragY(0);
+      dragStartY.current = null;
+      onClose();
+    } else {
+      setDragY(0);
+      dragStartY.current = null;
+    }
+  };
   const load = () => { setLoadErr(false); getAddressesApi().then((l) => setSaved([...l].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)))).catch(() => { setSaved([]); setLoadErr(true); }); };
   useEffect(load, []);
   useEffect(() => { panel.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !editing) onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [editing, onClose]);
@@ -70,7 +92,36 @@ export default function LocationSheet({ onClose }: { onClose: () => void }) {
     try { setResults(await findPlaces(q)); } catch { setError('We couldn’t search right now. Check your connection, or use your current location.'); } finally { setBusy(null); }
   };
   const makeDefault = async (a: PatientAddress) => { setMenu(null); try { await setDefaultAddressApi(a.addressId); setNote(`${addrName(a)} is now your default address.`); load(); } catch { setError('Could not change the default address. Try again.'); } };
-  const remove = async (a: PatientAddress) => { setConfirmDel(null); try { await deleteAddressApi(a.addressId); setNote(`${addrName(a)} address deleted.`); load(); } catch { setError('Could not delete the address. Try again.'); } };
+  const remove = async (a: PatientAddress) => {
+    setConfirmDel(null);
+    const k = String(a.addressType || 'OTHER').toUpperCase();
+    const restoreInput: AddressInput = {
+      address_type: (k === 'HOME' || k === 'WORK' ? k : 'OTHER'),
+      label: a.label || addrName(a),
+      address_line_1: a.addressLine1 || '',
+      address_line_2: a.addressLine2 || undefined,
+      landmark: a.landmark || undefined,
+      pincode: a.pincode || '',
+      city: a.city || '',
+      state: a.state || '',
+      contact_name: a.contactName || undefined,
+      contact_phone: a.contactPhone || undefined,
+      is_default: a.isDefault,
+      ...(a.pin ? { latitude: a.pin.lat, longitude: a.pin.lng } : {}),
+    };
+    try {
+      await deleteAddressApi(a.addressId);
+      setNote(`${addrName(a)} address deleted.`);
+      load();
+      notifyUndo(`${addrName(a)} address removed.`, async () => {
+        await saveAddressApi(restoreInput);
+        load();
+        notifySuccess(`${addrName(a)} address restored.`);
+      });
+    } catch {
+      setError('Could not delete the address. Try again.');
+    }
+  };
   const pickSaved = (a: PatientAddress) => { const area = areaFromAddress(a); if (area) use(area); else setEditing(a); };
   const isOn = (a: PatientAddress) => !!current && !!a.pin && Math.abs(current.lat - a.pin.lat) < 1e-6 && Math.abs(current.lng - a.pin.lng) < 1e-6;
 
@@ -80,9 +131,18 @@ export default function LocationSheet({ onClose }: { onClose: () => void }) {
   }
   return createPortal(
     <div className="ls-overlay" onClick={onClose}>
-      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ls-title" className="ls-panel" onClick={(e) => e.stopPropagation()}>
-        <span className="ls-grab" aria-hidden="true" />
-        <header className="ls-head"><h2 id="ls-title">Your location</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
+      <div
+        ref={panel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ls-title"
+        className="ls-panel"
+        style={dragY ? { transform: `translateY(${dragY}px)` } : undefined}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="ls-grab" aria-hidden="true" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} />
+        <header className="ls-head" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}><h2 id="ls-title">Your location</h2><button type="button" data-tooltip="Close" data-tooltip-pos="bottom" aria-label="Close" onClick={onClose}><X /></button></header>
         <form className="ls-search" onSubmit={(e) => { e.preventDefault(); void search(); }} role="search">
           <Search aria-hidden="true" />
           <input aria-label="Search area, street or PIN" placeholder="Search area, street or PIN" value={query} onChange={(e) => { setQuery(e.target.value); setResults(null); setError(''); }} autoComplete="off" />
@@ -120,7 +180,7 @@ export default function LocationSheet({ onClose }: { onClose: () => void }) {
                         {isOn(a) && <Check className="ls-tick" aria-label="In use" />}
                       </button>
                       <div className="ls-menu-wrap">
-                        <button type="button" aria-label={`More options for ${addrName(a)}`} aria-expanded={menu === a.addressId} onClick={() => setMenu(menu === a.addressId ? null : a.addressId)}><MoreVertical /></button>
+                        <button type="button" data-tooltip={`More options for ${addrName(a)}`} aria-label={`More options for ${addrName(a)}`} aria-expanded={menu === a.addressId} onClick={() => setMenu(menu === a.addressId ? null : a.addressId)}><MoreVertical /></button>
                         {menu === a.addressId && (
                           <ul className="ls-menu" role="menu">
                             <li><button role="menuitem" type="button" onClick={() => { setMenu(null); setEditing(a); }}>Edit</button></li>

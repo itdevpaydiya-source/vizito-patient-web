@@ -754,7 +754,7 @@ export default function BookingServiceListScreen() {
               <ArrowLeft />
             </button>
             <h2>Booking details</h2>
-            {detail && <div className="bk-detail-menu"><button aria-label="Booking options" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}><MoreVertical/></button>{menuOpen && <div className="bk-options"><button disabled={!dateOf(detail) || !timeOf(detail)} onClick={calendar}><CalendarDays/>Add to calendar</button></div>}</div>}
+            {detail && <div className="bk-detail-menu"><button data-tooltip="Booking options" aria-label="Booking options" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}><MoreVertical/></button>{menuOpen && <div className="bk-options"><button disabled={!dateOf(detail) || !timeOf(detail)} onClick={calendar}><CalendarDays/>Add to calendar</button></div>}</div>}
           </header>
           <div className="bk-panel-body">
             {detailLoading || (loading && !selected) ? (
@@ -852,9 +852,11 @@ export default function BookingServiceListScreen() {
                       </button>
                       <button
                         className="bk-button bk-danger"
+                        aria-busy={busy}
                         disabled={busy}
                         onClick={() => void cancel()}
                       >
+                        {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
                         {busy ? 'Cancelling…' : 'Yes, cancel booking'}
                       </button>
                     </div>
@@ -976,9 +978,11 @@ function CareReschedule({
         </button>
         <button
           className="bk-button bk-primary"
+          aria-busy={busy}
           disabled={!date || !time || busy || !care?.can_reschedule}
           onClick={() => void save()}
         >
+          {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
           {busy ? 'Moving…' : 'Confirm reschedule'}
         </button>
       </div>

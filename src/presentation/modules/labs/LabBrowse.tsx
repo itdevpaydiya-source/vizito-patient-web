@@ -119,8 +119,11 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
 
   const visible = rows.slice((page - 1) * pageSize, page * pageSize);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = [home, nabl, !!price, !!report].filter(Boolean).length;
+
   return (
-    <main className="lab-v2-browse">
+    <div className="lab-v2-browse">
       {/* Modern Top Hero & Search Section */}
       <section className="lab-v2-hero">
         <div className="lab-v2-hero-header">
@@ -172,8 +175,19 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
         </div>
       </nav>
 
-      {/* Modern Filter Toolbar (with variant="menu" dropdowns) */}
-      <section className="lab-v2-filters" aria-label="Lab filters">
+      {/* Modern Filter Toolbar (collapsible on phone, inline on tablet/desktop) */}
+      <div className="lab-v2-mobile-filter-bar md:hidden mb-3">
+        <button
+          type="button"
+          className="vz-btn vz-btn--secondary w-full justify-between"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          <span>Filter labs{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+          <span className="text-xs text-teal-700 font-semibold">{filtersOpen ? 'Hide' : 'Show'}</span>
+        </button>
+      </div>
+      <section className={`lab-v2-filters ${filtersOpen ? 'is-mobile-open' : ''}`} aria-label="Lab filters">
         <div className="filter-group">
           <span className="filter-group-label">Sample collection:</span>
           <ThemedSelect
@@ -443,6 +457,6 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
           label="labs"
         />
       )}
-    </main>
+    </div>
   );
 }

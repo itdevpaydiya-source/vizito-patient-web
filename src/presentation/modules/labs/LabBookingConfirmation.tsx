@@ -1,5 +1,6 @@
 import { SuccessCheck, Toast } from '../../components/motion/Motion';
 import { useEffect, useState } from 'react';
+import { notifySuccess } from '../../../utils/feedback';
 import { Link, useParams } from 'react-router-dom';
 import {
   Copy,
@@ -245,6 +246,7 @@ export default function LabBookingConfirmation() {
     try {
       await navigator.clipboard.writeText(order.order_number);
       setToast('Booking ID copied');
+      notifySuccess('Booking ID copied');
     } catch {
       setActionError('Could not copy the booking ID. You can select and copy it directly.');
     }
@@ -257,6 +259,7 @@ export default function LabBookingConfirmation() {
     try {
       const file = await labReceiptApi(order.id);
       saveConfirmationFile(file.blob, receiptFilename(file.disposition, order.order_number, order.payment_status));
+      notifySuccess('Receipt downloaded');
     } catch {
       setActionError(
         `Could not download the ${
@@ -622,11 +625,12 @@ export default function LabBookingConfirmation() {
                 )}
                 <button
                   type="button"
+                  aria-busy={receiptBusy}
                   disabled={receiptBusy}
                   onClick={() => void receipt()}
                   className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  {receiptBusy ? <span className="vz-btn__spinner" aria-hidden="true" /> : <Download className="w-3.5 h-3.5 text-slate-500" />}
                   <span>{receiptBusy ? 'Downloading…' : labDocumentLabel(order.payment_status)}</span>
                 </button>
                 <button

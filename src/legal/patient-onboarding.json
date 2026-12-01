@@ -1,0 +1,224 @@
+{
+ "id": "PAT-ONB-01",
+ "slug": "patient-onboarding",
+ "title": "Vizito Patient Onboarding Terms & Conditions",
+ "version": "1.1",
+ "date": "03 November 2026",
+ "status": "Working draft for review by Indian legal counsel; do not publish until approved and all [BRACKETED] items are completed.",
+ "summary": "This summary is for convenience and does not replace the full terms. Vizito helps you find and book independent healthcare providers. Vizito is not a hospital or doctor and does not give medical advice. Providers are responsible for their own services. We verify only what a verification label says we verified. Always confirm important details with the provider. In an emergency, call 112. Agreeing to these terms is not consent to treatment or to the sharing of your health data; we will ask separately for those. You can contact us at [SUPPORT EMAIL / PHONE].",
+ "sections": [
+  {
+   "num": 1,
+   "heading": "Acceptance and scope",
+   "clauses": [
+    "1.1 By selecting \"I Agree and Continue\" or by using your account, you accept these Patient Onboarding Terms and Conditions (the \"Patient Terms\"). They apply to your patient account and your use of the Vizito website, mobile applications and related features.",
+    "1.2 These Patient Terms are an electronic contract under the Information Technology Act, 2000 and do not need a physical or digital signature.",
+    "1.3 The Privacy Policy is a separate document. Where required, we will separately ask for your consent to collect or share health information, to receive marketing communications, or for telemedicine, examination, treatment or a procedure. Accepting these Patient Terms does not replace clinical consent or data-protection consent.",
+    "1.4 We keep an electronic record of your acceptance, including the document version, account identifier, timestamp and reasonable technical audit information, in line with applicable law and the Privacy Policy."
+   ]
+  },
+  {
+   "num": 2,
+   "heading": "Definitions",
+   "clauses": [
+    "\"Vizito\", \"we\", \"us\" means [INSERT FULL LEGAL NAME OF VIZITO OPERATING ENTITY], [CIN / registration details], whose registered office is at [ADDRESS], and which operates the Vizito platform.",
+    "\"Platform\" means the Vizito website, applications, systems and related technology services.",
+    "\"Patient\" or \"you\" means an individual using the Platform for themselves or for a person they are legally authorised to represent.",
+    "\"Provider\" means an independent doctor, clinic, hospital, pharmacy, diagnostic or laboratory provider, homecare provider, ambulance operator, medical equipment-rental provider or other healthcare or related service provider listed on the Platform.",
+    "\"Provider Content\" means information, documents, images, qualifications, service details, prices, availability or other material supplied by or for a Provider.",
+    "\"Verification Check\" means a specific check named and described on a verification screen on the Platform.",
+    "\"Companion Documents\" means the Patient Profile Terms (PAT-PRO-02), the Privacy Policy, the cancellation and refund policy, the grievance policy and any feature-specific terms shown to you."
+   ]
+  },
+  {
+   "num": 3,
+   "heading": "Eligibility and dependent accounts",
+   "clauses": [
+    "3.1 You must be at least 18 years old and able to enter a binding contract under Indian law to create and control an account.",
+    "3.2 A person under 18, or a person who cannot manage an account independently, may use the Platform only through a dependent profile managed by a parent, lawful guardian or other authorised representative. We may ask for [guardian verification method, e.g. OTP on guardian's number plus relationship declaration] before enabling a dependent profile.",
+    "3.3 When you create or manage a dependent profile you confirm that you are authorised to do so, that you have given any notice and obtained any consent required from the individual or their lawful representative, and that the information you provide about your authority is accurate. We handle a child's personal data only as the Privacy Policy and applicable law permit, including the requirement for verifiable consent of a parent or guardian.",
+    "3.4 This account-level permission does not replace any consent, assent or authorisation a Provider must obtain for examination, treatment, a procedure or telemedicine."
+   ]
+  },
+  {
+   "num": 4,
+   "heading": "Registration, OTP and account security",
+   "clauses": [
+    "4.1 You must give accurate registration information and keep it current.",
+    "4.2 You authorise us to use a one-time password (OTP) or another authentication method to confirm that you control your mobile number or email. An OTP confirms control of that channel only. It does not verify your identity, age, medical history, legal authority or the accuracy of other information.",
+    "4.3 You are responsible for keeping your credentials, device and OTPs secure and for activity through your account, except where law provides otherwise. Do not share OTPs, impersonate anyone or allow unauthorised access.",
+    "4.4 If you suspect unauthorised access, tell us promptly at [SUPPORT EMAIL / PHONE]. We will take reasonable steps to secure your account once notified."
+   ]
+  },
+  {
+   "num": 5,
+   "heading": "Vizito's role",
+   "clauses": [
+    "5.1 Vizito is a technology platform for discovery, communication and booking. It helps Patients find and connect with independent Providers and manage requests, appointments and related interactions. [COUNSEL TO CONFIRM FOR EACH FEATURE: Vizito acts as a marketplace e-commerce entity / intermediary / both. This clause must match the actual product and payment flows.]",
+    "5.2 Vizito does not itself provide diagnosis, treatment, prescriptions, pharmacy dispensing, laboratory testing, ambulance transport, homecare, equipment rental or other professional healthcare services, unless a service is expressly stated to be provided by Vizito under a separate written arrangement.",
+    "5.3 Providers are independent. They are not employees, agents, partners or representatives of Vizito because they are listed on the Platform. A professional or service relationship is formed between you and the Provider under applicable law. Browsing a listing or creating an account does not create a doctor-patient relationship.",
+    "5.4 Vizito does not direct a Provider's professional judgment, diagnosis, treatment, dispensing, testing, dispatch, personnel or service delivery. Each Provider is responsible for its own licences, registrations, qualifications, staff, premises, professional decisions, service quality, records and legal compliance.",
+    "5.5 Where Vizito performs its own functions, such as ranking, moderation, payment facilitation, verification or dispatch routing, it is responsible for performing them with reasonable care and as stated in these terms."
+   ]
+  },
+  {
+   "num": 6,
+   "heading": "Provider information and verification",
+   "clauses": [
+    "6.1 Provider profiles, qualifications, registrations, addresses, services, prices, availability, photographs, ratings and other content are supplied by Providers or third parties. Except for a Verification Check that Vizito expressly shows as completed, Vizito does not independently authenticate or continuously monitor every item of Provider Content. Provider Content may be incomplete, inaccurate or outdated.",
+    "6.2 A \"verified\" label means only that the specific Verification Check named on the verification screen was completed against the stated evidence or source at the stated time. The Verification Checks currently offered are: [CHECK 1 NAME]; [CHECK 2 NAME]; [CHECK 3 NAME]; [CHECK 4 NAME]. A verification label is not a government approval, professional endorsement or guarantee that a Provider is competent, legally compliant, suitable, available or able to achieve any outcome.",
+    "6.3 We encourage you to confirm material details with the Provider before engaging them, such as identity, credentials, scope of service, location, price and availability. For urgent requests, you may not have time to do this; in that case you should not delay care on account of any verification question and may contact emergency services directly.",
+    "6.4 Vizito may review, correct, label, restrict, suspend or remove a listing where it chooses to, receives a report, identifies a compliance concern or is required by law. Doing so does not mean Vizito has screened all other Provider Content. Nothing in this clause permits Vizito to ignore a legal notice or avoid a duty imposed by law."
+   ]
+  },
+  {
+   "num": 7,
+   "heading": "Search, ranking, reviews and listings",
+   "clauses": [
+    "7.1 We may organise and display search results using factors such as relevance, location, availability, category, your selections and [other disclosed ranking factors]. Results may not include every Provider in your area. Paid or sponsored placements will be clearly identified as required by law.",
+    "7.2 Ratings and reviews are user opinions. They are not medical advice or a guarantee of quality.",
+    "7.3 Do not post false, abusive, misleading, defamatory, fabricated or manipulated reviews. We may moderate or remove content under our policies and applicable law.",
+    "7.4 If you post a review or other content, you give Vizito a non-exclusive, worldwide, royalty-free licence to host, display, reproduce and moderate it on the Platform for as long as it is displayed. You remain its owner and confirm that you have the right to post it. You must not include health information about yourself or others in a public review."
+   ]
+  },
+  {
+   "num": 8,
+   "heading": "Bookings and service requests",
+   "clauses": [
+    "8.1 A booking request is not necessarily an accepted appointment. A booking is confirmed only when the Platform or the Provider communicates confirmation through the app, SMS, email, WhatsApp or another displayed channel.",
+    "8.2 Please give the information reasonably required for the service, attend at the confirmed time and place, and follow the Provider's lawful instructions. A Provider may decline, reschedule or discontinue a service where clinically appropriate, legally required or reasonably necessary for safety, subject to applicable consumer and professional obligations.",
+    "8.3 For ambulance, homecare, equipment rental and other time-sensitive requests, the Platform may transmit your request to one or more Providers. A request or dispatch notification is not a guarantee that any Provider will accept, arrive within a stated time or deliver the service. For ambulance needs in an emergency, call 112 directly."
+   ]
+  },
+  {
+   "num": 9,
+   "heading": "Payments, prices and taxes",
+   "clauses": [
+    "9.1 The checkout or service screen will show the amount payable, who set the price, applicable taxes and any platform, convenience or service charge before you confirm. Provider-set prices and service details are the Provider's responsibility.",
+    "9.2 Payments may be processed by banks, payment gateways, aggregators or other authorised payment partners, whose terms may apply. A payment is successful only when the payment flow confirms it. We do not guarantee uninterrupted availability of any payment method or third-party network.",
+    "9.3 The patient account does not include a stored-value wallet or general cash balance. Any future wallet, credit, insurance or financing feature will need separate terms and any approvals required by law."
+   ]
+  },
+  {
+   "num": 10,
+   "heading": "Cancellation, rescheduling and refunds",
+   "clauses": [
+    "10.1 The cancellation, rescheduling, no-show and refund terms shown for a service or at checkout form part of that booking. Different categories may have different rules if disclosed before booking and permitted by law. No policy overrides mandatory consumer rights.",
+    "10.2 Approved refunds will ordinarily be sent to the original payment method, subject to the payment provider, bank and applicable law. We will not describe a refund as completed until the relevant status is confirmed.",
+    "10.3 For a failed service, payment error or dispute, contact [IN-APP SUPPORT / GRIEVANCE CHANNEL] with your booking ID and transaction reference."
+   ]
+  },
+  {
+   "num": 11,
+   "heading": "Medical, emergency and telemedicine limitations",
+   "clauses": [
+    "11.1 Vizito is not an emergency service. In an emergency, call 112 or go to the nearest appropriate emergency facility. Do not delay urgent care while searching, booking or waiting for a response on Vizito.",
+    "11.2 If telemedicine is offered, it is subject to applicable law, professional guidelines and the Provider's independent judgment. A Provider may decide online consultation is unsuitable and direct you to in-person or emergency care. Separate telemedicine information and consent may be required."
+   ]
+  },
+  {
+   "num": 12,
+   "heading": "Information you provide",
+   "clauses": [
+    "12.1 You are responsible for ensuring that information and documents you enter or upload (contact details, identity information, symptoms, medical history, prescriptions, reports, photographs and dependent information) are accurate and complete to the best of your knowledge, and that you are authorised to share them.",
+    "12.2 Vizito does not guarantee the accuracy, authenticity or medical correctness of information supplied by you or another user. Providers may rely on what you provide, and inaccurate or missing information may affect their ability to assess or serve you.",
+    "12.3 Do not upload forged, altered, misleading or unlawful material, or information about another person unless you are authorised to share it.",
+    "12.4 You give Vizito a limited licence to store, process and transmit what you upload, only to operate the Platform, to share it with Providers you select, and as described in the Privacy Policy."
+   ]
+  },
+  {
+   "num": 13,
+   "heading": "Privacy and separate permissions",
+   "clauses": [
+    "13.1 Personal information, including health information, is handled under the Vizito Privacy Policy and applicable data-protection law, including the Digital Personal Data Protection Act, 2023.",
+    "13.2 Where required, we will seek separate, purpose-specific permission for sharing health information with a Provider you select, for marketing, or for another optional purpose. Withdrawing an optional permission may affect the related feature but does not erase records that must lawfully be retained.",
+    "13.3 [COUNSEL TO CONFIRM DATA ROLES] For the information you share with a Provider, Vizito and the Provider each act for their own purposes and are each responsible for their own obligations under data-protection law. Where Vizito processes data on a Provider's behalf, it does so under a written data-processing arrangement."
+   ]
+  },
+  {
+   "num": 14,
+   "heading": "Prohibited use and fraud",
+   "clauses": [
+    "14.1 You must not impersonate another person, create fake accounts, submit forged information, manipulate reviews, harass or threaten others, misappropriate medical records, commit payment fraud, gain unauthorised access, disrupt systems or carry out unlawful activity. You must not upload or share content that is unlawful or otherwise prohibited under the Platform's content policy at [LINK].",
+    "14.2 Report suspected impersonation, fraudulent profiles, forged documents, unauthorised access, misleading listings or suspicious payments to [REPORT / SUPPORT CHANNEL]. We may investigate, preserve records, restrict accounts or content, notify affected persons or cooperate with authorities where appropriate or legally required.",
+    "14.3 Vizito is not the guarantor or insurer of any user's or Provider's conduct and is not responsible for independent fraud by a third party. This does not exclude responsibility for Vizito's own conduct, commitments or legal duties."
+   ]
+  },
+  {
+   "num": 15,
+   "heading": "Third-party services",
+   "clauses": [
+    "The Platform may use or link to third-party maps, messaging, payment, hosting, analytics or other services with their own terms and privacy practices. Vizito is not responsible for the independent operation of those services, except where law or a specific Vizito commitment makes it so."
+   ]
+  },
+  {
+   "num": 16,
+   "heading": "Intellectual property and acceptable access",
+   "clauses": [
+    "Platform software, design, branding and Vizito-owned material are protected by intellectual property law. You receive a limited, personal, non-exclusive, revocable right to use the Platform for its intended lawful purpose. Do not copy, reverse engineer, scrape, resell, interfere with or misuse the Platform except where law expressly permits."
+   ]
+  },
+  {
+   "num": 17,
+   "heading": "Availability and changes",
+   "clauses": [
+    "We may update, maintain, modify or temporarily suspend features for maintenance, security, legal compliance or operational reasons, and will use reasonable efforts to tell you about material planned interruptions where practicable. We do not guarantee uninterrupted or error-free availability. This does not exclude any obligation or remedy that law requires."
+   ]
+  },
+  {
+   "num": 18,
+   "heading": "Suspension and account closure",
+   "clauses": [
+    "18.1 We may restrict or suspend access where we reasonably suspect fraud, misuse, security risk, unlawful activity or material breach, or where required by law. Where practicable and lawful, we will give a reason and a route to seek review.",
+    "18.2 You may request closure at [ACCOUNT CLOSURE CHANNEL]. Closure does not cancel confirmed bookings, settle disputes or erase information that must be retained by law."
+   ]
+  },
+  {
+   "num": 19,
+   "heading": "Disclaimers and limitation of liability",
+   "clauses": [
+    "19.1 To the extent permitted by law, the Platform is provided as a technology service to facilitate discovery and connection. Except for a Verification Check or service Vizito expressly undertakes, Vizito does not guarantee the identity, accuracy, completeness, suitability, availability, quality or outcome of independent Provider services or third-party content.",
+    "19.2 Vizito is not responsible for the independent acts, omissions, professional judgments, negligence, misconduct, fraud or legal violations of a Provider or another user merely because that person is on the Platform.",
+    "19.3 [COUNSEL TO CONFIRM: Subject to clause 19.4, Vizito's total liability to you for claims arising from your use of the Platform is limited to [the fees you paid to Vizito in the 12 months before the claim / INR [AMOUNT]], whichever is [higher / lower].]",
+    "19.4 Nothing in these Patient Terms excludes or limits liability that cannot lawfully be excluded, including liability for Vizito's own fraud, wilful misconduct, breach of a nonexcludable duty, or any remedy or consumer right preserved by law."
+   ]
+  },
+  {
+   "num": 20,
+   "heading": "Indemnity by the Patient",
+   "clauses": [
+    "You agree to be responsible for losses and reasonable costs directly caused by your fraud, unlawful conduct, deliberate misrepresentation, infringement of another person's rights or material breach of these Patient Terms. You are not required to cover losses caused by Vizito's own breach, negligence or other conduct for which it is legally responsible."
+   ]
+  },
+  {
+   "num": 21,
+   "heading": "Grievances and support",
+   "clauses": [
+    "21.1 For account, booking, payment or Platform issues, contact [SUPPORT EMAIL / PHONE].",
+    "21.2 For formal grievances, contact the Grievance Officer: [NAME / DESIGNATION], [POSTAL ADDRESS], [EMAIL], [PHONE]. We will acknowledge complaints within [24 hours / 48 hours depending on applicable rule] and aim to resolve them within [15 days / one month, as applicable]. [COUNSEL TO CONFIRM TIMELINES UNDER THE IT RULES AND THE E-COMMERCE RULES.]",
+    "21.3 When reporting a Provider or user, include the profile name, booking ID, date, a description and supporting material. Do not include more health information than is reasonably necessary."
+   ]
+  },
+  {
+   "num": 22,
+   "heading": "Order of precedence",
+   "clauses": [
+    "If documents conflict, the following order applies, subject always to mandatory law: (1) feature-specific terms shown to you and accepted for that feature; (2) the Patient Profile Terms, for profile features only; (3) these Patient Terms. Privacy and data-protection matters are governed by the Privacy Policy and applicable law."
+   ]
+  },
+  {
+   "num": 23,
+   "heading": "General",
+   "clauses": [
+    "23.1 Changes. We may revise these Patient Terms for product, legal, security or operational reasons. The current version and effective date will be shown on the Platform. We will notify you of material changes and obtain fresh acceptance where law requires or where the change materially affects you.",
+    "23.2 Notices. We may send notices to your registered email, mobile number or in-app. You may send notices to the support and grievance contacts above.",
+    "23.3 Force majeure. Neither party is liable for delay or failure caused by events beyond its reasonable control, such as natural disaster, network or power failure, or government action. This does not excuse refund obligations that arise under law.",
+    "23.4 Assignment. Vizito may assign these Patient Terms to a successor or affiliate that takes over the Platform, with notice to you. You may not assign your account.",
+    "23.5 Entire agreement and severability. These Patient Terms, with the Companion Documents, are the entire agreement between you and Vizito about the Platform. If a provision is unenforceable, the rest continues to the extent lawful.",
+    "23.6 No partnership. These terms do not create a partnership, agency or employment relationship between Vizito and a Provider, or between Vizito and you.",
+    "23.7 Survival. Clauses on privacy, records, complaints, liability, indemnity and dispute resolution continue after account closure where their nature requires.",
+    "23.8 Governing law and forum. These Patient Terms are governed by the laws of India. Courts and consumer forums with jurisdiction under applicable law may hear disputes. Nothing here restricts a consumer from approaching a forum that has mandatory jurisdiction."
+   ]
+  }
+ ]
+}

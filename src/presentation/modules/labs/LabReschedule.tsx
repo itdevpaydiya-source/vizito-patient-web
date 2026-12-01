@@ -204,9 +204,11 @@ export default function LabReschedule({
         </button>
         <button
           className="bk-button bk-primary"
+          aria-busy={busy}
           disabled={!valid || busy || order.can_reschedule === false}
           onClick={save}
         >
+          {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
           {busy ? 'Moving…' : 'Confirm reschedule'}
         </button>
       </div>

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { addressAt, pinLookup, useSearchArea } from "../../../services/location";
 import { PhDialog } from "./ProfileUi";
 import { landmarkText } from "../../../utils/address";
+import { notifySuccess, notifyUndo } from "../../../utils/feedback";
 import {
   MapPin,
   Plus,
@@ -299,7 +300,7 @@ export default function AddressBook({
 
   const err = (k: string) =>
     errors[k] ? (
-      <p className="text-[11px] font-semibold text-rose-600 mt-1">
+      <p className="text-xs font-semibold text-rose-600 mt-1">
         {errors[k]}
       </p>
     ) : null;
@@ -328,7 +329,7 @@ export default function AddressBook({
               <p className="text-xs font-bold text-slate-800">
                 Pin this address on the map
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 At this address now? Tap “I’m here now”. Otherwise search, or
                 tap and drag the pin onto the door. The address found at the pin
                 can fill the form.
@@ -370,7 +371,7 @@ export default function AddressBook({
             </div>
             {form.kind === "OTHER" && (
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Name for this address
                 </label>
                 <input
@@ -387,7 +388,7 @@ export default function AddressBook({
             )}
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   House / flat no., building
                 </label>
                 <input
@@ -402,7 +403,7 @@ export default function AddressBook({
                 {err("line1")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Street / area
                 </label>
                 <input
@@ -417,7 +418,7 @@ export default function AddressBook({
                 {err("line2")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Landmark (optional)
                 </label>
                 <input
@@ -430,7 +431,7 @@ export default function AddressBook({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   PIN code
                 </label>
                 <input
@@ -456,10 +457,10 @@ export default function AddressBook({
                   }}
                   placeholder="6 digits"
                 />
-                {err("pincode") || (pinNote && <p className="text-[11px] text-slate-500 mt-1" role="status">{pinNote}</p>)}
+                {err("pincode") || (pinNote && <p className="text-xs text-slate-500 mt-1" role="status">{pinNote}</p>)}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   City
                 </label>
                 <input
@@ -474,7 +475,7 @@ export default function AddressBook({
                 {err("city")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   State
                 </label>
                 <div data-field="state">
@@ -493,7 +494,7 @@ export default function AddressBook({
                 {err("state")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Person to call on arrival
                 </label>
                 <input
@@ -518,7 +519,7 @@ export default function AddressBook({
                 {err("contactName")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Their mobile number
                 </label>
                 <input
@@ -568,10 +569,12 @@ export default function AddressBook({
                 Cancel
               </button>
               <button
+                aria-busy={busy}
                 disabled={busy}
                 onClick={save}
                 className="ph-btn ph-primary"
               >
+                {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
                 {busy ? "Saving…" : editId ? "Save changes" : "Save address"}
               </button>
             </div>
@@ -629,7 +632,7 @@ export default function AddressBook({
                       {a.label || KIND[k].label}
                     </span>
                     {a.isDefault && (
-                      <span className="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-100 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-black uppercase tracking-wider text-teal-700 bg-teal-100 px-2 py-0.5 rounded-full">
                         Default
                       </span>
                     )}
@@ -651,7 +654,7 @@ export default function AddressBook({
                     {a.pincode ? ` – ${a.pincode}` : ""}
                   </p>
                   {(a.contactName || a.contactPhone) && (
-                    <p className="text-[11px] text-slate-500 inline-flex items-center gap-1">
+                    <p className="text-xs text-slate-500 inline-flex items-center gap-1">
                       <Phone className="w-3 h-3" />{" "}
                       {[a.contactName, a.contactPhone]
                         .filter(Boolean)
@@ -659,7 +662,7 @@ export default function AddressBook({
                     </p>
                   )}
                   {(!a.city || !a.state) && (
-                    <p className="text-[11px] font-semibold text-amber-700">
+                    <p className="text-xs font-semibold text-amber-700">
                       City or state missing. Edit to complete this address.
                     </p>
                   )}
@@ -713,10 +716,28 @@ export default function AddressBook({
                         </button>
                         <button
                           onClick={async () => {
+                            const restoreInput: AddressInput = {
+                              address_type: k,
+                              label: a.label || KIND[k].label,
+                              address_line_1: a.addressLine1 || "",
+                              address_line_2: a.addressLine2 || undefined,
+                              landmark: a.landmark || undefined,
+                              pincode: a.pincode || "",
+                              city: a.city || "",
+                              state: a.state || "",
+                              contact_name: a.contactName || undefined,
+                              contact_phone: a.contactPhone || undefined,
+                              is_default: a.isDefault,
+                              ...(a.pin ? { latitude: a.pin.lat, longitude: a.pin.lng } : {}),
+                            };
                             try {
                               await deleteAddressApi(a.addressId);
                               await onChanged();
-                              toast("Address deleted.");
+                              notifyUndo("Address deleted.", async () => {
+                                await saveAddressApi(restoreInput);
+                                await onChanged();
+                                notifySuccess("Address restored.");
+                              });
                             } catch {
                               (toastError || toast)("Could not delete the address.");
                             } finally {

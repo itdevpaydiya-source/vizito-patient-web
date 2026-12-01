@@ -184,7 +184,7 @@ export default function BookingDetailsContent({ booking: b, hideActions, onResch
     <div className="bk-detail-type"><KindIcon booking={b}/><h3>{({Doctor:'Doctor appointment', 'Lab Test':'Lab test booking','Home Care':'Home care visit',Hospital:'Hospital appointment',Pharmacy:'Pharmacy order',Equipment:'Equipment rental'})[type]}</h3><Status booking={b}/></div>
     <div className="bk-provider-block"><ProviderImage category={type==='Equipment'?b.rental?.category:undefined} url={image} name={name} type={({Doctor:'doctor','Lab Test':'lab','Home Care':'homecare',Hospital:'hospital',Pharmacy:'pharmacy',Equipment:'equipment'} as Record<string,ProviderImageType>)[type]}/><div><h3>{name}</h3>
       {doctor && provider?.doctor?.speciality && <p>{provider.doctor.speciality}</p>}
-      {doctor && provider?.doctor?.rating != null && <p className="bk-rating"><Star fill="#ff6a00" stroke="#ff6a00"/>{Number(provider.doctor.rating).toFixed(1)}{provider.doctor.review_count != null && ` (${provider.doctor.review_count} reviews)`}</p>}
+      {doctor && provider?.doctor?.rating != null && <p className="bk-rating"><Star fill="var(--vz-cta)" stroke="var(--vz-cta)"/>{Number(provider.doctor.rating).toFixed(1)}{provider.doctor.review_count != null && ` (${provider.doctor.review_count} reviews)`}</p>}
       {hospital && b.business?.type && <p>{b.business.type}</p>}
       {b.labOrder && provider?.nabl?.current && <span className="bk-accredited"><ShieldCheck/>NABL accredited</span>}
       {pharmacy && b.pharmacy?.status === 'COMPLETED' && <span className="bk-accredited"><ShieldCheck/>Order delivered</span>}

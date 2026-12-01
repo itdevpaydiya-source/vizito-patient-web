@@ -1,0 +1,395 @@
+/* ==========================================================================
+   Batch 2 Polish Layer — Find Doctors, Hospitals, My Bookings & Dialogs
+   ========================================================================== */
+
+/* 1. Find Doctors & Doctor Booking (.dj*) */
+.dj {
+  max-width: var(--vz-max-width, 1200px);
+  margin-inline: auto;
+}
+
+.dj h1 {
+  font-size: var(--vz-text-title, 1.5rem) !important;
+  line-height: 1.3 !important;
+  font-weight: 600 !important;
+}
+
+.dj h2 {
+  font-size: var(--vz-text-section, 1.125rem) !important;
+  font-weight: 600 !important;
+}
+
+.dj p,
+.dj li,
+.dj-review p,
+.dj-clinic {
+  font-size: max(14px, 0.875rem) !important;
+  line-height: 1.55 !important;
+}
+
+.dj small,
+.dj-breadcrumb,
+.dj-specialties button,
+.dj-profile-tabs button,
+.dj-inline-dates small,
+.dj-inline-dates strong,
+.dj-inline-dates span,
+.dj-fees dd,
+.dj-chips > span,
+.dj-expertise span,
+.dj-card-next small,
+.dj-quick-facts span,
+.dj-day-modes,
+.dj-fees dt,
+.dj-review-facts dt,
+.ds-place p,
+.ds-price small,
+.ds-ist,
+.ds-times-panel > header > span,
+.ds-slots small,
+.ds-date-strip small,
+.ds-date-strip span {
+  font-size: max(12px, 0.75rem) !important;
+  line-height: 1.45 !important;
+}
+
+.dj-identity.large h1 {
+  font-size: var(--vz-text-title, 1.5rem) !important;
+  font-weight: 600 !important;
+  margin: 0 0 4px;
+}
+
+.dj .dj-primary,
+.hj .hj-primary,
+.bko-new,
+.booking-button.primary,
+.bk-button.bk-solid-blue {
+  background: var(--vz-cta) !important;
+  border-color: var(--vz-cta) !important;
+  color: var(--vz-on-brand) !important;
+  min-height: var(--vz-target) !important;
+  border-radius: var(--vz-radius-control) !important;
+  font-size: var(--vz-text-label) !important;
+  font-weight: 600 !important;
+}
+
+.dj .dj-primary:hover:not(:disabled),
+.hj .hj-primary:hover:not(:disabled),
+.bko-new:hover:not(:disabled),
+.booking-button.primary:hover:not(:disabled),
+.bk-button.bk-solid-blue:hover:not(:disabled) {
+  background: var(--vz-cta-hover) !important;
+  border-color: var(--vz-cta-hover) !important;
+}
+
+.dj button,
+.dj a,
+.hj button,
+.hj a,
+.ds-picker button,
+.bko-status button,
+.bko-services button,
+.bko-filter,
+.bko-details,
+.bko-footer a,
+.booking-mobile-back,
+.booking-tabs button,
+.booking-button,
+.lab-detail-heading > button,
+.bk-button {
+  min-height: var(--vz-target, 44px) !important;
+}
+
+.dj-tools button,
+.dj-card footer button[aria-pressed],
+.hj-card-actions > button[aria-pressed],
+.hj-doctor-drawer > header button,
+.hj-calendar > header button,
+.dj-profile-actions button[aria-pressed] {
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+.dj-card,
+.dj-panel,
+.dj-book,
+.dj-book-panel,
+.dj-final-card,
+.hj-card,
+.hj-panel,
+.hj-book,
+.hj-doctor,
+.hb-hospital,
+.hb-panel,
+.hb-summary,
+.ds-summary,
+.ds-dates-panel,
+.ds-times-panel,
+.bko-row,
+.bko-workspace {
+  border-radius: var(--vz-radius-card) !important;
+  border-color: var(--vz-border) !important;
+}
+
+/* Doctor Profile v2 replaced inner <main> with .dj-profile-main */
+.dj-profile-v2 > .dj-profile-main,
+.dj-confirm-grid > .dj-confirm-main {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.dj-book-actions,
+.hj-book-actions {
+  position: sticky !important;
+  bottom: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(8px);
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom)) !important;
+  border-top: 1px solid var(--vz-border) !important;
+}
+
+/* Slot picker contrast + mobile readability (3 cols instead of cramped 4) */
+.ds-slots button[aria-pressed="true"],
+.hj-slots button[aria-pressed="true"],
+.dj-inline-slots button[aria-pressed="true"] {
+  background: var(--vz-cta) !important;
+  border-color: var(--vz-cta) !important;
+  color: var(--vz-on-brand) !important;
+}
+
+.ds-date-strip > button[aria-pressed="true"],
+.dj-inline-dates button[aria-pressed="true"] {
+  border-color: var(--vz-cta) !important;
+  background: var(--vz-cta-soft) !important;
+  box-shadow: 0 0 0 1px var(--vz-cta) !important;
+}
+
+@media (max-width: 639px) {
+  .ds-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .ds-slots button {
+    font-size: 13px !important;
+    min-height: 46px !important;
+    padding: 8px 4px !important;
+  }
+  .dj-stepper,
+  .hj-stepper {
+    padding: 12px 8px !important;
+  }
+  .dj-stepper li,
+  .hj-stepper li {
+    font-size: 12px !important;
+  }
+}
+
+/* 2. Hospitals & Clinics (.hj*, .hb*) */
+.hj {
+  max-width: var(--vz-max-width, 1200px) !important;
+  margin-inline: auto;
+}
+
+.hj h1,
+.hb-booking > h1 {
+  font-size: var(--vz-text-title, 1.5rem) !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+}
+
+.hj-hero-location .themed-select,
+.hj-hero-location .sl-chip {
+  background: var(--vz-surface) !important;
+  color: var(--vz-ink) !important;
+  border-color: var(--vz-border-strong) !important;
+}
+
+.hj small,
+.hj-breadcrumb,
+.hj-hero aside p,
+.hj-specialties button,
+.hj-tabs button,
+.hj-muted,
+.hj-meta,
+.hj-chips > span,
+.hj-facilities span,
+.hj-popular b,
+.hj-popular span,
+.hj-hours > div,
+.hj-calendar-legend,
+.hb-readonly-facts dt,
+.hb-review-facts dt,
+.hb-doctor-identity p,
+.hb-verified,
+.hb-next small,
+.hb-fee small,
+.hb-hours p,
+.hb-hours strong {
+  font-size: max(12px, 0.75rem) !important;
+  line-height: 1.45 !important;
+}
+
+.hj-tabs button,
+.hj-profile-actions button[aria-pressed],
+.booking-mobile-back,
+.lab-detail-heading > button,
+.doctor-booking-id button,
+.appointment-more-button,
+.lab-order-groups button[aria-expanded],
+.bko-heading nav a,
+.dj-breadcrumb a,
+.dj-breadcrumb button,
+.hj-breadcrumb a,
+.hj-breadcrumb button {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex;
+  align-items: center;
+}
+
+.hj-doctor-drawer {
+  border-radius: 20px 0 0 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hj-doctor-drawer {
+    animation: vz-drawer-in var(--vz-dur-slow, 300ms) var(--vz-ease-out);
+  }
+}
+
+/* 3. My Bookings & Appointments (.bko*, .booking-*, .bk-*) */
+.bookings-clean,
+.booking-reference-page {
+  max-width: var(--vz-max-width, 1200px);
+  margin-inline: auto;
+}
+
+.bko-heading h1,
+.booking-page-heading h1 {
+  font-size: var(--vz-text-title, 1.5rem) !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+}
+
+.bko-status button,
+.bko-services button {
+  min-height: 44px !important;
+  font-size: 13px !important;
+}
+
+.bko-status button[aria-pressed="true"],
+.booking-tabs button[aria-pressed="true"] {
+  color: var(--vz-cta) !important;
+}
+
+.bko-status button[aria-pressed="true"]::after,
+.booking-tabs button[aria-pressed="true"]::after {
+  background: var(--vz-cta) !important;
+}
+
+.bko-heading nav,
+.bko-heading nav a,
+.bko-filter,
+.bko-status span,
+.bko-services span,
+.bko-kind,
+.bko-reference,
+.bko-status-label,
+.bko-footer small,
+.booking-eyebrow,
+.booking-pill {
+  font-size: max(12px, 0.75rem) !important;
+  line-height: 1.4 !important;
+}
+
+.bko-row p,
+.bko-place,
+.bko-row-time,
+.booking-card p {
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
+
+.bko-status,
+.bko-services,
+.booking-tabs {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639px) {
+  .bko-heading {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .bko-new {
+    position: static !important;
+    width: 100%;
+    justify-content: center;
+  }
+  .bko-row {
+    padding: 16px !important;
+  }
+  .bko-details {
+    width: 100%;
+    justify-content: center !important;
+  }
+}
+
+main.vz-main .hb-confirm-grid .hb-confirm-main {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  main.vz-main :is(.dj-book-actions, .hj-book-actions) {
+    position: static;
+    box-shadow: none;
+    background: transparent;
+    border-top: 1px solid var(--vz-border-soft);
+    margin-top: 20px;
+    padding: 16px 0 0;
+  }
+}
+
+@media (max-width: 767px) {
+  main.vz-main :is(.dj-book, .hb-booking) {
+    padding-bottom: 108px;
+  }
+}
+
+/* Enforce 12px type floor and 44px row CTA inside MyBookings overview across viewports */
+main.vz-main .bookings-clean :is(
+  .bko-heading nav,
+  .bko-list-heading > span,
+  .bko-day > h3,
+  .bko-kind,
+  .bko-row-main p,
+  .bko-reference,
+  .bko-row-time strong,
+  .bko-row-time > span,
+  .bko-status-label,
+  .bko-details,
+  .bko-services button,
+  .bko-services button > span,
+  .bko-status button > span,
+  .bko-new,
+  .bko-more,
+  .bko-footer > a,
+  .bko-footer small,
+  .bko-active-filters,
+  .bko-inline-state
+) {
+  font-size: var(--vz-text-small) !important;
+}
+
+main.vz-main .bookings-clean .bko-details {
+  min-height: 44px;
+}

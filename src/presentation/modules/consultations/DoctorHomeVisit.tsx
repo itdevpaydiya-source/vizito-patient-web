@@ -178,7 +178,7 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
     {step===0&&<div className="ds-selected"><CalendarDays/><span><strong>{time?`Selected: ${dayChip(date,{weekday:'short',day:'numeric',month:'short'})} · ${timeLabel(time)} · Home visit`:'No time selected'}</strong>{!time&&<small>Choose an arrival time to continue.</small>}</span></div>}
     <button disabled={busy} onClick={()=>{setError('');if(step===0)onBack();else goStep(step-1);}}>Back</button>
     {step<2?<button className="dj-primary" disabled={step===0&&(!time||loadingDays&&!day?.times)} onClick={next}>Continue <ArrowRight/></button>
-     :<button className="dj-primary" disabled={busy} onClick={()=>void send()}>{busy?(pay==='UPI'?'Processing…':'Sending request…'):pay==='UPI'?`Pay ${rupees(offer.fee)} & send request`:'Send home visit request'}{!busy&&<ShieldCheck/>}</button>}
+     :<button className="dj-primary" aria-busy={busy} disabled={busy} onClick={()=>void send()}>{busy&&<span className="vz-btn__spinner" aria-hidden="true"/>}{busy?(pay==='UPI'?'Processing…':'Sending request…'):pay==='UPI'?`Pay ${rupees(offer.fee)} & send request`:'Send home visit request'}{!busy&&<ShieldCheck/>}</button>}
    </footer>
   </section>
  </div>;

@@ -372,6 +372,9 @@ export interface PatientPrescription {
   pharmacy_name?: string | null;
   pharmacy_address?: string | null;
   pharmacy_phone?: string | null;
+  /** 6-digit code the patient gives at the pharmacy counter (finalized prescriptions only). */
+  pickup_code?: string | null;
+  verify_code?: string | null;
   doctor: PrescriptionDoctor | null;
   vitals?: {
     bp?: string | null;
@@ -424,6 +427,8 @@ export const toPatientPrescription = (p: any): PatientPrescription => ({
     pharmacy_name: p.pharmacy_name ?? p.pharmacy?.business_name ?? p.pharmacy?.name ?? p.pharmacy_details?.business_name ?? p.pharmacy_details?.name ?? null,
     pharmacy_address: (p.pharmacy_address ?? p.pharmacy?.address ?? p.pharmacy_details?.address)?.replace(/\bNear\s+Near\b/gi, 'Near') ?? null,
     pharmacy_phone: p.pharmacy_phone ?? p.pharmacy?.phone ?? p.pharmacy_details?.phone ?? null,
+    pickup_code: p.pickup_code ?? null,
+    verify_code: p.verify_code ?? null,
     doctor: p.doctor ? {
       name: p.doctor.name ?? null,
       qualification: p.doctor.qualification ?? null,

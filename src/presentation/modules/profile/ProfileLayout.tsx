@@ -44,6 +44,7 @@ import AddressBook from "./AddressBook";
 import ProfilePhoto from "./ProfilePhoto";
 import { PhDialog, showValue } from "./ProfileUi";
 import "./profileHelp.css";
+import TermsPoliciesList from "../../components/legal/TermsPoliciesList";
 export default function ProfileLayout() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -396,7 +397,7 @@ export default function ProfileLayout() {
                 </button>
                 <button
                   className="ph-link"
-                  style={{ color: "#e32a43" }}
+                  style={{ color: "var(--vz-status-danger-text)" }}
                   onClick={() => edit("delete")}
                 >
                   Delete account <span style={{ float: "right" }}>›</span>
@@ -404,6 +405,15 @@ export default function ProfileLayout() {
               </div>
             </section>
           </div>
+          <section className="ph-card" aria-label="Terms and policies">
+            <div className="ph-card-header ph-title">
+              <ShieldCheck />
+              <h2>Terms & policies</h2>
+            </div>
+            <div className="ph-security">
+              <TermsPoliciesList />
+            </div>
+          </section>
           <div className="ph-row">
             <Link className="ph-link" to="/family-profiles">
               Manage family members

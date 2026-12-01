@@ -40,6 +40,8 @@ import {
 } from '../../../services/authHelper';
 import './AuthV2.css';
 import { suggestEmailFix } from '../../../utils/emailTypo';
+import TermsDialog from '../../components/legal/TermsDialog';
+import { PATIENT_TERMS, PATIENT_PROFILE_TERMS, signupAcceptances, type LegalDoc } from '../../../legal';
 
 interface AuthModuleProps {
   onLoginSuccess: (user: any) => void;
@@ -226,6 +228,7 @@ export default function AuthModule({
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [regAgreedTerms, setRegAgreedTerms] = useState(false);
+  const [termsDoc, setTermsDoc] = useState<LegalDoc | null>(null);
   // Sign-up runs in 3 short steps: 1 mobile/email, 2 code, 3 about you (each fits one screen).
   const [regStep, setRegStep] = useState<1 | 2 | 3>(1);
   const [regChannel, setRegChannel] = useState<'mobile' | 'email'>('mobile');
@@ -479,7 +482,7 @@ export default function AuthModule({
     regErrors.contact = 'Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.';
   else if (regChannel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(regContactClean))
     regErrors.contact = 'Enter a valid email address, like name@gmail.com.';
-  if (!regAgreedTerms) regErrors.terms = 'Accept the Terms of Service and Privacy Policy to continue.';
+  if (!regAgreedTerms) regErrors.terms = 'Agree to the Patient Terms and Patient Profile Terms to continue.';
   // Same rule as the server: letters, spaces, dots, apostrophes and hyphens only (TC-04, TC-06).
   if (regFullName.trim().length < 2) regErrors.name = 'Enter your full name.';
   else if (!/^[A-Za-z][A-Za-z .'-]*$/.test(regFullName.trim())) regErrors.name = 'Use letters only (spaces, dots and hyphens are fine).';
@@ -583,6 +586,7 @@ export default function AuthModule({
         registration_token: regToken,
         date_of_birth: regDob,
         gender: regGender,
+        accepted_terms: signupAcceptances(),
       });
       const token = regRes?.token || regRes?.access_token || regRes?.data?.access_token;
       const loginRes = token ? null : await loginPatientApi(phone ? { phone, password: regPassword } : { email, password: regPassword });
@@ -1455,11 +1459,13 @@ export default function AuthModule({
                     <label className="auth-v2-check-label">
                       <input id="reg-terms" type="checkbox" checked={regAgreedTerms} onChange={(e) => setRegAgreedTerms(e.target.checked)} />
                       <span>
-                        I agree to Vizito's <span className="auth-v2-link">Terms of Service</span> and{' '}
-                        <span className="auth-v2-link">Privacy Policy</span>.
+                        I agree to Vizito's{' '}
+                        <button type="button" className="auth-v2-link" onClick={(e) => { e.preventDefault(); setTermsDoc(PATIENT_TERMS); }}>Patient Terms</button> and{' '}
+                        <button type="button" className="auth-v2-link" onClick={(e) => { e.preventDefault(); setTermsDoc(PATIENT_PROFILE_TERMS); }}>Patient Profile Terms</button>.
                       </span>
                     </label>
                   </div>
+                  {termsDoc && <TermsDialog doc={termsDoc} onClose={() => setTermsDoc(null)} onAccept={() => { setRegAgreedTerms(true); setTermsDoc(null); }} />}
                   {regErr('terms') && <p className="auth-v2-field-error" role="alert">{regErr('terms')}</p>}
 
                   <button type="submit" disabled={busy} className="auth-v2-btn-primary">

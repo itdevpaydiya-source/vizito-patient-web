@@ -5,6 +5,7 @@ import {
   FileText, LifeBuoy, Lock, MapPin, Phone, RotateCcw, ShieldCheck, ShoppingBag, Store, Truck, User, XCircle,
 } from 'lucide-react';
 import MediaImage from '../../components/MediaImage';
+import { notifySuccess } from '../../../utils/feedback';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import {
   cancelOrderApi, getMyOrderApi, getPharmacyRequestsApi, type PatientOrderV2,
@@ -172,6 +173,7 @@ export default function PharmacyOrderDetailV2() {
     try {
       await navigator.clipboard.writeText(order.id);
       setCopied(true);
+      notifySuccess('Order ID copied');
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setActionError('The order ID could not be copied. Select and copy it instead.');
@@ -591,7 +593,8 @@ export default function PharmacyOrderDetailV2() {
           onClose={() => { if (!cancelBusy) setCancelOpen(false); }}
           footer={<div className="ph2-dialog-actions">
             <button type="button" className="ph2-btn ph2-btn--ghost" autoFocus disabled={cancelBusy} onClick={() => setCancelOpen(false)}>Keep order</button>
-            <button type="button" className="ph2-btn ph2-btn--danger" disabled={cancelBusy} onClick={() => void cancelOrder()}>
+            <button type="button" className="ph2-btn ph2-btn--danger" aria-busy={cancelBusy} disabled={cancelBusy} onClick={() => void cancelOrder()}>
+              {cancelBusy && <span className="vz-btn__spinner" aria-hidden="true" />}
               {cancelBusy ? 'Cancelling...' : 'Cancel order'}
             </button>
           </div>}

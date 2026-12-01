@@ -318,15 +318,15 @@ export default function HomeCareInvoiceModal({
           </div>
 
           {/* Line Items */}
-          <div className="rounded-2xl border border-white/90 bg-white/75 backdrop-blur p-4 shadow-sm overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs overflow-x-auto">
+            <table className="vz-data-table w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-teal-200/70 bg-[#d0f2ef]/50 text-[11px] font-bold uppercase text-[#23384d]">
-                  <th scope="col" className="py-2 px-2">Description</th>
-                  {showSac && <th scope="col" className="py-2 px-2">SAC</th>}
-                  <th scope="col" className="py-2 px-2 text-center">Qty</th>
-                  <th scope="col" className="py-2 px-2 text-right">Rate</th>
-                  <th scope="col" className="py-2 px-2 text-right">Amount</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+                  <th scope="col" className="py-2.5 px-3">Description</th>
+                  {showSac && <th scope="col" className="py-2.5 px-3">SAC</th>}
+                  <th scope="col" className="py-2.5 px-3 text-center">Qty</th>
+                  <th scope="col" className="py-2.5 px-3 text-right">Rate</th>
+                  <th scope="col" className="py-2.5 px-3 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-teal-100">
