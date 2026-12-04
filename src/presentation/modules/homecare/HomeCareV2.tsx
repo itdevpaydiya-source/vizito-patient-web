@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Activity, ArrowLeft, ArrowRight, BadgeCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight,
+  Activity, AlertCircle, ArrowLeft, ArrowRight, BadgeCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight,
   Clock, Copy, FileText, FlaskConical, HeartHandshake, Home, Info, MapPin, Minus, Phone, Plus, RotateCcw, ShieldCheck,
   Stethoscope, Syringe, Trash2, Upload, User, UserCheck, Wallet, X, Building2,
 } from 'lucide-react';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
 import {
-  hcBookApi, hcCancelApi, hcCatalogueApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
-  type HcCategory, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
+  hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
+  type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
 } from '../../../services/homecareHelper';
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
 import { getFamilyMembersApi, getMyUserId, type PatientFamilyMember } from '../../../services/familyHelper';
 import { useFamilyBookingSelection } from '../family/BookingForChip';
 import { useSearchArea } from '../../../services/location';
-import { labError } from '../../../services/labHelper';
+import { labError, myHomeVisitsApi, type MyHomeVisit } from '../../../services/labHelper';
+import { homeVisitView } from '../consultations/homeVisitStatus';
 import { PAYMENTS_SIMULATED, refundText, TestPaymentNote } from '../../../config/payments';
 import { recordsApi, type DocumentRecord } from '../records/recordsApi';
 import LocationBar from '../../components/location/LocationBar';
@@ -23,20 +24,21 @@ import BookingDialog from '../bookings/BookingDialog';
 import LongTermEnquiryModal from './components/LongTermEnquiryModal';
 import { CareActionsChip } from './HomeCareCare';
 import {
-  addOrderToCalendar, agenciesForPackage, buildPackages, dateLong, dateTiny, dayChips, durationText, endTime,
-  earliestDate, findPackage, fullAddress, initialsOf, isoAdd, money, monthYear, packageKeyOf, perLabel, personYears,
-  professionalRole, serviceForAgency, slotGroups, statusText, time12, VISIT_STATUS_LABEL,
+  addOrderToCalendar, agenciesForPackage, agencyCountOfPackage, buildPackages, dateLong, dateTiny, dayChips,
+  durationText, earliestDate, earliestKeyOf, endTime, fullAddress, initialsOf, isoAdd, money, monthYear,
+  otherAgenciesForCategory, packageKeyOf, perLabel, personYears, professionalRole, resolveExplicitSelection,
+  slotGroups, statusText, time12, VISIT_STATUS_LABEL,
   type HcPackage,
 } from './homeCareV2Data';
 import './HomeCareV2.css';
-import LiveVisitBanner from './LiveVisitBanner';
+import TodayVisits from './TodayVisits';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../../../components/ui/accordion';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { Sheet, SheetContent } from '../../../components/ui/sheet';
-import { isIndividualProvider } from './homeCareProviderLabel';
+import { providerLabel } from './homeCareProviderLabel';
 
 const TABS = ['nursing', 'physio', 'caregiver'] as const;
-type Tab = typeof TABS[number];
+export type Tab = typeof TABS[number];
 
 const CATEGORY_OF: Record<Tab, HcCategory> = { nursing: 'NURSING', physio: 'PHYSIOTHERAPY', caregiver: 'CAREGIVER' };
 
@@ -71,7 +73,7 @@ const SELF_NAME = (() => {
   try { const u = JSON.parse(localStorage.getItem('vizito_user') || '{}'); return u?.fullName || u?.full_name || 'You'; } catch { return 'You'; }
 })();
 
-interface Draft {
+export interface Draft {
   who: string;
   reason: string;
   condition: string;
@@ -114,6 +116,8 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
   const [savedAddresses, setSavedAddresses] = useState<PatientAddress[]>([]);
   const [family, setFamily] = useState<PatientFamilyMember[]>([]);
   const [familyError, setFamilyError] = useState('');
+  const [deepLinkCoverage, setDeepLinkCoverage] = useState<{ id: string; data: HcCoverage } | null>(null);
+  const [slotNotice, setSlotNotice] = useState('');
   const prefillApplied = useRef(false);
 
   // Old "long-term care" links (?track=longterm) land on the long-term enquiry page.
@@ -162,7 +166,7 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
 
   useFamilyBookingSelection(family, useCallback((value: string) => setDraft(cur => ({ ...cur, who: value })), []), '');
 
-  const activeStep: 'home' | 'service' | 'agency' | 'schedule' | 'when' | 'review' | 'confirmed' =
+  const activeStep: 'home' | 'service' | 'agency' | 'schedule' | 'review' | 'confirmed' =
     orderId ? 'confirmed'
       : !tab ? 'home'
         : step === 'when' ? 'schedule'
@@ -182,23 +186,28 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
     return () => { alive = false; };
   }, [pin, hasPin, area?.lat, area?.lng, retry]);
 
-  const packages = useMemo(() => buildPackages(services || [], category), [services, category]);
-  const pkg = useMemo(() => {
-    if (!packageKey) return activeStep === 'service' ? packages[0] || null : null;
-    // Only accept a package that belongs to the care type in the URL, so a stale deep link can't
-    // mix a nursing package into the physiotherapy flow.
-    const scoped = category ? (services || []).filter(s => s.category === category) : (services || []);
-    return findPackage(scoped, packageKey);
-  }, [services, packageKey, packages, activeStep, category]);
+  // If a deep-linked ?agency= doesn't serve this PIN/category, look up its coverage name so we can warn explicitly.
+  const deepLinkUnavailable = Boolean(
+    agencyId && category && services !== null && !services.some(s => s.category === category && s.agency.id === agencyId),
+  );
+  useEffect(() => {
+    if (!agencyId || !deepLinkUnavailable) return;
+    let alive = true;
+    hcCoverageApi(agencyId)
+      .then(data => { if (alive) setDeepLinkCoverage({ id: agencyId, data }); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [agencyId, deepLinkUnavailable]);
+  const resolvedDeepLinkCoverage = agencyId && deepLinkUnavailable && deepLinkCoverage?.id === agencyId ? deepLinkCoverage.data : null;
 
-  const selectedService = useMemo(() => {
-    if (!pkg) return null;
-    if (serviceId) {
-      const found = pkg.services.find(s => s.id === serviceId);
-      if (found) return found;
-    }
-    return serviceForAgency(pkg, agencyId);
-  }, [pkg, serviceId, agencyId]);
+  const { pkg, service: selectedService } = useMemo(() => {
+    if (!services) return { pkg: null, service: null };
+    return resolveExplicitSelection(services, category, packageKey, agencyId, serviceId);
+  }, [services, category, packageKey, agencyId, serviceId]);
+
+  const isRebook = Boolean(
+    prefill && selectedService && prefill.agency_id === selectedService.agency.id && prefill.service_name === selectedService.name,
+  );
 
   // A rebook ("Book again") opens the schedule with the original service and preferences.
   useEffect(() => {
@@ -231,13 +240,55 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
     if (!keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  const openService = (nextTab: Tab) => go({ tab: nextTab, step: null, package: null, agency: null, service: null, order: null });
+  const openService = (nextTab: Tab) => {
+    setSlotNotice('');
+    go({ tab: nextTab, step: null, package: null, agency: null, service: null, order: null });
+  };
   const openQuote = () => go({ tab: 'long-term', step: null, package: null, agency: null, service: null, order: null });
 
   const openDoctor = () => go({ tab: 'doctor', step: null, package: null, agency: null, service: null, order: null });
-  const toService = () => go({ step: null });
+  const toService = () => { setSlotNotice(''); go({ step: null, agency: null, service: null }); };
+  const toAgency = () => go({ step: 'agency' });
 
-  const pageStage = activeStep === 'review' && !reviewReady ? 'schedule' : activeStep;
+  const handleSelectAgency = (nextAgencyId: string, nextServiceId: string, nextPkgKey: string) => {
+    const nextSvc = (services || []).find(s => s.id === nextServiceId && s.agency.id === nextAgencyId);
+    if (nextSvc) {
+      const nextMinDate = earliestDate(nextSvc);
+      if (draft.date < nextMinDate) {
+        setSlotNotice(`Start date moved to ${dateTiny(nextMinDate)} to match ${nextSvc.agency.name}'s earliest availability.`);
+      } else if (draft.time && !slotGroups(nextSvc, draft.date).some(g => g.slots.includes(draft.time))) {
+        setSlotNotice(`Time adjusted to match ${nextSvc.agency.name}'s available slots.`);
+      } else {
+        setSlotNotice('');
+      }
+    } else {
+      setSlotNotice('');
+    }
+    go({ step: 'schedule', package: nextPkgKey, agency: nextAgencyId, service: nextServiceId, order: null });
+  };
+
+  const resolveStage = (): 'home' | 'service' | 'agency' | 'schedule' | 'review' | 'confirmed' => {
+    if (activeStep === 'confirmed' && orderId) return 'confirmed';
+    if (!tab || activeStep === 'home') return 'home';
+    if (activeStep === 'service') return 'service';
+    if (services === null) return activeStep; // waiting on PIN or catalogue fetch; handled cleanly below
+    if (activeStep === 'review') {
+      if (!pkg) return 'service';
+      if (!selectedService) return 'agency';
+      return reviewReady ? 'review' : 'schedule';
+    }
+    if (activeStep === 'schedule') {
+      if (!pkg) return 'service';
+      if (!selectedService) return 'agency';
+      return 'schedule';
+    }
+    if (activeStep === 'agency') {
+      return pkg ? 'agency' : 'service';
+    }
+    return 'service';
+  };
+  const pageStage = resolveStage();
+
   const landing = (
     <>
       <LandingPage onService={openService} onDoctor={openDoctor} onLab={() => navigate('/lab-tests?visit=HOME')} onQuote={openQuote} />
@@ -261,18 +312,23 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
       <LocationRow pin={pin} onPin={setPin} />
       <ServiceStep
         tab={tab}
-        services={services || []}
+        pin={pin}
+        services={services}
         agencyId={agencyId}
         serviceId={serviceId}
+        packageKey={packageKey}
+        deepLinkCoverage={resolvedDeepLinkCoverage}
         loading={loading}
         error={error}
         hasPin={hasPin}
         onRetry={() => setRetry(n => n + 1)}
         onTab={openService}
         onDoctor={openDoctor}
-        onPick={(agency, service) => go({ agency, service }, true, true)}
-        onCompare={s => go({ step: 'agency', package: packageKeyOf(s), agency: s.agency.id, service: s.id })}
-        onContinue={s => go({ step: 'schedule', package: packageKeyOf(s), agency: s.agency.id, service: s.id, order: null })}
+        onPickPackage={key => go({ package: key }, true, true)}
+        onPickDirectService={(agency, service) => go({ agency, service }, true, true)}
+        onClearAgency={() => go({ agency: null, service: null }, true, true)}
+        onChooseAgency={pkgKey => go({ step: 'agency', package: pkgKey, agency: null, service: null, order: null })}
+        onContinueDirect={s => go({ step: 'schedule', package: packageKeyOf(s), agency: s.agency.id, service: s.id, order: null })}
         onQuote={openQuote}
       />
       
@@ -281,17 +337,42 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
 
   if (pageStage === 'service') return serviceStep;
 
+  if ((pageStage === 'agency' || pageStage === 'schedule' || pageStage === 'review') && services === null) {
+    const stepNo = pageStage === 'agency' ? 2 : pageStage === 'schedule' ? 3 : 4;
+    const copy = CATEGORY_COPY[tab];
+    return (
+      <div className="hc2">
+        <LocationRow pin={pin} onPin={setPin} />
+        <Crumbs items={[{ label: copy.short, to: `/home-care?tab=${tab}` }, { label: CARE_STEPS[stepNo - 1] }]} />
+        <StepBar current={stepNo} />
+        {loading && <div className="hc2-card hc2-state" role="status">Loading {copy.short.toLowerCase()} near you…</div>}
+        {!loading && error && <div className="hc2-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></div>}
+        {!loading && !error && !hasPin && (
+          <div className="hc2-card hc2-empty">
+            <MapPin />
+            <h3>Set your location to continue</h3>
+            <p>Enter your 6-digit home PIN above to load agencies and packages for your area.</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (pageStage === 'agency' && pkg) {
     return (
       <>
-        {serviceStep}
-        <CompareSheet
+        <LocationRow pin={pin} onPin={setPin} />
+        <AgencyStep
+          tab={tab}
+          pin={pin}
           pkg={pkg}
+          services={services || []}
+          selectedAgencyId={agencyId}
           loading={loading}
           error={error}
           onRetry={() => setRetry(n => n + 1)}
-          onClose={toService}
-          onSelect={(agency, service) => go({ step: null, agency, service })}
+          onBack={toService}
+          onSelect={(agency, service, nextPkgKey) => handleSelectAgency(agency, service, nextPkgKey || pkg.key)}
           onQuote={openQuote}
         />
       </>
@@ -312,7 +393,12 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
             family={family}
             familyError={familyError}
             savedAddresses={savedAddresses}
-            onBack={toService}
+            isRebook={isRebook}
+            slotNotice={slotNotice}
+            onClearSlotNotice={() => setSlotNotice('')}
+            onBack={toAgency}
+            onChangeAgency={toAgency}
+            onChangePackage={toService}
             onContinue={() => go({ step: 'review' })}
           />
         ) : (
@@ -324,7 +410,7 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
             family={family}
             total={total}
             referralId={referral?.id}
-            onEdit={target => go({ step: target === 'service' || target === 'agency' ? null : 'schedule' })}
+            onEdit={target => go({ step: target === 'agency' ? 'agency' : target === 'service' ? null : 'schedule', ...(target === 'service' ? { agency: null, service: null } : {}) })}
             onBack={() => go({ step: 'schedule' })}
             onBooked={order => go({ tab, step: 'confirmed', order: order.id, package: null, agency: null, service: null })}
           />
@@ -384,7 +470,7 @@ function Hero({ compact = false, title, eyebrow, text, children }: { compact?: b
   );
 }
 
-const CARE_STEPS = ['Service', 'Details', 'Review & pay', 'Confirmed'];
+const CARE_STEPS = ['Service', 'Agency', 'Details', 'Review & pay', 'Confirmed'];
 
 export function StepBar({ current, steps = CARE_STEPS }: { current: number; steps?: string[] }) {
   return (
@@ -402,11 +488,12 @@ export function StepBar({ current, steps = CARE_STEPS }: { current: number; step
 }
 
 function AgencyLogo({ service, size = 'md' }: { service: HcService; size?: 'sm' | 'md' }) {
-  const [broken, setBroken] = useState(false);
   const src = service.agency.logo_url;
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  const broken = Boolean(src && brokenSrc === src);
   return (
     <div className={`hc2-logo hc2-logo--${size}`} aria-hidden="true">
-      {src && !broken ? <img src={src} alt="" onError={() => setBroken(true)} /> : <span>{initialsOf(service.agency.name)}</span>}
+      {src && !broken ? <img src={src} alt="" onError={() => setBrokenSrc(src)} /> : <span>{initialsOf(service.agency.name)}</span>}
     </div>
   );
 }
@@ -422,6 +509,7 @@ function PackageIcon({ kind, category }: { kind: 'VISIT' | 'SHIFT'; category: Hc
 
 function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: Tab) => void; onDoctor: () => void; onLab: () => void; onQuote: () => void }) {
   const [rows, setRows] = useState<HcOrder[] | null>(null);
+  const [doctorVisits, setDoctorVisits] = useState<MyHomeVisit[]>([]);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
 
@@ -430,13 +518,16 @@ function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: T
     setError('');
     hcMineApi().then(list => { if (alive) setRows(list); })
       .catch(e => { if (alive) { setRows(null); setError(labError(e, 'Could not load your home visits.')); } });
+    myHomeVisitsApi().then(list => { if (alive) setDoctorVisits(list); }).catch(() => { if (alive) setDoctorVisits([]); });
     return () => { alive = false; };
   }, [retry]);
 
-  const upcoming = (rows || [])
-    .filter(o => ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(o.status))
-    .sort((a, b) => `${a.visits?.[0]?.date || ''}${a.visits?.[0]?.start_time || ''}`.localeCompare(`${b.visits?.[0]?.date || ''}${b.visits?.[0]?.start_time || ''}`))
-    .slice(0, 2);
+  // Agency orders and doctor home visits in one "upcoming" list, soonest first.
+  const nextOf = (o: HcOrder) => o.visits?.find(v => ['SCHEDULED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(v.status)) || o.visits?.[0];
+  const upcoming = [
+    ...(rows || []).filter(o => ['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(o.status)).map(o => ({ at: `${nextOf(o)?.date || '9999'}${nextOf(o)?.start_time || ''}`, order: o, hv: null as MyHomeVisit | null })),
+    ...doctorVisits.filter(h => ['REQUESTED', 'SCHEDULED', 'ON_THE_WAY', 'ARRIVED', 'IN_CONSULTATION'].includes(String(h.status).toUpperCase())).map(h => ({ at: `${String(h.visit_date).slice(0, 10)}${h.visit_time}`, order: null as HcOrder | null, hv: h })),
+  ].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 3);
 
   const cards: { key: string; label: string; hint: string; icon: typeof Syringe; action: () => void; cta: string; long?: boolean }[] = [
     { key: 'nursing', label: 'Nursing care', hint: 'Injections, wound dressing, nursing procedures', icon: Syringe, action: () => onService('nursing'), cta: 'Select' },
@@ -454,7 +545,7 @@ function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: T
         <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--lg" onClick={onQuote}>Request long-term care</button>
       </Hero>
 
-      <LiveVisitBanner orders={rows || []} />
+      <TodayVisits />
       <section className="hc2-section" aria-labelledby="hc2-services-title">
         <h2 id="hc2-services-title" className="hc2-section-title">What care do you need?</h2>
         <div className="hc2-svc-grid">
@@ -476,8 +567,23 @@ function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: T
             <h2 id="hc2-upcoming-title" className="hc2-section-title">Your upcoming home visits</h2>
             <Link to="/home-care?tab=mine">View all</Link>
           </div>
-          {upcoming.map(order => {
-            const visit = order.visits?.[0];
+          {upcoming.map(({ order, hv }) => {
+            if (hv) {
+              const view = homeVisitView(hv);
+              return (
+                <article className="hc2-card hc2-upnext" key={`hv-${hv.id}`}>
+                  <span className="hc2-svc-icon"><Stethoscope /></span>
+                  <div>
+                    <b>Doctor home visit</b>
+                    <small>{[hv.doctor_name ? `Dr. ${hv.doctor_name.replace(/^dr\.?\s*/i, '')}` : null, `${dateTiny(String(hv.visit_date).slice(0, 10))}, ${time12(hv.visit_time)}`].filter(Boolean).join(' · ')}</small>
+                  </div>
+                  <span className="hc2-upnext-tags"><span className={`hc2-status is-hv-${view.tone}`}>{view.label}</span></span>
+                  <Link className="hc2-btn hc2-btn--primary hc2-btn--sm" to={`/my-consultations?type=Doctor&open=${encodeURIComponent(hv.booking_id)}`}>View details</Link>
+                </article>
+              );
+            }
+            if (!order) return null;
+            const visit = nextOf(order);
             const pro = order.visits?.find(v => v.professional)?.professional;
             return (
               <article className="hc2-card hc2-upnext" key={order.id}>
@@ -487,7 +593,7 @@ function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: T
                   <small>{[pro?.name || order.agency_name, visit ? `${dateTiny(visit.date)}, ${time12(visit.start_time)}` : 'Time to be confirmed'].filter(Boolean).join(' · ')}</small>
                 </div>
                 <span className="hc2-upnext-tags"><CareActionsChip o={order} /><span className={`hc2-status is-${order.status.toLowerCase()}`}>{statusText[order.status] || order.status}</span></span>
-                <Link className="hc2-btn hc2-btn--primary hc2-btn--sm" to={`/home-care?tab=${TAB_OF[order.category] || 'nursing'}&order=${encodeURIComponent(order.id)}`}>Track</Link>
+                <Link className="hc2-btn hc2-btn--primary hc2-btn--sm" to={`/home-care?tab=${TAB_OF[order.category] || 'nursing'}&order=${encodeURIComponent(order.id)}`}>View details</Link>
               </article>
             );
           })}
@@ -503,23 +609,42 @@ function LandingPage({ onService, onDoctor, onLab, onQuote }: { onService: (t: T
   );
 }
 
-// ── step 1: service & package ──────────────────────────────────────────────
+// ── step 1: service & package (multi-agency catalogue, no silent agency choice) ──
 
-function ServiceStep({ tab, services, agencyId, serviceId, loading, error, hasPin, onRetry, onTab, onDoctor, onPick, onCompare, onContinue, onQuote }: {
-  tab: Tab; services: HcService[]; agencyId: string | null; serviceId: string | null; loading: boolean; error: string; hasPin: boolean;
-  onRetry: () => void; onTab: (t: Tab) => void; onDoctor: () => void; onPick: (agency: string, service: string) => void;
-  onCompare: (s: HcService) => void; onContinue: (s: HcService) => void; onQuote: () => void;
+export function ServiceStep({
+  tab, pin, services, agencyId, serviceId, packageKey, deepLinkCoverage, loading, error, hasPin,
+  onRetry, onTab, onDoctor, onPickPackage, onPickDirectService, onClearAgency, onChooseAgency, onContinueDirect, onQuote,
+}: {
+  tab: Tab; pin: string; services: HcService[] | null; agencyId: string | null; serviceId: string | null;
+  packageKey: string | null; deepLinkCoverage: HcCoverage | null; loading: boolean; error: string; hasPin: boolean;
+  onRetry: () => void; onTab: (t: Tab) => void; onDoctor: () => void;
+  onPickPackage: (packageKey: string) => void;
+  onPickDirectService: (agency: string, service: string) => void;
+  onClearAgency: () => void;
+  onChooseAgency: (packageKey: string) => void;
+  onContinueDirect: (s: HcService) => void;
+  onQuote: () => void;
 }) {
   const copy = CATEGORY_COPY[tab];
-  const inCategory = services.filter(s => s.category === CATEGORY_OF[tab]);
-  const earliest = (s: HcService) => s.earliest_start ? `${s.earliest_start.date}T${s.earliest_start.time}` : '9999';
-  // Recommended agency: the earliest real visit first, then the lower price.
-  const ranked = [...inCategory].sort((a, b) => earliest(a).localeCompare(earliest(b)) || a.price - b.price);
-  const agency = (agencyId && inCategory.find(s => s.agency.id === agencyId)?.agency) || ranked[0]?.agency || null;
-  const options = agency ? inCategory.filter(s => s.agency.id === agency.id).sort((a, b) => a.price - b.price) : [];
-  const selected = options.find(s => s.id === serviceId) || options[0] || null;
-  const recommended = !agencyId || agencyId === ranked[0]?.agency.id;
-  const agencyCount = selected ? new Set(inCategory.filter(s => packageKeyOf(s) === packageKeyOf(selected)).map(s => s.agency.id)).size : 0;
+  const loaded = services !== null;
+  const inCategory = useMemo(() => (services || []).filter(s => s.category === CATEGORY_OF[tab]), [services, tab]);
+  const packages = useMemo(() => buildPackages(inCategory, CATEGORY_OF[tab]), [inCategory, tab]);
+
+  // Explicit deep-link mode (?agency=<id> from Explore Providers) vs standard multi-agency discovery.
+  const directServices = useMemo(
+    () => (agencyId ? inCategory.filter(s => s.agency.id === agencyId).sort((a, b) => a.price - b.price) : []),
+    [agencyId, inCategory],
+  );
+  const directActive = Boolean(agencyId && directServices.length > 0);
+  const directUnavailable = Boolean(agencyId && loaded && !loading && !error && hasPin && directServices.length === 0);
+  const selectedDirect = directServices.find(s => s.id === serviceId) || directServices[0] || null;
+
+  const activePkg = useMemo(
+    () => packages.find(p => p.key === packageKey) || packages[0] || null,
+    [packages, packageKey],
+  );
+  const pkgAgencyCount = activePkg ? agencyCountOfPackage(activePkg) : 0;
+  const totalCategoryAgencies = useMemo(() => new Set(inCategory.map(s => s.agency.id)).size, [inCategory]);
 
   return (
     <div className="hc2">
@@ -535,41 +660,68 @@ function ServiceStep({ tab, services, agencyId, serviceId, loading, error, hasPi
         <button type="button" role="tab" aria-selected={false} onClick={onDoctor}><Stethoscope />Doctor at home</button>
       </div>
 
+      {directUnavailable && (
+        <div className="hc2-agency-alert" role="status">
+          <AlertCircle />
+          <div>
+            <b>{deepLinkCoverage?.name || 'Your selected agency'} isn’t available for {copy.short.toLowerCase()} in PIN {pin}.</b>
+            <p>
+              {deepLinkCoverage?.pincodes?.length && !deepLinkCoverage.pincodes.includes(pin)
+                ? `They currently serve PIN${deepLinkCoverage.pincodes.length === 1 ? '' : 's'} ${deepLinkCoverage.pincodes.slice(0, 5).join(', ')}. `
+                : ''}
+              Choose a package below to compare agencies serving PIN {pin}.
+            </p>
+          </div>
+          <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={onClearAgency}>Dismiss</button>
+        </div>
+      )}
+
+      {directActive && selectedDirect && (
+        <div className="hc2-chosen-banner" role="region" aria-label="Selected agency">
+          <AgencyLogo service={selectedDirect} size="sm" />
+          <div>
+            <small>Showing packages from your chosen provider</small>
+            <b>{selectedDirect.agency.name}</b>
+            <span>{providerLabel(selectedDirect)}</span>
+          </div>
+          <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={onClearAgency}>Compare all agencies</button>
+        </div>
+      )}
+
       <div className="hc2-step1">
         {loading && <div className="hc2-card hc2-state" role="status">Loading {copy.short.toLowerCase()} near you…</div>}
         {!loading && error && <div className="hc2-error" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>}
         {!loading && !error && !hasPin && <div className="hc2-card hc2-empty"><MapPin /><h3>Set your location to see packages</h3><p>Enter your home PIN above. Packages and prices depend on the agencies that serve your PIN.</p></div>}
-        {!loading && !error && hasPin && !inCategory.length && (
+        {!loading && !error && hasPin && loaded && !inCategory.length && (
           <div className="hc2-card hc2-empty"><Home /><h3>No {copy.short.toLowerCase()} at this PIN yet</h3><p>Try another PIN, or ask agencies for a 12h / 24h care quote.</p><button type="button" className="hc2-btn hc2-btn--primary" onClick={onQuote}>Request a quote</button></div>
         )}
 
-        {!loading && !error && agency && selected && (
+        {!loading && !error && directActive && selectedDirect && (
           <>
-            <section className="hc2-card hc2-reco">
+            <section className="hc2-card hc2-next-agency">
               <div className="hc2-reco-head">
-                <small>{recommended ? 'Recommended agency for your area' : 'Your chosen agency'}</small>
-                <button type="button" className="hc2-text-link" onClick={() => onCompare(selected)}>{agencyCount > 1 ? `Change agency · compare ${agencyCount}` : 'View agency details'}</button>
+                <small>Selected provider</small>
+                <button type="button" className="hc2-text-link" onClick={onClearAgency}>Compare all ({totalCategoryAgencies})</button>
               </div>
               <div className="hc2-reco-row">
-                <AgencyLogo service={selected} />
+                <AgencyLogo service={selectedDirect} />
                 <div>
-                  <b>{agency.name}</b>
+                  <b>{selectedDirect.agency.name}</b>
                   <small>{[
-                    selected.earliest_start ? `Earliest visit ${dateTiny(selected.earliest_start.date) === dateTiny(isoAdd(0)) ? 'today' : dateTiny(selected.earliest_start.date)}, ${time12(selected.earliest_start.time)}` : agency.hours,
-                    selected.team?.available_genders?.includes('FEMALE') ? 'Female professional available' : '',
-                    (selected.team?.languages || []).slice(0, 3).join(', '),
+                    selectedDirect.earliest_start ? `Earliest visit ${dateTiny(selectedDirect.earliest_start.date) === dateTiny(isoAdd(0)) ? 'today' : dateTiny(selectedDirect.earliest_start.date)}, ${time12(selectedDirect.earliest_start.time)}` : selectedDirect.agency.hours,
+                    selectedDirect.team?.available_genders?.includes('FEMALE') ? 'Female professional available' : '',
                   ].filter(Boolean).join(' · ')}</small>
                 </div>
               </div>
             </section>
 
             <section className="hc2-card hc2-pkgs" aria-labelledby="hc2-packages-title">
-              <h2 id="hc2-packages-title" className="hc2-card-title">Available packages</h2>
+              <h2 id="hc2-packages-title" className="hc2-card-title">Packages from {selectedDirect.agency.name}</h2>
               <div className="hc2-packagelist" role="radiogroup" aria-label="Packages">
-                {options.map(s => {
-                  const active = s.id === selected.id;
+                {directServices.map(s => {
+                  const active = s.id === selectedDirect.id;
                   return (
-                    <button key={s.id} type="button" role="radio" aria-checked={active} className={`hc2-package ${active ? 'is-active' : ''}`} onClick={() => onPick(agency.id, s.id)}>
+                    <button key={s.id} type="button" role="radio" aria-checked={active} className={`hc2-package ${active ? 'is-active' : ''}`} onClick={() => onPickDirectService(selectedDirect.agency.id, s.id)}>
                       <span className="hc2-radio" aria-hidden="true" />
                       <span className="hc2-package-icon"><PackageIcon kind={s.kind} category={s.category} /></span>
                       <span className="hc2-package-copy">
@@ -582,13 +734,74 @@ function ServiceStep({ tab, services, agencyId, serviceId, loading, error, hasPi
                   );
                 })}
               </div>
-              {selected.includes && (
-                <details className="hc2-included"><summary>What's included</summary><p>{selected.includes}</p></details>
+              {selectedDirect.includes && (
+                <details className="hc2-included"><summary>What's included</summary><p>{selectedDirect.includes}</p></details>
               )}
               <button type="button" className="hc2-quote-link" onClick={onQuote}><Clock />Need 12-hour or 24-hour care? Request a quote</button>
             </section>
 
-            <StickyBar total={selected.price} sub={perLabel(selected.duration_minutes, selected.shift_hours, selected.kind)} label="Continue" onClick={() => onContinue(selected)} />
+            <StickyBar
+              total={selectedDirect.price}
+              sub={perLabel(selectedDirect.duration_minutes, selectedDirect.shift_hours, selectedDirect.kind)}
+              context={selectedDirect.agency.name}
+              label="Continue"
+              onClick={() => onContinueDirect(selectedDirect)}
+            />
+          </>
+        )}
+
+        {!loading && !error && !directActive && activePkg && (
+          <>
+            <section className="hc2-card hc2-next-agency" aria-label="Next step: choose agency">
+              <div className="hc2-next-eyebrow">Step 2 · Choose your agency</div>
+              <b>{activePkg.name}</b>
+              <p>
+                {pkgAgencyCount} verified {pkgAgencyCount === 1 ? 'provider offers' : 'providers offer'} this package in PIN {pin}.
+                You’ll compare agencies, prices, ratings, and availability on the next screen before booking.
+              </p>
+            </section>
+
+            <section className="hc2-card hc2-pkgs" aria-labelledby="hc2-packages-title">
+              <div className="hc2-pkgs-head">
+                <h2 id="hc2-packages-title" className="hc2-card-title">Select a care package</h2>
+                <span className="hc2-pkgs-meta">{totalCategoryAgencies} {totalCategoryAgencies === 1 ? 'agency' : 'agencies'} in PIN {pin}</span>
+              </div>
+              <div className="hc2-packagelist" role="radiogroup" aria-label="Packages">
+                {packages.map(p => {
+                  const active = p.key === activePkg.key;
+                  const count = agencyCountOfPackage(p);
+                  return (
+                    <button key={p.key} type="button" role="radio" aria-checked={active} className={`hc2-package ${active ? 'is-active' : ''}`} onClick={() => onPickPackage(p.key)}>
+                      <span className="hc2-radio" aria-hidden="true" />
+                      <span className="hc2-package-icon"><PackageIcon kind={p.kind} category={p.category} /></span>
+                      <span className="hc2-package-copy">
+                        <b>{p.name}</b>
+                        <small>{p.duration} · {count} {count === 1 ? 'agency' : 'agencies'}</small>
+                        {p.description && <p>{p.description}</p>}
+                      </span>
+                      <span className="hc2-package-price">
+                        <small>From</small>
+                        <b>{money(p.from)}</b>
+                        <span>{perLabel(p.minutes, p.shiftHours, p.kind)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {activePkg.includes.length > 0 && (
+                <details className="hc2-included"><summary>What's included</summary><p>{activePkg.includes.join(' · ')}</p></details>
+              )}
+              <button type="button" className="hc2-quote-link" onClick={onQuote}><Clock />Need 12-hour or 24-hour care? Request a quote</button>
+            </section>
+
+            <StickyBar
+              prefix="From"
+              total={activePkg.from}
+              sub={perLabel(activePkg.minutes, activePkg.shiftHours, activePkg.kind)}
+              context={`${pkgAgencyCount} ${pkgAgencyCount === 1 ? 'agency' : 'agencies'} available`}
+              label="Choose agency"
+              onClick={() => onChooseAgency(activePkg.key)}
+            />
           </>
         )}
       </div>
@@ -596,10 +809,13 @@ function ServiceStep({ tab, services, agencyId, serviceId, loading, error, hasPi
   );
 }
 
-function StickyBar({ total, sub, label, onClick, mobileOnly = false }: { total: number; sub?: string; label: string; onClick: () => void; mobileOnly?: boolean }) {
+function StickyBar({ total, prefix, sub, context, label, onClick, mobileOnly = false }: {
+  total: number; prefix?: string; sub?: string; context?: string; label: string; onClick: () => void; mobileOnly?: boolean;
+}) {
+  const detail = [sub, context].filter(Boolean).join(' · ');
   return (
     <div className={`hc2-sticky ${mobileOnly ? 'is-mobile-only' : ''}`}>
-      <div><b>{money(total)}</b>{sub && <small>{sub}</small>}</div>
+      <div><b>{prefix ? `${prefix} ` : ''}{money(total)}</b>{detail && <small>{detail}</small>}</div>
       <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--lg" onClick={onClick}>{label} <ArrowRight /></button>
     </div>
   );
@@ -616,7 +832,7 @@ function LongTermPage({ onBack }: { onBack: () => void }) {
     <div className="hc2">
       <Crumbs items={[{ label: 'Long-term care' }]} />
       <h1 className="hc2-page-title">Long-term care enquiry</h1>
-      <p className="hc2-lt-sub">Tell us what care you need. The agency reviews it, calls you, and sends a quote you can accept or decline.</p>
+      <p className="hc2-lt-sub">Tell us what care you need. The agency you choose reviews it, calls you, and sends a quote you can accept or decline.</p>
 
       <ol className="hc2-lt-flow" aria-label="How long-term care works">
         {['Send your care needs', 'Agency reviews and calls you', 'Quote arrives in My care', 'Accept and pay online'].map((label, i) => (
@@ -627,8 +843,8 @@ function LongTermPage({ onBack }: { onBack: () => void }) {
       {sent ? (
         <section className="hc2-card hc2-lt-result" role="status">
           <span className="hc2-lt-icon"><CheckCircle2 /></span>
-          <h2>Enquiry sent</h2>
-          <p>Enquiry <b>{sent.enquiry_number}</b> is with the agency. They will call you to plan the care and send a quote. You can accept or decline it under My care → Quotes.</p>
+          <h2>Enquiry sent{sent.agency?.name ? ` to ${sent.agency.name}` : ''}</h2>
+          <p>Enquiry <b>{sent.enquiry_number}</b> is with <b>{sent.agency?.name || 'your chosen agency'}</b>. They will call you to plan the care and send a quote. You can accept or decline it under My care → Quotes.</p>
           <div className="hc2-lt-actions">
             <Link className="hc2-btn hc2-btn--primary hc2-btn--lg" to={track}>Track enquiry <ArrowRight /></Link>
             <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--lg" onClick={onBack}>Back to home care</button>
@@ -658,22 +874,40 @@ function LongTermPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-// ── compare agencies (sheet over Step 1, URL step=agency) ──────────────────
+// ── step 2: explicit agency selection (URL step=agency, never auto-selected) ─
 
-function CompareSheet({ pkg, loading, error, onRetry, onClose, onSelect, onQuote }: {
-  pkg: HcPackage; loading: boolean; error: string; onRetry: () => void; onClose: () => void;
-  onSelect: (agencyId: string, serviceId: string) => void; onQuote: () => void;
+export function AgencyStep({
+  tab, pin, pkg, services, selectedAgencyId, loading, error, onRetry, onBack, onSelect, onQuote,
+}: {
+  tab: Tab; pin: string; pkg: HcPackage; services: HcService[]; selectedAgencyId: string | null;
+  loading: boolean; error: string; onRetry: () => void; onBack: () => void;
+  onSelect: (agencyId: string, serviceId: string, packageKey?: string) => void; onQuote: () => void;
 }) {
+  const copy = CATEGORY_COPY[tab];
   const rows = useMemo(() => agenciesForPackage(pkg), [pkg]);
+  const otherAgencies = useMemo(() => otherAgenciesForCategory(services, CATEGORY_OF[tab], pkg), [services, tab, pkg]);
   const languages = useMemo(() => [...new Set(rows.flatMap(r => r.service.team?.languages || []))].sort(), [rows]);
   const distances = rows.some(r => r.service.agency.distance_km != null);
+  const rated = rows.some(r => r.service.agency.rating != null && r.service.agency.ratings > 0);
+
   const [langs, setLangs] = useState<string[]>([]);
   const [femaleOnly, setFemaleOnly] = useState(false);
-  const rated = rows.some(r => r.service.agency.rating != null && r.service.agency.ratings > 0);
   const [rating, setRating] = useState('');
   const [band, setBand] = useState('');
-  const [sort, setSort] = useState<'nearest' | 'price' | 'earliest'>(distances ? 'nearest' : 'price');
-  const earliest = (s: HcService) => s.earliest_start ? `${s.earliest_start.date}T${s.earliest_start.time}` : '9999';
+  const [sort, setSort] = useState<'earliest' | 'price' | 'nearest' | 'rating'>('earliest');
+
+  const earliestWinnerId = useMemo(() => {
+    if (rows.length <= 1) return null;
+    const sorted = [...rows].sort((a, b) => earliestKeyOf(a.service).localeCompare(earliestKeyOf(b.service)) || a.service.price - b.service.price);
+    return sorted[0]?.service.earliest_start ? sorted[0].id : null;
+  }, [rows]);
+
+  const lowestPriceId = useMemo(() => {
+    const uniquePrices = new Set(rows.map(r => r.service.price));
+    if (uniquePrices.size <= 1) return null;
+    return [...rows].sort((a, b) => a.service.price - b.service.price)[0]?.id || null;
+  }, [rows]);
+
   const filtered = rows.filter(({ service: s }) => {
     if (langs.length && !langs.every(l => s.team?.languages.includes(l))) return false;
     if (femaleOnly && !s.team?.available_genders.includes('FEMALE')) return false;
@@ -683,17 +917,43 @@ function CompareSheet({ pkg, loading, error, onRetry, onClose, onSelect, onQuote
     if (band === 'high' && (s.price < 1201 || s.price > 1500)) return false;
     if (band === 'premium' && s.price <= 1500) return false;
     return true;
-  }).sort((a, b) => sort === 'price' ? a.service.price - b.service.price : sort === 'earliest' ? earliest(a.service).localeCompare(earliest(b.service)) : (a.service.agency.distance_km ?? Infinity) - (b.service.agency.distance_km ?? Infinity));
+  }).sort((a, b) => {
+    if (sort === 'price') return a.service.price - b.service.price || earliestKeyOf(a.service).localeCompare(earliestKeyOf(b.service));
+    if (sort === 'rating') return (b.service.agency.rating ?? -1) - (a.service.agency.rating ?? -1) || a.service.price - b.service.price;
+    if (sort === 'nearest') return (a.service.agency.distance_km ?? Infinity) - (b.service.agency.distance_km ?? Infinity);
+    return earliestKeyOf(a.service).localeCompare(earliestKeyOf(b.service)) || a.service.price - b.service.price;
+  });
+
   const reset = () => { setLangs([]); setFemaleOnly(false); setRating(''); setBand(''); };
 
   return (
-    <Sheet open onOpenChange={o => { if (!o) onClose(); }}>
-      <SheetContent title="Compare agencies" description={`${pkg.name}${pkg.duration ? ` · ${pkg.duration}` : ''}`} wide>
+    <div className="hc2">
+      <Crumbs items={[{ label: copy.short, to: `/home-care?tab=${tab}` }, { label: 'Choose agency' }]} />
+      <StepBar current={2} />
+
+      <div className="hc2-pkg-context">
+        <span className="hc2-package-icon"><PackageIcon kind={pkg.kind} category={pkg.category} /></span>
+        <div>
+          <small>Selected service</small>
+          <b>{pkg.name}{pkg.duration ? ` · ${pkg.duration}` : ''}</b>
+        </div>
+        <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={onBack}>Change package</button>
+      </div>
+
+      <h1 className="hc2-page-title">Choose an agency</h1>
+      <p className="hc2-page-sub">
+        {rows.length === 1
+          ? `1 verified provider offers ${pkg.name} in PIN ${pin}. Review the provider details and select to continue.`
+          : `${rows.length} providers offer ${pkg.name} in PIN ${pin}. No agency is pre-selected — compare and choose who you want to book with.`}
+      </p>
+
+      <section className="hc2-card hc2-cmp-toolbar" aria-label="Filter and sort agencies">
         <div className="hc2-cmp-tools">
           <label className="hc2-cmp-sort">Sort
             <select value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
               <option value="earliest">Earliest visit</option>
               <option value="price">Lowest price</option>
+              {rated && <option value="rating">Highest rated</option>}
               {distances && <option value="nearest">Nearest</option>}
             </select>
           </label>
@@ -719,55 +979,130 @@ function CompareSheet({ pkg, loading, error, onRetry, onClose, onSelect, onQuote
             <button key={l} type="button" aria-pressed={langs.includes(l)} className={`hc2-filter-chip ${langs.includes(l) ? 'is-active' : ''}`} onClick={() => setLangs(cur => cur.includes(l) ? cur.filter(x => x !== l) : [...cur, l])}>{l}</button>
           ))}
         </div>
+        <p className="hc2-cmp-count" aria-live="polite">
+          {loading ? 'Loading agencies…' : `Showing ${filtered.length} of ${rows.length} ${rows.length === 1 ? 'agency' : 'agencies'} for ${pkg.name}`}
+        </p>
+      </section>
 
-        <p className="hc2-cmp-count" aria-live="polite">{loading ? 'Loading agencies…' : `${filtered.length} ${filtered.length === 1 ? 'agency offers' : 'agencies offer'} this package`}</p>
-        {error && <div className="hc2-error" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>}
-        {!loading && !error && !filtered.length && (
-          <div className="hc2-card hc2-empty"><Home /><h3>No agency matches these filters</h3><p>Clear the filters, or ask for a 12h / 24h quote.</p><div className="hc2-empty-actions"><button type="button" className="hc2-btn hc2-btn--ghost" onClick={reset}>Clear filters</button><button type="button" className="hc2-btn hc2-btn--primary" onClick={onQuote}>Request a quote</button></div></div>
-        )}
-
-        <div className="hc2-cmp-list">
-          {!loading && !error && filtered.map(({ service: s }) => {
-            const a = s.agency;
-            const genders = s.team?.available_genders || [];
-            const genderText = genders.length === 2 ? 'Male and female' : genders.includes('FEMALE') ? 'Female' : genders.includes('MALE') ? 'Male' : '';
-            const hasRating = a.ratings > 0 && a.rating != null;
-            return (
-              <article className="hc2-card hc2-agency-card hc2-cmp-card" key={a.id}>
-                <div className="hc2-cmp-top">
-                  <AgencyLogo service={s} size="sm" />
-                  <div className="hc2-cmp-name">
-                    <h3>{a.name}</h3>
-                    <small data-testid="hc-provider-type">{isIndividualProvider(a as never) ? 'Individual professional' : 'Home care agency'}{a.on_vizito_since ? ` · On Vizito since ${monthYear(a.on_vizito_since)}` : ''}</small>
-                  </div>
-                  <div className="hc2-cmp-price"><b>{money(s.price)}</b><small>{perLabel(s.duration_minutes, s.shift_hours, s.kind)}</small></div>
-                </div>
-                <dl className="hc2-cmp-facts">
-                  <div><dt>Earliest visit</dt><dd>{s.earliest_start ? `${dateTiny(s.earliest_start.date) === dateTiny(isoAdd(0)) ? 'Today' : dateTiny(s.earliest_start.date)}, ${time12(s.earliest_start.time)}` : a.hours}</dd></div>
-                  {genderText && <div><dt>Professionals</dt><dd>{genderText}{s.professionals > 0 ? ` · ${s.professionals}` : ''}</dd></div>}
-                  {(s.team?.languages || []).length > 0 && <div><dt>Languages</dt><dd>{s.team!.languages.join(', ')}</dd></div>}
-                  {((s.team?.qualifications || []).length > 0 || s.avg_experience != null) && <div><dt>Team</dt><dd>{[(s.team?.qualifications || []).slice(0, 2).join(', '), s.avg_experience != null ? `avg ${s.avg_experience} yrs` : ''].filter(Boolean).join(' · ')}</dd></div>}
-                  {hasRating && <div><dt>Rating</dt><dd>★ {Number(a.rating).toFixed(1)} ({a.ratings})</dd></div>}
-                  {a.distance_km != null && <div><dt>Distance</dt><dd>{a.distance_km < 10 ? a.distance_km.toFixed(1) : Math.round(a.distance_km)} km</dd></div>}
-                </dl>
-                <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--block" onClick={() => onSelect(a.id, s.id)}>Select</button>
-              </article>
-            );
-          })}
+      {error && <div className="hc2-error" role="alert"><p>{error}</p><button type="button" onClick={onRetry}>Retry</button></div>}
+      {!loading && !error && !filtered.length && (
+        <div className="hc2-card hc2-empty">
+          <Home />
+          <h3>No agency matches these filters</h3>
+          <p>Clear the filters to see all available providers, or ask for a 12h / 24h care quote.</p>
+          <div className="hc2-empty-actions">
+            <button type="button" className="hc2-btn hc2-btn--ghost" onClick={reset}>Clear filters</button>
+            <button type="button" className="hc2-btn hc2-btn--primary" onClick={onQuote}>Request a quote</button>
+          </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      )}
+
+      <div className="hc2-agency-grid">
+        {!loading && !error && filtered.map(({ service: s }) => {
+          const a = s.agency;
+          const genders = s.team?.available_genders || [];
+          const genderText = genders.length === 2 ? 'Male and female' : genders.includes('FEMALE') ? 'Female' : genders.includes('MALE') ? 'Male' : '';
+          const hasRating = a.ratings > 0 && a.rating != null;
+          const isCurrent = selectedAgencyId === a.id;
+          return (
+            <article className={`hc2-card hc2-agency-pick-card ${isCurrent ? 'is-current' : ''}`} key={a.id} data-agency-id={a.id}>
+              <div className="hc2-cmp-top">
+                <AgencyLogo service={s} size="md" />
+                <div className="hc2-cmp-name">
+                  <div className="hc2-cmp-badges">
+                    {isCurrent && <span className="hc2-tag is-current">Currently selected</span>}
+                    {a.id === earliestWinnerId && <span className="hc2-tag is-mint">Earliest visit</span>}
+                    {a.id === lowestPriceId && <span className="hc2-tag is-warm">Lowest price</span>}
+                  </div>
+                  <h3>{a.name}</h3>
+                  <small data-testid="hc-provider-type">{providerLabel(s)}{a.on_vizito_since ? ` · On Vizito since ${monthYear(a.on_vizito_since)}` : ''}</small>
+                </div>
+                <div className="hc2-cmp-price">
+                  <b>{money(s.price)}</b>
+                  <small>{perLabel(s.duration_minutes, s.shift_hours, s.kind)}</small>
+                </div>
+              </div>
+
+              {s.name !== pkg.name && <p className="hc2-cmp-svcname">Package: <b>{s.name}</b></p>}
+
+              <dl className="hc2-cmp-facts">
+                <div><dt>Earliest visit</dt><dd>{s.earliest_start ? `${dateTiny(s.earliest_start.date) === dateTiny(isoAdd(0)) ? 'Today' : dateTiny(s.earliest_start.date)}, ${time12(s.earliest_start.time)}` : a.hours}</dd></div>
+                {genderText && <div><dt>Professionals</dt><dd>{genderText}{s.professionals > 0 ? ` · ${s.professionals}` : ''}</dd></div>}
+                {(s.team?.languages || []).length > 0 && <div><dt>Languages</dt><dd>{s.team!.languages.join(', ')}</dd></div>}
+                {((s.team?.qualifications || []).length > 0 || s.avg_experience != null) && <div><dt>Team</dt><dd>{[(s.team?.qualifications || []).slice(0, 2).join(', '), s.avg_experience != null ? `avg ${s.avg_experience} yrs` : ''].filter(Boolean).join(' · ')}</dd></div>}
+                {hasRating && <div><dt>Rating</dt><dd>★ {Number(a.rating).toFixed(1)} ({a.ratings})</dd></div>}
+                {a.distance_km != null && <div><dt>Distance</dt><dd>{a.distance_km < 10 ? a.distance_km.toFixed(1) : Math.round(a.distance_km)} km</dd></div>}
+              </dl>
+
+              <div className="hc2-pick-footer">
+                <span className="hc2-muted">Hours: {a.hours}</span>
+                <button
+                  type="button"
+                  className="hc2-btn hc2-btn--primary"
+                  aria-label={`Select ${a.name} and continue`}
+                  onClick={() => onSelect(a.id, s.id, pkg.key)}
+                >
+                  {isCurrent ? 'Keep & continue' : 'Select & continue'} <ArrowRight />
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {!loading && !error && otherAgencies.length > 0 && (
+        <section className="hc2-other-agencies" aria-labelledby="hc2-other-agencies-title">
+          <h2 id="hc2-other-agencies-title">Other {copy.short.toLowerCase()} agencies in PIN {pin}</h2>
+          <p className="hc2-muted">These providers offer {copy.short.toLowerCase()} with different visit durations or shift hours.</p>
+          <div className="hc2-other-list">
+            {otherAgencies.map(group => {
+              const first = group.services[0];
+              return (
+                <article className="hc2-card hc2-other-card" key={group.id}>
+                  <div className="hc2-cmp-top">
+                    <AgencyLogo service={first} size="sm" />
+                    <div className="hc2-cmp-name">
+                      <h3>{group.agency.name}</h3>
+                      <small>{providerLabel(first)}{group.agency.rating != null && group.agency.ratings > 0 ? ` · ★ ${Number(group.agency.rating).toFixed(1)} (${group.agency.ratings})` : ''}</small>
+                    </div>
+                  </div>
+                  <div className="hc2-other-pkgs">
+                    {group.services.map(s => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className="hc2-other-pkg-btn"
+                        onClick={() => onSelect(group.id, s.id, packageKeyOf(s))}
+                      >
+                        <span><b>{s.name}</b><small>{durationText(s.duration_minutes, s.shift_hours)}</small></span>
+                        <strong>{money(s.price)} <ArrowRight /></strong>
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <button type="button" className="hc2-text-link hc2-back" onClick={onBack}><ArrowLeft />Back to packages</button>
+    </div>
   );
 }
 
-// Step 2 — Details. One page, sections in an accordion so only what is still needed is open;
+// Step 3 — Details. One page, sections in an accordion so only what is still needed is open;
 // the address form lives in a sheet (bottom sheet on phones) instead of pushing the page down.
 type DetailSection = 'who' | 'reason' | 'when' | 'referral' | 'more';
 
-function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, onBack, onContinue }: {
+export function SchedulePage({
+  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, isRebook, slotNotice, onClearSlotNotice,
+  onBack, onChangeAgency, onChangePackage, onContinue,
+}: {
   tab: Tab; pkg: HcPackage; service: HcService; draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>;
-  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[];
-  onBack: () => void; onContinue: () => void;
+  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; isRebook?: boolean;
+  slotNotice?: string; onClearSlotNotice?: () => void;
+  onBack: () => void; onChangeAgency: () => void; onChangePackage: () => void; onContinue: () => void;
 }) {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -793,10 +1128,12 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
 
   // A service whose earliest start is later than the default "tomorrow" opens on that first real day.
   useEffect(() => {
-    if (draft.date < minDate) setDraft(cur => ({ ...cur, date: minDate, time: '' }));
+    if (draft.date < minDate) {
+      setDraft(cur => ({ ...cur, date: minDate, time: '' }));
+    }
   }, [minDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pickDate = (date: string) => { setDraft(cur => ({ ...cur, date, time: '' })); setError(''); };
+  const pickDate = (date: string) => { setDraft(cur => ({ ...cur, date, time: '' })); setError(''); onClearSlotNotice?.(); };
   const setSessions = (n: number) => setDraft(cur => ({ ...cur, sessions: Math.max(1, Math.min(30, n)) }));
   const openSection = (s: DetailSection) => setOpen(cur => (cur.includes(s) ? cur : [...cur, s]));
 
@@ -871,12 +1208,32 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
 
   return (
     <div className="hc2">
-      <Crumbs items={[{ label: CATEGORY_COPY[tab].short, to: `/home-care?tab=${tab}` }, { label: 'Details' }]} />
-      <StepBar current={2} />
+      <Crumbs items={[
+        { label: CATEGORY_COPY[tab].short, to: `/home-care?tab=${tab}` },
+        { label: 'Choose agency', to: `/home-care?tab=${tab}&step=agency&package=${encodeURIComponent(pkg.key)}` },
+        { label: 'Details' },
+      ]} />
+      <StepBar current={3} />
+
+      <section className="hc2-provider-bar" aria-label="Selected agency and package">
+        <AgencyLogo service={service} size="sm" />
+        <div className="hc2-provider-bar-copy">
+          <div className="hc2-provider-bar-eyebrow">
+            <span>{isRebook ? 'Rebooking with' : 'Booking with'}</span>
+            {isRebook && <span className="hc2-tag is-mint">Previous provider</span>}
+          </div>
+          <b>{service.agency.name}</b>
+          <small>{service.name}{pkg.duration ? ` · ${pkg.duration}` : ''} · {money(service.price)} {perLabel(pkg.minutes, pkg.shiftHours, pkg.kind)}</small>
+        </div>
+        <div className="hc2-provider-bar-actions">
+          <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={onChangeAgency}>Change agency</button>
+        </div>
+      </section>
 
       <div className="hc2-booking-layout">
         <div className="hc2-booking-main">
           <h1 className="hc2-page-title">Tell us about the visit</h1>
+          {slotNotice && <div className="hc2-slot-notice" role="status"><Info /><p>{slotNotice}</p></div>}
           {error && <div className="hc2-error" role="alert" ref={alertRef}><p>{error}</p><button type="button" onClick={() => setError('')} aria-label="Dismiss">×</button></div>}
 
           <Accordion type="multiple" value={open} onValueChange={v => setOpen(v as DetailSection[])} className="hc2-acc">
@@ -1017,13 +1374,13 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
             </AccordionItem>
           </Accordion>
 
-          <button type="button" className="hc2-text-link hc2-back" onClick={onBack}><ArrowLeft />Back to service</button>
+          <button type="button" className="hc2-text-link hc2-back" onClick={onBack}><ArrowLeft />Back to agencies</button>
         </div>
 
         <aside className="hc2-card hc2-summary hc2-summary--details" aria-label="Booking summary">
           <h2>Booking summary</h2>
           <div className="hc2-sum-block">
-            <small>Service</small>
+            <div className="hc2-sum-title"><small>Service</small><button type="button" className="hc2-text-link" onClick={onChangePackage}>Change</button></div>
             <div className="hc2-sum-pkg">
               <span className="hc2-package-icon"><PackageIcon kind={pkg.kind} category={pkg.category} /></span>
               <div><b>{service.name}</b><span>{pkg.duration}</span></div>
@@ -1031,10 +1388,10 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
             </div>
           </div>
           <div className="hc2-sum-block">
-            <div className="hc2-sum-title"><small>Agency</small><button type="button" className="hc2-text-link" onClick={onBack}>Change</button></div>
+            <div className="hc2-sum-title"><small>Agency</small><button type="button" className="hc2-text-link" onClick={onChangeAgency}>Change</button></div>
             <div className="hc2-sum-agency">
               <AgencyLogo service={service} size="sm" />
-              <div><b>{service.agency.name}</b>{service.agency.on_vizito_since && <small>On Vizito since {monthYear(service.agency.on_vizito_since)}</small>}</div>
+              <div><b>{service.agency.name}</b><small>{providerLabel(service)}</small></div>
             </div>
           </div>
           <div className="hc2-sum-block">
@@ -1048,7 +1405,7 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
         </aside>
       </div>
 
-      <StickyBar total={total} sub={`${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}`} label="Continue" onClick={submit} mobileOnly />
+      <StickyBar total={total} sub={`${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}`} context={service.agency.name} label="Continue" onClick={submit} mobileOnly />
 
       <Sheet open={addressSheet} onOpenChange={setAddressSheet}>
         <SheetContent
@@ -1073,7 +1430,26 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
               <label className="hc2-field">PIN code<input inputMode="numeric" maxLength={6} value={draft.address.pincode} onChange={e => setDraft(cur => ({ ...cur, address: { ...cur.address, pincode: e.target.value.replace(/\D/g, '') } }))} placeholder="500084" /></label>
               <label className="hc2-field">Landmark (optional)<input value={draft.address.landmark} maxLength={120} onChange={e => setDraft(cur => ({ ...cur, address: { ...cur.address, landmark: e.target.value } }))} placeholder="Near the park" /></label>
             </div>
-            <HomePinField value={draft.homePin} onChange={pin => setDraft(cur => ({ ...cur, homePin: pin }))} who="care professional" />
+            <HomePinField
+              value={draft.homePin}
+              onChange={pin => setDraft(cur => ({ ...cur, homePin: pin }))}
+              who="care professional"
+              currentAddress={draft.address}
+              onAddressResolved={r => {
+                setDraft(cur => ({
+                  ...cur,
+                  address: {
+                    ...cur.address,
+                    line: r.line || cur.address.line,
+                    area: r.area || cur.address.area,
+                    city: r.city || cur.address.city,
+                    pincode: r.pincode || cur.address.pincode,
+                    landmark: r.landmark || cur.address.landmark,
+                  },
+                  ...(r.pin !== undefined ? { homePin: r.pin } : {}),
+                }));
+              }}
+            />
           </div>
         </SheetContent>
       </Sheet>
@@ -1083,7 +1459,7 @@ function SchedulePage({ tab, pkg, service, draft, setDraft, family, familyError,
 
 // ── review & pay ───────────────────────────────────────────────────────────
 
-function ReviewPage({ tab, pkg, service, draft, family, total, referralId, onEdit, onBack, onBooked }: {
+export function ReviewPage({ tab, pkg, service, draft, family, total, referralId, onEdit, onBack, onBooked }: {
   tab: Tab; pkg: HcPackage; service: HcService; draft: Draft;
   family: PatientFamilyMember[];
   total: number; referralId?: string; onEdit: (target: 'schedule' | 'agency' | 'service') => void; onBack: () => void;
@@ -1137,19 +1513,34 @@ function ReviewPage({ tab, pkg, service, draft, family, total, referralId, onEdi
     <div className="hc2">
       <Crumbs items={[
         { label: CATEGORY_COPY[tab].short, to: `/home-care?tab=${tab}` },
+        { label: 'Choose agency', to: `/home-care?tab=${tab}&step=agency&package=${encodeURIComponent(pkg.key)}` },
         { label: 'Review & pay' },
       ]} />
-      <StepBar current={3} />
+      <StepBar current={4} />
       <h1 className="hc2-page-title">Review your booking</h1>
-      <p className="hc2-page-sub">Please review the details below before confirming your booking.</p>
+      <p className="hc2-page-sub">Verify your chosen agency, service, and visit details before paying.</p>
 
       <div className="hc2-review-layout">
         <div className="hc2-review-main">
+          <section className="hc2-card hc2-review-provider" aria-label="Selected home care provider">
+            <AgencyLogo service={service} size="md" />
+            <div className="hc2-review-provider-copy">
+              <small>Your care provider</small>
+              <h2>{service.agency.name}</h2>
+              <p>
+                {providerLabel(service)}
+                {service.agency.rating != null && service.agency.ratings > 0 ? ` · ★ ${Number(service.agency.rating).toFixed(1)} (${service.agency.ratings})` : ''}
+                {(service.team?.qualifications || []).length > 0 ? ` · ${(service.team!.qualifications).slice(0, 2).join(', ')}` : ''}
+              </p>
+            </div>
+            <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={() => onEdit('agency')}>Change agency</button>
+          </section>
+
           <section className="hc2-card hc2-rlist" aria-label="Booking summary">
             {([
               { key: 'Patient', icon: User, edit: 'schedule', body: <><b>{person}</b><small>{personSub}</small></> },
               { key: 'Service', icon: Home, edit: 'service', body: <><b>{service.name}</b><small>{[CATEGORY_COPY[tab].short, pkg.duration].filter(Boolean).join(' · ')}</small></> },
-              { key: 'Agency', icon: BadgeCheck, edit: 'agency', body: <><b>{service.agency.name}</b><small>{[service.professionals > 0 ? `${service.professionals} care professional${service.professionals === 1 ? '' : 's'}` : '', (service.team?.qualifications || []).slice(0, 2).join(' · ')].filter(Boolean).join(' · ') || service.agency.hours}</small></> },
+              { key: 'Agency', icon: BadgeCheck, edit: 'agency', body: <><b>{service.agency.name}</b><small>{[providerLabel(service), service.agency.hours].filter(Boolean).join(' · ')}</small></> },
               { key: 'Schedule', icon: CalendarDays, edit: 'schedule', body: <><b>{dateLong(draft.date)}</b><small>{time12(draft.time)}{end ? ` – ${time12(end.time)}${end.nextDay ? ' (next day)' : ''}` : ''} · {draft.sessions} {unit}{draft.sessions === 1 ? '' : 's'}</small></> },
               { key: 'Care address', icon: MapPin, edit: 'schedule', body: <><b>{addressText}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}</> },
               { key: 'Reason for care', icon: FileText, edit: 'schedule', body: <p className="hc2-review-needs">{[draft.reason, draft.condition.trim().replace(/[.\s]+$/, ''), draft.mobility].filter(Boolean).join('. ')}.{draft.referralDoc ? ` Referral attached: ${draft.referralDoc.file_name}.` : ''}</p> },
@@ -1173,6 +1564,7 @@ function ReviewPage({ tab, pkg, service, draft, family, total, referralId, onEdi
 
           <section className="hc2-card hc2-pay-card" aria-label="Payment">
             <h2>Payment</h2>
+            <p className="hc2-pay-agency-note">Booking with <b>{service.agency.name}</b></p>
             <div className="hc2-pay-options">
               <p className="hc2-pay-online">
                 <ShieldCheck />
@@ -1181,7 +1573,13 @@ function ReviewPage({ tab, pkg, service, draft, family, total, referralId, onEdi
             </div>
             <TestPaymentNote />
             {error && <p className="hc2-pay-error" role="alert">{error}</p>}
-            <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg" disabled={busy} onClick={() => void book()}>
+            <button
+              type="button"
+              className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg"
+              disabled={busy}
+              aria-label={`Confirm and pay ${money(total)} for ${service.agency.name}`}
+              onClick={() => void book()}
+            >
               {busy ? 'Opening payment…' : `Confirm & pay ${money(total)}`} {!busy && <ArrowRight />}
             </button>
             <p className="hc2-secure"><ShieldCheck />Your payment is secure and encrypted.</p>
@@ -1263,7 +1661,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
     <div className="hc2">
       <Crumbs items={[{ label: 'My bookings', to: '/home-care?tab=mine' }, { label: cancelled ? 'Home care cancelled' : 'Home care booked' }]} />
 
-      {!cancelled && <StepBar current={4} />}
+      {!cancelled && <StepBar current={5} />}
       <section className={`hc2-confirm-hero ${cancelled ? 'is-cancelled' : ''}`}>
         <div className="hc2-confirm-copy">
           <span className="hc2-confirm-check">{cancelled ? <X /> : <Check />}</span>
@@ -1496,7 +1894,7 @@ function TrackDialog({ order, onClose }: { order: HcOrder; onClose: () => void }
             </div>
             {v.professional ? <p>{v.professional.name} · {professionalRole(v.professional.role_label)}{v.professional.qualification ? ` · ${v.professional.qualification}` : ''}</p> : <p className="hc2-muted">The agency is assigning a professional.</p>}
             <div className="hc2-track-times">
-              {[['On the way', v.on_the_way_at], ['Arrived', v.arrived_at], ['Started', v.started_at], ['Done', v.completed_at]].map(([label, at]) => <span key={label} className={at ? 'is-done' : ''}><b>{label}</b><small>{at ? new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : 'Pending'}</small></span>)}
+              {([['On the way', v.on_the_way_at], ['Arrived', v.arrived_at], ['Started', v.started_at], ['Done', v.completed_at]] as [string, string | null | undefined][]).map(([label, at], i, all) => { const done = all.slice(i).some(([, x]) => !!x); return <span key={label} className={done ? 'is-done' : ''}><b>{label}</b><small>{at ? new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : done ? 'Done' : 'Pending'}</small></span>; })}
             </div>
             {v.visit_code && <p className="hc2-track-code">Visit code <b>{v.visit_code}</b></p>}
           </article>

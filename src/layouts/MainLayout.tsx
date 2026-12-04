@@ -1,4 +1,5 @@
 import PortalScrollRestoration from './PortalScrollRestoration';
+import HandoverCodeBanner from '../presentation/components/rental/HandoverCodeBanner';
 import {SharedMotionLayer} from '../presentation/components/motion/Motion';
 import './LayoutTheme.css';
 import {BookingActivityProvider} from '../services/BookingActivityContext';
@@ -375,8 +376,8 @@ const MainLayout = () => {
               </button>
               {isNotificationsOpen&&<section role="dialog" aria-label="Recent notifications" className="absolute right-0 mt-2 w-[min(380px,calc(100vw-24px))] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
                 <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100"><strong className="text-sm text-slate-900">Notifications {unreadCount>0&&<span className="text-orange-600">({unreadCount} unread)</span>}</strong><button disabled={!unreadCount} onClick={()=>void markAllRead()} className="min-h-11 text-xs font-bold text-teal-700 disabled:opacity-40">Mark all as read</button></header>
-                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notificationsâ€¦</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path);}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
-                <button onClick={()=>{setIsNotificationsOpen(false);navigate('/notifications');}} className="w-full min-h-12 bg-slate-50 text-sm font-bold text-slate-800 hover:bg-teal-50">View all notifications &rarr;</button>
+                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notifications…</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path);}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
+                <button onClick={()=>{setIsNotificationsOpen(false);navigate('/notifications');}} className="w-full min-h-12 border-t border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 hover:bg-teal-50">View all notifications &rarr;</button>
               </section>}
             </div>
 
@@ -458,6 +459,7 @@ const MainLayout = () => {
         {/* Scrollable Page Content */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-5 md:p-6 lg:p-8 xl:p-10">
           <div className="w-full min-w-0">
+            <HandoverCodeBanner />
             <PharmacyBasketProvider><Outlet /></PharmacyBasketProvider>
           </div>
         </main>

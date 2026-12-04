@@ -12,7 +12,7 @@ export interface HcService {
     id: string; name: string; registration_number: string | null; vizito_verified?: boolean; about: string | null; hours: string; day_open: string; day_close: string;
     rating: number | null; ratings: number;
     /** Present on the v2 catalogue response; null when the agency has no logo / office pin / launch date. */
-    logo_url?: string | null; on_vizito_since?: string | null; distance_km?: number | null;
+    logo_url?: string | null; on_vizito_since?: string | null; distance_km?: number | null; mode?: string | null; homecare_mode?: string | null; mode_label?: string | null;
   };
   professionals: number; avg_experience: number | null;
 }
@@ -39,6 +39,18 @@ export interface HcOrder extends BookingActions {
   cancellation_fee?: number | null;
   late_cancel_fee?: number;
   pause?: { from: string; resume_on: string; reason: string; count: number; max: number } | null;
+  long_term?: {
+    enquiry_id: string;
+    enquiry_number: string;
+    shift_pattern?: string;
+    quote_id: string;
+    quote_number: string;
+    cycle_no: number;
+    total_cycles: number;
+    cycle_day_from: number;
+    cycle_day_to: number;
+    coverage: HcEnquiryCoverage;
+  } | null;
 }
 export const hcCatalogueApi = async (pincode: string, category?: HcCategory, lat?: number | null, lng?: number | null): Promise<{ pincode: string; services: HcService[] }> =>
   (await apiClient.get('/home-care/catalogue', { params: { pincode, category, lat: lat ?? undefined, lng: lng ?? undefined } })).data;
@@ -114,8 +126,23 @@ export const hcReportProblemApi = async (orderId: string, body: any): Promise<Hc
 export const TAB_OF: Record<HcCategory, string> = { NURSING: 'nursing', PHYSIOTHERAPY: 'physio', CAREGIVER: 'caregiver' };
 
 // ── R1 Long-Term Care (12 h / 24 h) & Shift Care Types and APIs ──
+export interface HcEnquiryCoverage {
+  total_days: number;
+  covered_days: number;
+  remaining_days: number;
+  accepted_cycles: number;
+  total_cycles: number | null;
+  next_cycle_no: number;
+  last_shift_date: string | null;
+  next_start_date: string | null;
+  open_next_quote_id: string | null;
+  renewal_ended: boolean;
+  renewal_end_reason: string | null;
+  summary: string;
+}
+
 export interface HcQuote {
-  id: string; quote_number: string; version: number; status: string;
+  id: string; quote_number: string; version: number; cycle_no?: number; total_cycles?: number; day_from?: number; day_to?: number; status: string;
   service: { id: string; name: string; shift_hours: number };
   start_date: string | null; start_time: string;
   shifts_per_cycle: number; cycle_days: number; rate_per_shift: number;
@@ -143,6 +170,7 @@ export interface HcEnquiry {
     morse: { score: number; band: string; alert: boolean } | null;
   };
   closed_reason?: string | null; created_at?: string;
+  coverage?: HcEnquiryCoverage;
   quotes?: HcQuote[];
   quote?: any;
 }
@@ -222,6 +250,9 @@ export const hcQuoteAcceptApi = async (quoteId: string, body: any): Promise<HcOr
 
 export const hcQuoteDeclineApi = async (quoteId: string, reason: string): Promise<HcEnquiry> =>
   (await apiClient.post(`/home-care/quotes/${encodeURIComponent(quoteId)}/decline`, { reason })).data;
+
+export const hcEnquiryWithdrawApi = async (id: string, reason: string): Promise<HcEnquiry> =>
+  (await apiClient.post(`/home-care/enquiries/${encodeURIComponent(id)}/withdraw`, { reason })).data;
 
 export const hcRequestReplacementApi = async (orderId: string, body: any): Promise<any> =>
   (await apiClient.post(`/home-care/orders/${encodeURIComponent(orderId)}/replacement`, body)).data;

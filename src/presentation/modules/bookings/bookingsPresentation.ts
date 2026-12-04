@@ -5,7 +5,7 @@ import type { ProviderDetail } from '../../../services/bookingHelper';
 import type { RentalBookingOrder } from '../equipment/equipmentService';
 import type { DashboardBooking } from '../../../services/dashboardHelper';
 import type { MyLabOrder, MyLabOrderDetail, MyHomeVisit } from '../../../services/labHelper';
-import { homeVisitView } from '../consultations/homeVisitStatus';
+import { homeVisitView, homeVisitCancellable } from '../consultations/homeVisitStatus';
 import type { HcOrder } from '../../../services/homecareHelper';
 import { formatDoctorName } from '../../../utils/doctorLabel';
 import { calendarEscape } from '../labs/labConfirmationDetails';
@@ -53,6 +53,9 @@ export const subtitleOf = (b: Booking): string[] => {
     : [formatDoctorName(b.provider?.doctor?.name || b.doctorName), b.provider?.doctor?.speciality || b.department].filter(Boolean).join(' • ');
   return value ? [value] : [];
 };
+/** Service chip filter: a doctor home visit is listed under Doctors and under Home care. */
+export const inService = (b: Booking, type: BookingType, service: BookingType | 'All') =>
+  service === 'All' || service === type || (service === 'Home Care' && b.kind === 'HOME_VISIT');
 export const homeOf = (b: Booking) =>
   !!b.homeCare || b.kind === 'HOME_VISIT' || b.labOrder?.visit_type === 'HOME';
 const careVisit = (b: Booking) =>
@@ -148,7 +151,7 @@ export const refOf = (b: Booking) =>
 export const permissionsOf = (b: Booking) =>
   b.visit || b.lab || b.labOrder || b.care || b.homeCare;
 export const canCancel = (b: Booking) => {
-  if (b.homeVisit && !homeVisitView(b.homeVisit).canCancel) return false;
+  if (b.homeVisit) return homeVisitCancellable(b.homeVisit, b.visit?.can_cancel);
   if (['Doctor','Hospital'].includes(typeOf(b))) return b.visit?.can_cancel === true;
   if (b.pharmacy) return ['CREATED','AWAITING_PAYMENT','PAID'].includes(b.pharmacy.status);
   if (b.rental) return ['NEW','ACCEPTED'].includes(b.rental.status) && !b.rental.delivery_address?.return_schedule

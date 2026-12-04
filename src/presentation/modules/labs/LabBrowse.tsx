@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import {
   Grid2X2,
   Home,
@@ -40,7 +41,8 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
   const [retry, setRetry] = useState(0);
   const [q, setQ] = useState('');
   const [condition, setCondition] = useState('');
-  const [home, setHome] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [home, setHome] = useState(() => searchParams.get('visit') === 'HOME');
   const [nabl, setNabl] = useState(false);
   const [report, setReport] = useState('');
   const [price, setPrice] = useState('');

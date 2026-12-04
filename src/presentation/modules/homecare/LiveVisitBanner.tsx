@@ -46,7 +46,9 @@ export default function LiveVisitBanner({ orders }: { orders: HcOrder[] }) {
   if (!live) return null;
   const { order, visit } = live;
   const pro = visit.professional;
-  const reached = STEPS.map(([, key]) => !key || !!visit[key]);
+  // A later step implies the earlier ones (staff may tap Arrived without On the way).
+  const own = STEPS.map(([, key]) => !key || !!visit[key]);
+  const reached = own.map((_, i) => own.slice(i).some(Boolean));
   return (
     <section className="hc-ui lv" aria-label="Your visit right now">
       <div className="lv-head">

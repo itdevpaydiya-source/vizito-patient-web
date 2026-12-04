@@ -21,7 +21,7 @@ export function confirmationPayment(order:Pick<LabConfirmationOrder,'payment_sta
  if(order.payment_status==='REFUNDED')return {totalLabel:'Total',label:'Refunded'};
  if(order.payment_status==='PAID')return {totalLabel:'Total paid',label:['UPI','ONLINE'].includes(order.payment_mode||'')?'Paid online':'Paid'};
  if(['UPI','ONLINE'].includes(order.payment_mode||''))return {totalLabel:'Total',label:order.payment_status==='PENDING'?'Payment pending':null};
- return {totalLabel:'Total',label:order.visit_type==='HOME'?'To pay the collector':order.visit_type==='LAB_VISIT'?'To pay at the centre':null};
+ return {totalLabel:'Total',label:order.visit_type==='HOME'?'To pay by UPI at collection':order.visit_type==='LAB_VISIT'?'To pay at the centre':null};
 }
 export function confirmationTimeline(home:boolean,fasting:boolean,date?:string,today=istToday()){return [home?'The collector comes to your address at the selected time':'Visit the centre at your selected time',...(fasting&&(!date||date>today)?["We'll send a fasting reminder the evening before."]:[]),"You'll be notified in the app when your report is ready; it appears in My lab bookings."];}
 // Cross-origin APIs may not expose Content-Disposition. In that case use the

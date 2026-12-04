@@ -52,17 +52,9 @@ import {
   type CalendarBooking,
 } from './labConfirmationDetails';
 import './LabBookingConfirmation.css';
+import LabHomeVisit from './LabHomeVisit';
 
 export { saveLabDocumentFile as saveConfirmationFile } from './labConfirmationDetails';
-export function ConfirmationVisitCode({ code }: { code?: string | null }) {
-  return code ? (
-    <section className="rounded-2xl border border-teal-300 bg-teal-50/50 p-5 mb-5 text-center space-y-1 shadow-xs" aria-label="Home visit code">
-      <h3 className="text-xs font-bold text-teal-800 uppercase tracking-wider">Home Visit Code</h3>
-      <strong className="text-3xl font-black text-teal-950 tracking-widest block">{code}</strong>
-      <p className="text-xs text-teal-700">Give this code only to the collector when they arrive.</p>
-    </section>
-  ) : null;
-}
 
 export default function LabBookingConfirmation() {
   const { orderId } = useParams();
@@ -339,7 +331,7 @@ export default function LabBookingConfirmation() {
         </div>
       </header>
 
-      {home && <ConfirmationVisitCode code={order.home_visit_code} />}
+      {home && !cancelled && <LabHomeVisit o={order} hero />}
 
       {/* 2. MAIN TWO-COLUMN CONTENT */}
       <div className="w-full grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">

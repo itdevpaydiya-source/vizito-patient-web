@@ -4,7 +4,7 @@ import BookingDialog from '../../bookings/BookingDialog';
 import React, { useState, useEffect } from 'react';
 import HomePinField from '../../../components/location/HomePinField';
 import { Sun, Moon, Home as HomeIcon, X, Calendar, User, MapPin, Activity, ShieldCheck, HeartHandshake, AlertCircle, Clock, ChevronRight, CheckCircle2, Users } from 'lucide-react';
-import { hcEnquireApi, hcLtOptionsApi, hcCatalogueApi, type HcEnquiry } from '../../../../services/homecareHelper';
+import { hcEnquireApi, hcLtOptionsApi, hcCatalogueApi, type HcEnquiry, type HcService } from '../../../../services/homecareHelper';
 import { getMyUserId, getFamilyMembersApi, type PatientFamilyMember } from '../../../../services/familyHelper';
 import { getAddressesApi } from '../../../../services/patientHelper';
 import { validatePinCode } from '../../../../utils/validators/india';
@@ -67,7 +67,7 @@ export default function LongTermEnquiryModal({
   useFamilyBookingSelection(familyMembers,setFamilyMemberId);
 
   // Form State
-  const [agenciesList, setAgenciesList] = useState<{ id: string; name: string }[]>(agencies);
+  const [agenciesList, setAgenciesList] = useState<{ id: string; name: string; mode?: string | null; rating?: number | null; ratings?: number; hours?: string }[]>(agencies);
   const [agencyId, setAgencyId] = useState<string>(preselectedAgencyId || '');
   const [careType, setCareType] = useState<string>(preselectedCareType);
   const [shiftPattern, setShiftPattern] = useState<string>(preselectedShiftPattern);
@@ -94,6 +94,9 @@ export default function LongTermEnquiryModal({
   const [highlightField, setHighlightField] = useState<string | null>(null);
 
   const getMissingEnquiryField = () => {
+    if (!agencyId && !preselectedAgencyId) {
+      return { step: 1, key: 'agency', label: 'Choose an agency to receive your enquiry', id: 'lt-agency-select' };
+    }
     if (needs.trim().length < 20) {
       return { step: 1, key: 'needs', label: 'Describe daily care needs in at least 20 characters', id: 'enquiry-field-needs' };
     }
@@ -122,31 +125,44 @@ export default function LongTermEnquiryModal({
   useEffect(() => {
     if (agencies && agencies.length > 0) {
       setAgenciesList(agencies);
-      if (!agencyId) setAgencyId(agencies[0].id);
       return;
     }
     const pin = addressPincode;
     if (/^[1-9]\d{5}$/.test(pin)) {
       hcCatalogueApi(pin)
-        .then(async (cat: any) => {
+        .then((cat) => {
           const list = cat?.services || [];
           setNoneServes(list.length === 0 ? pin : null);
-          if (list.length === 0) { setAgenciesList([]); setAgencyId(''); }
-          const unique = Array.from(
-            new Map(
-              list
-                .map((s: any) => [s.agency?.id || s.agency_id, { id: s.agency?.id || s.agency_id, name: s.agency?.name || s.agency_name }])
-                .filter(([id]: any) => Boolean(id))
-            ).values()
-          ) as { id: string; name: string }[];
+          if (list.length === 0) {
+            setAgenciesList([]);
+            if (!preselectedAgencyId) setAgencyId('');
+            return;
+          }
+          const entries: [string, { id: string; name: string; mode?: string | null; rating?: number | null; ratings?: number; hours?: string }][] = list
+            .filter((s: HcService) => Boolean(s.agency?.id))
+            .map((s: HcService) => [
+              s.agency.id,
+              {
+                id: s.agency.id,
+                name: s.agency.name,
+                mode: s.agency.mode || s.agency.homecare_mode,
+                rating: s.agency.rating ?? null,
+                ratings: s.agency.ratings ?? 0,
+                hours: s.agency.hours,
+              },
+            ]);
+          const unique = Array.from(new Map(entries).values());
           if (unique.length > 0) {
             setAgenciesList(unique);
-            setAgencyId((curr) => curr || unique[0].id);
+            setAgencyId((curr) => {
+              if (preselectedAgencyId) return curr || preselectedAgencyId;
+              return curr && unique.some((u) => u.id === curr) ? curr : '';
+            });
           }
         })
         .catch(() => undefined);
     }
-  }, [addressPincode, agencies, agencyId]);
+  }, [addressPincode, agencies, preselectedAgencyId]);
 
   useEffect(() => {
     getMyUserId().then((id) => (id ? getFamilyMembersApi(id) : []))
@@ -191,9 +207,9 @@ export default function LongTermEnquiryModal({
       return;
     }
 
-    const targetAgencyId = agencyId || (agenciesList.length > 0 ? agenciesList[0].id : preselectedAgencyId);
+    const targetAgencyId = agencyId || preselectedAgencyId;
     if (!targetAgencyId) {
-      setError('Please select a healthcare agency for your area.');
+      setError('Please choose which home care agency should receive your request.');
       return;
     }
     if (needs.trim().length < 20) {
@@ -343,26 +359,91 @@ export default function LongTermEnquiryModal({
                 </div>
               </div>
 
-              {/* Agency Selection */}
+              {/* Agency Selection (explicit choice required — never auto-selected) */}
               <div>
-                <label htmlFor="lt-agency-select" className="block text-[13px] font-bold text-[var(--hc-ink)] mb-1.5">
-                  Agency
-                </label>
-                {agenciesList.length > 0 ? (
-                  <ThemedSelect
-                    id="lt-agency-select"
-                    value={agencyId || (agenciesList[0]?.id || '')}
-                    onChange={(e) => setAgencyId(e.target.value)}
-                    data-testid="agency-select"
-                    className="w-full rounded-xl border border-slate-200 p-2.5 text-sm font-semibold text-slate-800 focus:ring-4 focus:ring-teal-600/10 focus:border-teal-600"
-                    required
-                  >
-                    {agenciesList.map((ag) => (
-                      <option key={ag.id} value={ag.id}>
-                        {ag.name}
-                      </option>
-                    ))}
-                  </ThemedSelect>
+                <div className="flex items-baseline justify-between gap-2 mb-1">
+                  <label htmlFor="lt-agency-select" className="block text-[13px] font-bold text-[var(--hc-ink)]">
+                    Choose home care agency <span className="text-rose-600">*</span>
+                  </label>
+                  {addressPincode && agenciesList.length > 0 && (
+                    <span className="text-[11px] font-semibold text-slate-500">Serving PIN {addressPincode}</span>
+                  )}
+                </div>
+                {preselectedAgencyId && preselectedAgencyName ? (
+                  <div className="p-3 bg-[var(--hc-mint)] border border-[var(--hc-deep)] rounded-xl text-xs font-bold text-[var(--hc-ink)] flex items-center justify-between gap-2">
+                    <span>Requesting quote from: {preselectedAgencyName}</span>
+                    <CheckCircle2 className="w-4 h-4 text-[var(--hc-deep)] shrink-0" />
+                  </div>
+                ) : agenciesList.length > 0 ? (
+                  agenciesList.length <= 6 ? (
+                    <div
+                      id="lt-agency-select"
+                      data-testid="agency-select"
+                      role="radiogroup"
+                      tabIndex={-1}
+                      aria-label="Choose home care agency"
+                      className={`space-y-2 rounded-xl transition-all duration-300 ${
+                        highlightField === 'agency' ? 'ring-4 ring-orange-200 p-1 -m-1' : ''
+                      }`}
+                    >
+                      <p className="text-[11.5px] text-slate-600">
+                        No agency is pre-selected. Your enquiry goes only to the agency you choose below.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {agenciesList.map((ag) => {
+                          const picked = agencyId === ag.id;
+                          return (
+                            <button
+                              key={ag.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={picked}
+                              onClick={() => { setAgencyId(ag.id); setError(null); }}
+                              className={`text-left px-3 py-2.5 rounded-xl border transition flex items-start justify-between gap-2 ${
+                                picked
+                                  ? 'border-[var(--hc-deep)] bg-[var(--hc-mint)] text-[var(--hc-ink)] ring-1 ring-[var(--hc-deep)]'
+                                  : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-extrabold truncate">{ag.name}</div>
+                                <div className="text-[11px] text-slate-500 mt-0.5">
+                                  {[
+                                    ag.mode === 'INDIVIDUAL' ? 'Individual professional' : 'Home care agency',
+                                    ag.rating != null && (ag.ratings || 0) > 0 ? `★ ${Number(ag.rating).toFixed(1)} (${ag.ratings})` : '',
+                                  ].filter(Boolean).join(' · ')}
+                                </div>
+                              </div>
+                              {picked && <CheckCircle2 className="w-4 h-4 text-[var(--hc-deep)] shrink-0 mt-0.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-[11.5px] text-slate-600">
+                        No agency is pre-selected. Choose which agency should receive your enquiry.
+                      </p>
+                      <ThemedSelect
+                        id="lt-agency-select"
+                        value={agencyId}
+                        onChange={(e) => { setAgencyId(e.target.value); setError(null); }}
+                        data-testid="agency-select"
+                        className={`w-full rounded-xl border border-slate-200 p-2.5 text-sm font-semibold text-slate-800 focus:ring-4 focus:ring-teal-600/10 focus:border-teal-600 ${
+                          highlightField === 'agency' ? 'ring-4 ring-orange-200 border-[var(--hc-orange)]' : ''
+                        }`}
+                        required
+                      >
+                        <option value="">-- Select an agency ({agenciesList.length} available) --</option>
+                        {agenciesList.map((ag) => (
+                          <option key={ag.id} value={ag.id}>
+                            {ag.name}
+                          </option>
+                        ))}
+                      </ThemedSelect>
+                    </div>
+                  )
                 ) : (
                   <div className="space-y-2">
                   {!preselectedAgencyName && (
@@ -478,6 +559,15 @@ export default function LongTermEnquiryModal({
                 <button
                   type="button"
                   onClick={() => {
+                    if (!agencyId && !preselectedAgencyId) {
+                      setError('Please choose an agency before continuing.');
+                      const el = document.getElementById('lt-agency-select');
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      (el as HTMLElement)?.focus?.();
+                      setHighlightField('agency');
+                      setTimeout(() => setHighlightField(null), 2500);
+                      return;
+                    }
                     if (needs.trim().length < 20) {
                       setError('Please describe daily needs in at least 20 characters before continuing.');
                       const el = document.getElementById('enquiry-field-needs');
@@ -491,13 +581,15 @@ export default function LongTermEnquiryModal({
                     setStep(2);
                   }}
                   className={`bg-[var(--hc-orange)] hover:bg-[var(--hc-orange-dark)] text-white font-bold text-[13px] px-5 min-h-11 rounded-xl flex items-center gap-1.5 transition ${
-                    needs.trim().length < 20 ? 'opacity-60 cursor-pointer' : ''
+                    (!agencyId && !preselectedAgencyId) || needs.trim().length < 20 ? 'opacity-60 cursor-pointer' : ''
                   }`}
                 >
                   <span>Continue to Shift & Schedule</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
-                {needs.trim().length < 20 && (
+                {(!agencyId && !preselectedAgencyId) ? (
+                  <p role="alert" className="text-[12px] text-rose-700 font-semibold text-right">Choose an agency to receive your enquiry</p>
+                ) : needs.trim().length < 20 && (
                   <p role="alert" className="text-[12px] text-rose-700 font-semibold text-right">Describe daily care needs in at least 20 characters</p>
                 )}
               </div>
@@ -728,7 +820,47 @@ export default function LongTermEnquiryModal({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2"><HomePinField value={homePin} onChange={setHomePin} who="care manager and caregiver" /></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2">
+                  <HomePinField
+                    value={homePin}
+                    onChange={setHomePin}
+                    who="care manager and caregiver"
+                    currentAddress={{
+                      line: addressLine,
+                      area: addressArea,
+                      city: addressCity,
+                      pincode: addressPincode,
+                      landmark: addressLandmark,
+                    }}
+                    onAddressResolved={(r) => {
+                      if (r.line) setAddressLine(r.line);
+                      if (r.area) setAddressArea(r.area);
+                      if (r.city) setAddressCity(r.city);
+                      if (r.pincode) setAddressPincode(r.pincode);
+                      if (r.landmark) setAddressLandmark(r.landmark);
+                      if (r.pin !== undefined) setHomePin(r.pin);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Selected Agency Confirmation before Submitting */}
+              <div className="bg-white border border-[var(--hc-line-strong)] rounded-xl p-3 text-xs flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="block text-[11px] font-bold text-slate-500">Sending enquiry to</span>
+                  <b className="block text-sm text-[var(--hc-ink)] truncate">
+                    {agenciesList.find((a) => a.id === agencyId)?.name || preselectedAgencyName || 'No agency selected yet'}
+                  </b>
+                </div>
+                {!preselectedAgencyId && (
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="text-xs font-bold text-[var(--hc-deep)] hover:underline shrink-0"
+                  >
+                    Change
+                  </button>
+                )}
               </div>
 
               {/* Service SLA Callout */}

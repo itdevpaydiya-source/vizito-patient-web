@@ -36,7 +36,10 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const step=Math.min(2,Math.max(0,Number(params.get('hv_step')||0)));
  const goStep=(n:number)=>{setParams(p=>{const q=new URLSearchParams(p);if(n)q.set('hv_step',String(n));else q.delete('hv_step');return q;});window.scrollTo({top:0,behavior:'smooth'});};
  const covered=useMemo(()=>new Set(offer.pincodes),[offer.pincodes]);
- const areaText=homeVisitAreaSummary(offer,pincode);
+ // Newer offers come with a travel radius: the map pin decides coverage, not the PIN code.
+ const byRadius=offer.radius_km!=null;
+ const areaText=byRadius?`homes up to ${offer.radius_km} km away`:homeVisitAreaSummary(offer,pincode);
+ const usable=(a:PatientAddress)=>byRadius?!!a.pin:covered.has(a.pincode||'');
 
  // ── Step 1: dates (14 days, free times per day) ──
  const [days,setDays]=useState<{date:string;times:string[]|null}[]>(()=>Array.from({length:7},(_,i)=>({date:istDay(i),times:null})));
@@ -63,7 +66,7 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const [reason,setReason]=useState('');
  const [touched,setTouched]=useState<Record<string,boolean>>({}),[tried,setTried]=useState(false);
  useEffect(()=>{getPatientProfileApi().then(p=>{if(p)setSelf({name:p.fullName,phone:p.phone,gender:p.gender,dateOfBirth:p.dateOfBirth});}).catch(()=>{});
-  getAddressesApi().then(list=>{setSaved(list);const ok=list.filter(a=>covered.has(a.pincode||''));const pick=ok.find(a=>a.isDefault&&a.pincode===pincode)||ok.find(a=>a.pincode===pincode)||ok.find(a=>a.isDefault)||ok[0];
+  getAddressesApi().then(list=>{setSaved(list);const ok=list.filter(usable);const pick=ok.find(a=>a.isDefault&&a.pincode===pincode)||ok.find(a=>a.pincode===pincode)||ok.find(a=>a.isDefault)||ok[0];
    if(pick)pickSaved(pick);else setAddrChoice('new');}).catch(()=>{setSaved([]);setAddrChoice('new');});},[]);// eslint-disable-line react-hooks/exhaustive-deps
  function pickSaved(a:PatientAddress){setAddrChoice(a.addressId);setAddress({line:a.addressLine1||'',area:a.addressLine2||'',city:a.city||'',pincode:a.pincode||'',landmark:a.landmark||''});setPin(a.pin||null);}
  const member=who?family.find(f=>String(f.memberUserId)===who):null;
@@ -71,16 +74,17 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const errs={
   line:address.line.trim().length<5?'Enter the house / flat number and street.':'',
   city:address.city.trim().length<2?'Enter the city.':'',
-  pincode:!/^[1-9]\d{5}$/.test(address.pincode)?'Enter a valid 6-digit PIN code.':!covered.has(address.pincode)?`${doctorLabel} doesn’t make home visits at this address (PIN ${address.pincode}). Choose another address in the doctor’s area.`:'',
+  pincode:byRadius?(address.pincode&&!/^[1-9][0-9]{5}$/.test(address.pincode)?'Enter a valid 6-digit PIN code.':''):!/^[1-9]\d{5}$/.test(address.pincode)?'Enter a valid 6-digit PIN code.':!covered.has(address.pincode)?`${doctorLabel} doesn’t make home visits at this address (PIN ${address.pincode}). Choose another address in the doctor’s area.`:'',
+  pin:!pin?'Drop a pin on the map so the doctor can find the address.':'',
   reason:reason.trim().length<5?'Tell the doctor briefly why you need a home visit (at least 5 characters).':'',
  };
  const show=(k:keyof typeof errs)=>(tried||touched[k])&&errs[k]?errs[k]:'';
- const step2Ok=!errs.line&&!errs.city&&!errs.pincode&&!errs.reason;
+ const step2Ok=!errs.line&&!errs.city&&!errs.pincode&&!errs.pin&&!errs.reason;
 
  // ── Step 3: payment + send ──
  const [pay,setPay]=useState<'CASH'|'UPI'>('CASH'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[slotGone,setSlotGone]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null);
  const body=()=>({doctor_partner_id:doctor.id,visit_date:date,visit_time:time,reason:reason.trim(),family_member_id:who||undefined,
-  address:{line:address.line.trim(),area:address.area.trim()||undefined,city:address.city.trim(),pincode:address.pincode,landmark:address.landmark.trim()||undefined,pin:pin||undefined}});
+  address:{line:address.line.trim(),area:address.area.trim()||undefined,city:address.city.trim(),pincode:address.pincode||undefined,landmark:address.landmark.trim()||undefined,pin:pin||undefined}});
  const fail=(e:unknown,fallback:string)=>{const m=labError(e,fallback);setError(m);setSlotGone(/no longer available|choose another time/i.test(m));};
  const send=async()=>{
   if(busy)return;setError('');setSlotGone(false);setBusy(true);
@@ -143,15 +147,15 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
     </section>
     <section className="dj-final-card"><h3>Visit address</h3><p className="dj-hint">{doctorLabel} visits {areaText}.</p>
      {saved===null?<p role="status">Loading your saved addresses…</p>:<div className="hv-addresses" role="radiogroup" aria-label="Visit address">
-      {saved.map(a=>{const ok=covered.has(a.pincode||'');return <button key={a.addressId} role="radio" aria-checked={addrChoice===a.addressId} disabled={!ok} onClick={()=>pickSaved(a)}>
-       <MapPin/><span><strong>{a.label||(a.addressType==='HOME'?'Home':a.addressType==='WORK'?'Work':'Saved address')}{a.isDefault?' · Default':''}</strong><small>{[a.addressLine1,a.addressLine2,a.city].filter(Boolean).join(', ')} – {a.pincode||'No PIN'}</small>{!ok&&<em>Outside {doctorLabel}’s visit area</em>}</span></button>;})}
+      {saved.map(a=>{const ok=usable(a);return <button key={a.addressId} role="radio" aria-checked={addrChoice===a.addressId} disabled={!ok} onClick={()=>pickSaved(a)}>
+       <MapPin/><span><strong>{a.label||(a.addressType==='HOME'?'Home':a.addressType==='WORK'?'Work':'Saved address')}{a.isDefault?' · Default':''}</strong><small>{[a.addressLine1,a.addressLine2,a.city].filter(Boolean).join(', ')} – {a.pincode||'No PIN'}</small>{!ok&&<em>{byRadius?'No map pin yet. Use a different address and drop a pin.':`Outside ${doctorLabel}’s visit area`}</em>}</span></button>;})}
       <button role="radio" aria-checked={addrChoice==='new'} onClick={()=>{setAddrChoice('new');setAddress({line:'',area:'',city:'',pincode:covered.has(pincode)?pincode:'',landmark:''});setPin(null);setTouched({});}}><Plus/><span><strong>Use a different address</strong><small>Enter it below and drop a pin</small></span></button>
      </div>}
      {addrChoice==='new'&&<div className="dj-address hv-form">
       {([['line','House / flat no. and street',120,true,'address-line1'],['area','Area / locality',60,false,'address-line2'],['landmark','Landmark',60,false,'off'],['city','City',40,true,'address-level2'],['pincode','PIN code',6,true,'postal-code']] as const).map(([k,label,max,req,ac])=>{const er=k in errs?show(k as keyof typeof errs):'';
-       return <label key={k} className={er?'hv-invalid':''}>{label}{req?' *':' (optional)'}<input value={address[k]} maxLength={max} autoComplete={ac} inputMode={k==='pincode'?'numeric':undefined} aria-invalid={!!er} onBlur={()=>setTouched(t=>({...t,[k]:true}))}
+       return <label key={k} className={er?'hv-invalid':''}>{label}{req&&!(byRadius&&k==='pincode')?' *':' (optional)'}<input value={address[k]} maxLength={max} autoComplete={ac} inputMode={k==='pincode'?'numeric':undefined} aria-invalid={!!er} onBlur={()=>setTouched(t=>({...t,[k]:true}))}
         onChange={e=>setAddress({...address,[k]:k==='pincode'?e.target.value.replace(/\D/g,'').slice(0,6):k==='city'?e.target.value.replace(/[^A-Za-z .-]/g,''):e.target.value})}/>{er&&<small className="hv-err" role="alert">{er}</small>}</label>;})}
-      <div className="hv-pin"><HomePinField value={pin} onChange={setPin} who="doctor" currentAddress={address} onAddressResolved={r=>{setAddress(cur=>({...cur,line:r.line||cur.line,area:r.area||cur.area,city:r.city||cur.city,pincode:r.pincode||cur.pincode,landmark:r.landmark||cur.landmark}));if(r.pin!==undefined)setPin(r.pin);}}/></div>
+      <div className="hv-pin"><HomePinField value={pin} onChange={setPin} who="doctor" currentAddress={address} onAddressResolved={r=>{setAddress(cur=>({...cur,line:r.line||cur.line,area:r.area||cur.area,city:r.city||cur.city,pincode:r.pincode||cur.pincode,landmark:r.landmark||cur.landmark}));if(r.pin!==undefined)setPin(r.pin);}}/>{show('pin')&&<small className="hv-err" role="alert">{show('pin')}</small>}</div>
      </div>}
      {addrChoice!=='new'&&show('pincode')&&<small className="hv-err" role="alert">{show('pincode')}</small>}
     </section>

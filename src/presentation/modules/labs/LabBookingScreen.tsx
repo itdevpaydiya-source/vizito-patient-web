@@ -97,7 +97,7 @@ export default function LabBookingScreen() {
   const setDate=(value:string)=>updateAppointment({date:value,time:null});
   const addressHasFields=addr.line.trim().length>=5&&addr.city.trim().length>=2&&validHomePin(addr.pincode);
   const step = requestedStep <= 2 ? requestedStep : !lab||!labs?.some(l=>l.id===lab.id&&l.locations.some(c=>c.id===centreId)) ? 2 : mode==='HOME'&&requestedStep>3&&!addressHasFields?3:requestedStep >= 4 && !time ? 3 : requestedStep;
-  const [pay, setPay] = useState<'UPI' | 'CASH'>('CASH');
+  const [pay, setPay] = useState<'UPI' | 'CASH'>('UPI');
   const [reason,setReason]=useState('');
   const [catalogueRetry,setCatalogueRetry]=useState(0);
   const [upi, setUpi] = useState('');
@@ -131,7 +131,11 @@ export default function LabBookingScreen() {
       if (r.status !== 'OPEN') { setError('These tests are already booked. See My lab bookings.'); return; }
       setHcReq({ id: r.id, reason: r.reason, by: r.requested_by, agency: o.agency_name || 'the agency', patient: o.patient_name,patientProfileId:o.patient_profile_id });
       if (!params.has('tests')) setChosen(r.tests.map((t) => t.code)); setMode('HOME');
-      setAddr({ line: o.address || '', area: '', landmark: o.landmark || '', city: '', pincode: o.pincode || '' });
+      // The care order stores one address string ("line, area, City, PIN"): take the city out of it
+      // so it is not typed again (and not shown twice).
+      const parts = (o.address || '').split(',').map((x) => x.trim()).filter((x) => x && x !== o.pincode && !/^\d{6}$/.test(x));
+      const hcCity = parts.length > 1 && /^[A-Za-z .-]{2,40}$/.test(parts[parts.length - 1]) ? parts.pop()! : city;
+      setAddr({ line: parts.join(', '), area: '', landmark: o.landmark || '', city: hcCity || '', pincode: o.pincode || '' });
     }).catch((e) => setError(labError(e, 'Could not load the care-team request.')));
   }, [hcId, hcOrderId]);
   useEffect(() => { setError(null);fetchLabTestsApi().then(setTests).catch((e) => setError(labError(e, 'Could not load tests.'))); }, [catalogueRetry]);
@@ -174,8 +178,10 @@ export default function LabBookingScreen() {
     else if(lab){setLab(null);setCentreId(null);}
   },[labs,labParam,pkg]);
   const selectLab=(selected:LabHit)=>{
-    if(lab?.id!==selected.id){setLab(selected);setCentreId(selected.locations[0]?.id??null);setMode('LAB_VISIT');setTime('');}
-    const updated=latestParams();updated.set('lab',selected.id);if(lab?.id!==selected.id){updated.delete('date');updated.delete('time');updated.delete('centre');updated.set('visit','LAB_VISIT');}navigationParams.current=updated;setParams(updated,{replace:true});
+    // Keep home collection when the patient came for it and this lab collects at their PIN.
+    const visit:'HOME'|'LAB_VISIT'=mode==='HOME'&&selected.home_collection?.available!==false?'HOME':'LAB_VISIT';
+    if(lab?.id!==selected.id){setLab(selected);setCentreId(selected.locations[0]?.id??null);setMode(visit);setTime('');}
+    const updated=latestParams();updated.set('lab',selected.id);if(lab?.id!==selected.id){updated.delete('date');updated.delete('time');updated.delete('centre');updated.set('visit',visit);}navigationParams.current=updated;setParams(updated,{replace:true});
   };
 
   // A doctor at a hospital with its own lab: that lab is offered first and pre-selected (patient may change it).
@@ -236,6 +242,10 @@ export default function LabBookingScreen() {
   const total = testsTotal + fee;
   const scheduleTestsTotal=lab?.locations.find(c=>c.id===centreId)?.total??lab?.total;
   const scheduleTotal=typeof scheduleTestsTotal==='number'&&Number.isFinite(scheduleTestsTotal)&&(mode!=='HOME'||typeof home?.fee==='number')?scheduleTestsTotal+fee:undefined;
+  // Saved/geocoded addresses can come without a city; fall back to the search city so booking isn't silently blocked.
+  const cityFilledFor=useRef('');
+  useEffect(()=>{if(mode!=='HOME'||!addr.line||cityFilledFor.current===addr.line)return;cityFilledFor.current=addr.line;if(!addr.city.trim()&&city)setAddr(a=>({...a,city}));},[mode,addr.line,addr.city,city]);
+  const cityMissing = mode === 'HOME' && !!addr.line && addr.city.trim().length < 2;
   const addrReady = mode !== 'HOME' || (addr.line.trim().length >= 5 && addr.city.trim().length >= 2 && homeOk);
 
   const book = async () => {
@@ -339,7 +349,7 @@ export default function LabBookingScreen() {
         availability={availability} loading={availabilityBusy||(!availability&&!availabilityError&&(mode==='LAB_VISIT'||validHomePin(addr.pincode)))} error={availabilityError} onRetry={()=>setAvailabilityTry(n=>n+1)} notice={slotNotice}
         address={[addr.line,addr.area,addr.city,addr.pincode].filter(Boolean).join(', ')} pincode={addr.pincode} addressReady={addrReady} savedLocation={comparisonAddress?.pin}
         testsTotal={scheduleTestsTotal} total={scheduleTotal} busy={busy}
-        addressFields={<div className="mt-3 space-y-3"><p className="text-sm">{[addr.line,addr.city,addr.pincode].filter(Boolean).join(', ')}</p><details className="lj-address-edit"><summary>Change / Add new address</summary><div className="mt-3 space-y-3">{savedAddresses.length>0&&<label className="lab-schedule-centre">Saved collection address<ThemedSelect aria-label="Saved collection address" value={savedAddresses.find(a=>a.addressLine1===addr.line&&a.pincode===addr.pincode)?.addressId||''} onChange={e=>{const a=savedAddresses.find(a=>a.addressId===e.target.value);if(!a){setAddr({line:'',area:'',landmark:'',city:city,pincode:addr.pincode});setHomePin(null);updateAppointment({address:null,date:null,time:null});}if(a){setAddr({line:a.addressLine1||'',area:a.addressLine2||'',landmark:a.landmark||'',city:a.city||'',pincode:a.pincode||''});setHomePin(a.pin||null);updateAppointment({address:a.addressId,pincode:a.pincode,date:null,time:null});}}}><option value="">Enter another address</option>{savedAddresses.map(a=><option key={a.addressId} value={a.addressId}>{[a.label,a.addressLine1,a.city,a.pincode].filter(Boolean).join(', ')}</option>)}</ThemedSelect></label>}
+        addressFields={<div className="mt-3 space-y-3"><p className="text-sm">{[addr.line,addr.city,addr.pincode].filter(Boolean).join(', ')}</p>{cityMissing&&<p role="alert" className="text-xs font-semibold text-rose-700">City is missing — add it below to continue.</p>}<details className="lj-address-edit" open={cityMissing||undefined}><summary>Change / Add new address</summary><div className="mt-3 space-y-3">{savedAddresses.length>0&&<label className="lab-schedule-centre">Saved collection address<ThemedSelect aria-label="Saved collection address" value={savedAddresses.find(a=>a.addressLine1===addr.line&&a.pincode===addr.pincode)?.addressId||''} onChange={e=>{const a=savedAddresses.find(a=>a.addressId===e.target.value);if(!a){setAddr({line:'',area:'',landmark:'',city:city,pincode:addr.pincode});setHomePin(null);updateAppointment({address:null,date:null,time:null});}if(a){setAddr({line:a.addressLine1||'',area:a.addressLine2||'',landmark:a.landmark||'',city:a.city||'',pincode:a.pincode||''});setHomePin(a.pin||null);updateAppointment({address:a.addressId,pincode:a.pincode,date:null,time:null});}}}><option value="">Enter another address</option>{savedAddresses.map(a=><option key={a.addressId} value={a.addressId}>{[a.label,a.addressLine1,a.city,a.pincode].filter(Boolean).join(', ')}</option>)}</ThemedSelect></label>}
             <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="Collection address">
               <input aria-label="House / flat and street" value={addr.line} onChange={(e) => setAddr({ ...addr, line: e.target.value.slice(0, 120) })} placeholder="House / flat no. and street" className={`${field} sm:col-span-2`} />
               <input aria-label="Area" value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value.slice(0, 60) })} placeholder="Area / locality" className={field} />

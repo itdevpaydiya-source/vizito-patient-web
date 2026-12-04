@@ -230,6 +230,11 @@ export function OrderCard({
             <span className="text-[10px] font-mono font-bold text-slate-500">{o.order_number}</span>
           </div>
           <span className="block text-base font-black text-slate-900">{o.service_name}</span>
+          {o.long_term?.coverage && (
+            <span className="block text-xs font-bold text-teal-900 mt-0.5">
+              Cycle {o.long_term.cycle_no} of {o.long_term.total_cycles} · {o.long_term.coverage.summary}
+            </span>
+          )}
           <span className="block text-xs text-slate-600">
             {o.agency_name} ·{' '}
             {o.sessions > 1

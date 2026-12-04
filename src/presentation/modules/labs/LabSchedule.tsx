@@ -227,6 +227,12 @@ export default function LabSchedule(p: Props) {
                   <span className="text-xs text-slate-500 block mt-0.5">
                     Visit the lab centre at your chosen time slot
                   </span>
+                  {/* Home-collection-only lab here: its only centre is outside the search area. */}
+                  {lab.locations.length > 0 && lab.locations.every((c) => c.home_base) && (
+                    <span className="text-xs font-semibold text-amber-700 block mt-1">
+                      {lab.locations[0].distance_km != null ? `Centre is ${Math.round(lab.locations[0].distance_km)} km away` : 'Centre is outside your area'}
+                    </span>
+                  )}
                 </div>
               </button>
 

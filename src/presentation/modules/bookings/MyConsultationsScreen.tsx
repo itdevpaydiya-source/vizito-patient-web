@@ -5,7 +5,7 @@ import {useBookingActivity} from '../../../services/BookingActivityContext';
 import {StateLoading,StateError,StateNotFound} from './BookingStates';
 import BookingFilters,{emptyBookingFilters,type BookingFiltersValue} from './BookingFilters';
 import {bookingTypes} from './bookingOverviewData';
-import {addressOf,dateLabel,dateOf,placeOf,refOf,statusClass,statusText,subtitleOf,timeRange,timeOf,type Booking,type BookingStatus,type BookingType} from './bookingsPresentation';
+import {addressOf,dateLabel,dateOf,inService,placeOf,refOf,statusClass,statusText,subtitleOf,timeRange,timeOf,type Booking,type BookingStatus,type BookingType} from './bookingsPresentation';
 import {formatDoctorName} from '../../../utils/doctorLabel';
 import './BookingsReference.css';
 import './BookingsOverview.css';
@@ -33,10 +33,13 @@ export default function MyConsultationsScreen(){
  const [tab,setTab]=useState<'all'|BookingStatus>('upcoming'),[query,setQuery]=useState(''),[filters,setFilters]=useState<BookingFiltersValue>(emptyBookingFilters),[filterOpen,setFilterOpen]=useState(false),[limit,setLimit]=useState(8);
  useEffect(()=>setLimit(8),[tab,query,filters]);
  const all=bookingTypes.flatMap(type=>groups[type].bookings),initial=bookingTypes.every(t=>groups[t].state==='loading'),failed=bookingTypes.every(t=>groups[t].state==='error'),unsettled=bookingTypes.some(t=>groups[t].state!=='ready');
- const counts={all:all.length,active:all.filter(b=>b.section==='active').length,upcoming:all.filter(b=>b.section==='upcoming').length,completed:all.filter(b=>b.section==='completed').length,cancelled:all.filter(b=>b.section==='cancelled').length};
- const matching=(type:BookingType,ignoreType=false)=>groups[type].bookings.filter(b=>{const date=dateOf(b);return (tab==='all'||b.section===tab)&&(ignoreType||filters.type==='All'||filters.type===type)&&(filters.status==='all'||b.section===filters.status)&&(!filters.from||!!date&&date>=filters.from)&&(!filters.to||!!date&&date<=filters.to)&&(!query.trim()||[...subtitleOf(b),refOf(b),placeOf(b),addressOf(b),services[type].title,...(b.labOrder?.tests||[])].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase()));});
+ // Rows for a service chip (a doctor home visit also belongs to Home care), with the search/date filters; the status tab unless ignoreTab.
+ const matching=(service:BookingType|'All',ignoreTab=false)=>bookingTypes.flatMap(type=>groups[type].bookings.filter(b=>{const date=dateOf(b);return (ignoreTab||tab==='all'||b.section===tab)&&inService(b,type,service)&&(filters.status==='all'||b.section===filters.status)&&(!filters.from||!!date&&date>=filters.from)&&(!filters.to||!!date&&date<=filters.to)&&(!query.trim()||[...subtitleOf(b),refOf(b),placeOf(b),addressOf(b),services[type].title,...(b.labOrder?.tests||[])].filter(Boolean).join(' ').toLowerCase().includes(query.trim().toLowerCase()));}).map(b=>({b,type})));
+ // Tab counts follow the same service/search filters as the list, so a count never points at an empty list.
+ const counted=matching(filters.type,true).map(r=>r.b);
+ const counts={all:counted.length,active:counted.filter(b=>b.section==='active').length,upcoming:counted.filter(b=>b.section==='upcoming').length,completed:counted.filter(b=>b.section==='completed').length,cancelled:counted.filter(b=>b.section==='cancelled').length};
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const rows=bookingTypes.flatMap(type=>matching(type).map(b=>({b,type}))).sort((a,b)=>{
+ const rows=matching(filters.type).sort((a,b)=>{
   const rank=(s:BookingStatus)=>s==='active'?0:s==='upcoming'?1:2;
   const ra=rank(a.b.section),rb=rank(b.b.section);if(ra!==rb)return ra-rb;
   if((a.b.section==='upcoming'||a.b.section==='active')&&(b.b.section==='upcoming'||b.b.section==='active')){const aFuture=(dateOf(a.b)||'9999')>=today,bFuture=(dateOf(b.b)||'9999')>=today;if(aFuture!==bFuture)return aFuture?-1:1;}
@@ -53,7 +56,7 @@ export default function MyConsultationsScreen(){
   <div className="bko-workspace">
    <div className="bko-status" role="group" aria-label="Booking status">{(['active','upcoming','all','completed','cancelled'] as const).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);setFilters(f=>({...f,status:'all'}));}}>{labels[t]}{!unsettled&&<span>{counts[t]}</span>}</button>)}</div>
    <div className="bko-search-row"><label className="bko-search"><Search/><input aria-label="Search bookings" placeholder="Search by provider, booking ID or service" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear booking search" onClick={()=>setQuery('')}><X/></button>}</label><button className="bko-filter" onClick={()=>setFilterOpen(true)} aria-label="Filter bookings" aria-expanded={filterOpen}><Filter/>Filters{(filters.from||filters.to||filters.status!=='all')&&<span className="bko-filter-dot"/>}</button></div>
-   <div className="bko-services" role="group" aria-label="Booking service"><button aria-pressed={filters.type==='All'} onClick={()=>setFilters(f=>({...f,type:'All'}))}>All services</button>{bookingTypes.map(type=>{const Icon=services[type].icon;return <button key={type} aria-pressed={filters.type===type} onClick={()=>setFilters(f=>({...f,type}))}><Icon/>{services[type].label}{groups[type].state==='ready'&&<span>{matching(type,true).length}</span>}</button>;})}</div>
+   <div className="bko-services" role="group" aria-label="Booking service"><button aria-pressed={filters.type==='All'} onClick={()=>setFilters(f=>({...f,type:'All'}))}>All services</button>{bookingTypes.map(type=>{const Icon=services[type].icon;return <button key={type} aria-pressed={filters.type===type} onClick={()=>setFilters(f=>({...f,type}))}><Icon/>{services[type].label}{groups[type].state==='ready'&&<span>{matching(type).length}</span>}</button>;})}</div>
    {(filters.from||filters.to||filters.status!=='all')&&<div className="bko-active-filters"><span>{filters.from||'Any date'} – {filters.to||'Any date'}{filters.status!=='all'?` · ${labels[filters.status]}`:''}</span><button onClick={()=>setFilters(f=>({...f,from:'',to:'',status:'all'}))}>Clear date & status filters <X/></button></div>}
   </div>
   {!initial&&!failed&&bookingTypes.filter(t=>groups[t].state==='error').map(type=><div role="alert" className="bko-inline-state" key={type}><span>{services[type].label} could not be loaded. Other bookings are still available.</span><button onClick={()=>reload(type)}><RotateCcw/>Retry</button></div>)}

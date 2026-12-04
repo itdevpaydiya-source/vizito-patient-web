@@ -1,0 +1,69 @@
+/* Home sample collection tracker (patient). Uses the lab booking palette: navy text, blue for the
+   live step, green for done, rose only for a problem. */
+.lab-home-visit{background:#fff;border:1px solid #e0eafa;border-radius:6px;padding:15px;min-width:0;color:#07164f;display:grid;gap:14px}
+.lab-home-visit.is-hero{border-radius:16px;padding:20px}
+.lab-home-visit h2{font-size:16px;font-weight:750;margin:0;display:flex;align-items:center;gap:7px}
+.lab-home-visit h2 svg{width:17px;height:17px;color:#194691}
+.lab-home-status strong{display:block;font-size:20px;line-height:1.3;font-weight:800;color:#07164f}
+.lab-home-status p{margin:4px 0 0;font-size:14px;line-height:1.5;color:#476499;max-width:62ch}
+.lab-home-visit.lab-home-failed{border-color:#f3cad3}
+.lab-home-visit.lab-home-failed .lab-home-status strong{color:#b51b36}
+.lab-home-visit.lab-home-cancelled .lab-home-status strong{color:#4c5c7d}
+
+/* Progress: one row of dots joined by a line, labels underneath. */
+.lab-home-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.lab-home-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:12px;line-height:1.35;color:#6b7fa6;padding:0 2px}
+.lab-home-steps li:not(:first-child)::before{content:'';position:absolute;top:11px;right:50%;width:100%;height:2px;background:#dce7f8}
+.lab-home-steps li.is-done::before,.lab-home-steps li.is-current::before{background:#75d6b0}
+.lab-home-steps li.is-failed::before{background:#f3cad3}
+.lab-home-dot{position:relative;z-index:1;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #d4deef;background:#fff;flex:none}
+.lab-home-dot svg{width:14px;height:14px;stroke-width:3}
+.is-done .lab-home-dot{background:#00a460;border-color:#00a460;color:#fff}
+.is-current .lab-home-dot{border-color:#075eff;box-shadow:0 0 0 4px #e2edff}
+.is-current .lab-home-dot:empty::after{content:'';width:10px;height:10px;border-radius:50%;background:#075eff}
+.lab-home-steps li:last-child.is-current .lab-home-dot{background:#00a460;border-color:#00a460;color:#fff;box-shadow:0 0 0 4px #ddf7ea}
+.is-failed .lab-home-dot{background:#d0263d;border-color:#d0263d;color:#fff;box-shadow:0 0 0 4px #ffe4e9}
+.lab-home-steps .is-done{color:#0e235a}
+.lab-home-steps .is-current,.lab-home-steps .is-failed{color:#07164f;font-weight:700}
+.lab-home-steps .is-failed{color:#b51b36}
+.lab-home-stepcount{display:none;margin:-4px 0 0;font-size:14px;font-weight:650;color:#0e235a}
+
+.lab-home-reason{display:flex;gap:10px;align-items:flex-start;margin:0;padding:10px 12px;border-radius:5px;background:#fff2f5;border:1px solid #f3cad3;color:#7d1426;font-size:14px;line-height:1.5}
+.lab-home-reason svg{width:18px;height:18px;flex:none;margin-top:1px;color:#d0263d}
+.lab-home-reason b{display:block;font-weight:700;color:#b51b36}
+.lab-home-actions{display:flex;flex-wrap:wrap;gap:10px}
+.lab-home-actions .booking-button{min-height:44px;padding:8px 16px}
+.lab-home-note{margin:0;font-size:12px;line-height:1.5;color:#6c7d9d;flex-basis:100%}
+
+.lab-home-collector{display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid #edf2fa}
+.lab-home-avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e8f2ff;color:#083778;font-weight:800;font-size:15px;flex:none}
+.lab-home-collector>div{flex:1;min-width:0}
+.lab-home-collector>div>strong{display:block;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.lab-home-collector>div>span{display:block;font-size:13px;color:#5673a8}
+.lab-home-collector .booking-button{min-height:44px;padding:8px 18px}
+
+.lab-home-code{display:flex;align-items:center;gap:18px;padding:14px 16px;border:1.5px dashed #91b5ff;border-radius:8px;background:#f5f9ff}
+.lab-home-code-digits{font-size:34px;line-height:1;font-weight:800;letter-spacing:.32em;margin-right:-.32em;color:#07164f;font-variant-numeric:tabular-nums;flex:none}
+.lab-home-code strong{display:block;font-size:14px;font-weight:700}
+.lab-home-code p{margin:2px 0 0;font-size:13px;line-height:1.45;color:#476499}
+
+@media(max-width:559px){
+ .lab-home-visit,.lab-home-visit.is-hero{padding:13px;gap:12px}
+ .lab-home-status strong{font-size:18px}
+ /* Narrow screens: the dots become a segmented bar and one line names the current step. */
+ .lab-home-steps{gap:4px}
+ .lab-home-steps li{padding:0}
+ .lab-home-steps li::before{display:none}
+ .lab-home-dot,.is-current .lab-home-dot,.is-failed .lab-home-dot,.lab-home-steps li:last-child.is-current .lab-home-dot{width:100%;height:6px;border-radius:3px;border:0;background:#dce7f8;box-shadow:none}
+ .is-done .lab-home-dot{background:#00a460}
+ .is-current .lab-home-dot{background:#075eff}
+ .lab-home-steps li:last-child.is-current .lab-home-dot{background:#00a460}
+ .is-failed .lab-home-dot{background:#d0263d}
+ .lab-home-dot svg,.is-current .lab-home-dot:empty::after{display:none}
+ .lab-home-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .lab-home-stepcount{display:block}
+ .lab-home-actions .booking-button{flex:1 1 100%}
+ .lab-home-code{flex-direction:column;align-items:flex-start;gap:10px}
+ .lab-home-code-digits{font-size:32px}
+}
+@media(prefers-reduced-motion:no-preference){.lab-home-dot{transition:background-color .2s,border-color .2s}}

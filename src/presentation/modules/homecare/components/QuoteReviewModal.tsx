@@ -32,8 +32,13 @@ export default function QuoteReviewModal({
   const isDeclined = quote.status === 'DECLINED';
   const isExpired = quote.status === 'EXPIRED';
   const isActionable = quote.status === 'SENT';
+  const cycleNo = quote.cycle_no ?? 1;
+  const totalCycles = quote.total_cycles ?? cycleNo;
+  const isRenewal = cycleNo > 1;
+  const cycleLabel = totalCycles > 1 || isRenewal ? `Cycle ${cycleNo} of ${totalCycles}` : '1st Billing Cycle';
 
   const handleAcceptAndPay = async () => {
+    if (loading) return;
     setError(null);
     setLoading(true);
     let payment: PaidOnline | undefined;
@@ -95,7 +100,8 @@ export default function QuoteReviewModal({
             Care Quote #{quote.quote_number} (v{quote.version})
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm mt-1">
-            {quote.service?.name} · {quote.shifts_per_cycle} Shifts (1st Billing Cycle)
+            {quote.service?.name} · {quote.shifts_per_cycle} {quote.shifts_per_cycle === 1 ? 'Shift' : 'Shifts'} ({cycleLabel}
+            {quote.day_from != null && quote.day_to != null ? ` · Days ${quote.day_from}–${quote.day_to}` : ''})
           </p>
         </div>
 
@@ -219,7 +225,7 @@ export default function QuoteReviewModal({
           {isActionable && !showDeclinePrompt && (
             <div className="space-y-3 pt-2">
               <p id="lt-quote-payment-method" className="block text-xs font-black text-slate-800 uppercase tracking-wider">
-                Payment for the first cycle
+                {isRenewal ? `Payment for cycle ${cycleNo}` : 'Payment for the first cycle'}
               </p>
               <div aria-labelledby="lt-quote-payment-method" className="p-3 rounded-xl border border-teal-600 bg-teal-50 text-teal-950 flex items-center gap-2.5">
                 <CreditCard className="w-4 h-4 text-teal-700" />
@@ -237,8 +243,13 @@ export default function QuoteReviewModal({
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-3 animate-in fade-in">
               <div className="flex items-center gap-2 text-rose-900 text-xs font-bold">
                 <XCircle className="w-4 h-4 text-rose-600" />
-                <span>Decline Care Quote</span>
+                <span>{isRenewal ? `Decline ${cycleLabel} Quote` : 'Decline Care Quote'}</span>
               </div>
+              {isRenewal && (
+                <p className="text-[11px] text-rose-800 font-medium">
+                  Your current cycle continues as scheduled, and care will end after the current cycle finishes.
+                </p>
+              )}
               <label htmlFor="lt-quote-decline-reason" className="sr-only">Reason for declining this quote</label>
               <textarea
                 id="lt-quote-decline-reason"

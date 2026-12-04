@@ -16,7 +16,7 @@ import {
 } from './homeCareVisitsData';
 import HomeCareVisitDetails, { AgencyCall, CarePaymentChip, CareLiveStatus } from './HomeCareVisitDetails';
 import HomeCareVisitActions from './HomeCareVisitActions';
-import LiveVisitBanner from './LiveVisitBanner';
+import TodayVisits from './TodayVisits';
 import EnquiriesList from './components/EnquiriesList';
 import { CareActionsChip } from './HomeCareCare';
 import { OrderCard } from './HomeCareMine';
@@ -226,12 +226,12 @@ export default function HomeCareVisits({ onBookAgain, doctorVisits }: { onBookAg
         </TabsList>
       </Tabs>
 
-      {section === 'quotes' && <EnquiriesList onQuoteAccepted={() => { update({ view: '' }); load(); }} />}
+      {section === 'quotes' && <EnquiriesList initialEnquiryId={params.get('enquiry')} onQuoteAccepted={() => { update({ view: '', enquiry: '' }); load(); }} />}
       {section === 'doctor' && doctorVisits}
 
       {section === 'visits' && (
         <>
-          {!loading && <LiveVisitBanner orders={orders} />}
+          {!loading && <TodayVisits />}
           <div className="hcm-status" role="group" aria-label="Home care visit status">
             {(['all', ...careGroups] as const).map((t) => (
               <button key={t} type="button" aria-pressed={tab === t} onClick={() => update({ status: t === 'all' ? '' : t })}>
@@ -344,7 +344,15 @@ function VisitCard({ o, p, menuOpen, onMenu, onOpen, onCareTools, onDownload }: 
           <h2>{o.service_name}</h2>
           <p>{o.agency_name}{o.branch_name && ` · ${o.branch_name}`}</p>
           {p?.rating && p.rating.count > 0 && <p className="care-rating">★ {p.rating.average.toFixed(1)} ({p.rating.count} reviews)</p>}
-          <span className="care-plan-chip">{carePlan(o)}</span>
+          <span className="care-plan-chip">
+            {o.long_term ? `Cycle ${o.long_term.cycle_no} of ${o.long_term.total_cycles} · ${carePlan(o)}` : carePlan(o)}
+          </span>
+          {o.long_term?.coverage && (
+            <p className="text-xs font-bold text-teal-900 mt-1" data-testid="visit-card-coverage">
+              {o.long_term.coverage.summary} ({o.long_term.coverage.covered_days}/{o.long_term.coverage.total_days})
+              {o.long_term.coverage.renewal_ended ? ' · Care ends after this cycle' : ''}
+            </p>
+          )}
         </div>
       </div>
       <div className="care-card-professional">

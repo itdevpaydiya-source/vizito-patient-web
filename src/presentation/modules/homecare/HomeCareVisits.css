@@ -106,3 +106,7 @@
 .care-req-sub { margin: 4px 0 10px; color: var(--hc-muted, #64748b); font-size: 13px; }
 .care-req-list { display: grid; gap: 10px; }
 .care-requests { scroll-margin-top: 90px; }
+
+.care-visit-card{position:relative}.care-visit-card:has(.care-menu [aria-expanded=true]){z-index:20}.care-menu .lab-options{z-index:30;min-width:200px;white-space:nowrap}
+/* Status, actions chip and paid amount wrap inside the card instead of running past its edge. */
+.care-card-status{flex-wrap:wrap;min-width:0}.care-card-status>div{margin-left:auto}

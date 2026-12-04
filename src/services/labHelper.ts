@@ -3,7 +3,7 @@ import apiClient from './index';
 
 // Lab tests (patient side): the test list, labs that offer the chosen tests, booking and my bookings.
 export interface LabTestDef { id: number; code: string; name: string; short_name: string | null; department: string; specimen_type: string; container_type?: string; fasting_hours: number; patient_instructions: string | null; tat_hours: number; about?: string | null; why_done?: string | null }
-export interface LabCentre { id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null }
+export interface LabCentre { id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null; home_base?: boolean; distance_km?: number | null }
 export interface LabHours { open: string; close: string }
 export interface LabSettings { centre_hours: Record<string, (LabHours | null)[]>; home: { enabled: boolean; fee: number; pincodes: string[]; pins?: string[]; open: string; close: string } }
 export interface LabHit { id: string; name: string; locations: LabCentre[]; tests_offered: number; selected: { code: string; name: string; price: number; mrp?:number|null;tat_hours?: number }[]; total: number; prices_vary?: boolean; settings?: LabSettings; registration_number?: string | null; report_hours?: number; hospital_lab?: boolean; logo_url?: string | null;cover_url?:string|null;gallery?:{url:string;caption?:string|null}[]; rating?: {average:number;count:number}|null; nabl?: {current?:boolean;cert_no:string;valid_until:string;source:string;verification_status:"VERIFIED"|"DECLARED"}|null; next_available?:string|null; next_home_slot?:string|null;nearest_km?:number|null;home_collection?:{available:boolean;fee:number|null};bookings_30d?:number|null;most_booked?:boolean;popular_tests?:{code:string;name:string;price:number;mrp:number|null}[] }
@@ -17,7 +17,7 @@ export interface MyLabOrder extends BookingActions {
   payment_mode?: string | null; patient_name?: string | null; created_at?: string; my_rating?: number | null; cancelled_by?: string | null; cancellation_reason?: string | null;
   recollection_needed?: boolean;
   visit_type?: 'LAB_VISIT' | 'HOME'; home_address?: string | null; home_fee?: number; home_status?: string | null; home_visit_code?: string | null;
-  collector_name?: string | null; collector_phone?: string | null; home_note?: string | null; due_at?: string | null; ordering_doctor_name?: string | null;
+  collector_name?: string | null; collector_phone?: string | null; collector_collections?: number | null; home_note?: string | null; due_at?: string | null; ordering_doctor_name?: string | null;
   items: { test_code: string; test_name: string; price: number; package_name?: string | null; list_price?: number; is_addon?: number; addon_requested_by?: string | null; addon_payment?: string | null; added_at?: string | null; status?: string }[];
   report_status?: 'RELEASED' | 'PARTIAL' | null;
 }
@@ -69,12 +69,20 @@ export const rupees = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN'
 // ── Released lab report (L3) ──
 export interface MyLabReport {
   released: boolean; report_number?: string; version?: number; released_at?: string; partial?: boolean;
+  /** The PDF's verification link and its QR (PNG data URL), so the in-app report mirrors the PDF. */
+  verify_url?: string | null; verify_qr?: string | null;
+  /** The frozen report snapshot the PDF is printed from (vizito-booking lab-report-pdf.ts ReportSnapshot). */
   snapshot?: {
+    report_number?: string; version?: number;
     partial?: boolean; continues_partial?: boolean; pending?: { name: string; status: string }[]; expected_by?: string | null;
-    lab?: { name: string; registration?: string | null };
+    collection?: string | null;
+    lab?: { name: string; unit?: string | null; centre?: string | null; address?: string | null; registration?: string | null };
+    patient?: { name: string; age: string | null; sex: string | null; reference: string };
+    order_number?: string; referred_by?: string | null; source?: string;
     amended: boolean; amendment_reason: string | null; previous_version: number | null; released_at: string;
     pathologist: { name: string; qualification: string; registration_number: string; council: string };
-    tests: { code: string; name: string; specimen_type: string | null; collected_at: string | null; department?: string | null; note?: string | null; results: { name: string; value: string; unit: string | null; flag: string | null; reference: string; method: string | null }[] }[];
+    critical_calls?: { parameter: string; told: string; method: string; at: string; by: string }[];
+    tests: { code: string; name: string; specimen_type: string | null; barcode?: string | null; collected_at: string | null; received_at?: string | null; department?: string | null; note?: string | null; results: { name: string; value: string; unit: string | null; flag: string | null; reference: string; method: string | null; corrected_from?: string | null }[] }[];
   };
   versions?: { version: number; status: 'CURRENT' | 'REPLACED'; released_at: string; amendment_reason: string | null; partial?: boolean }[];
 }
@@ -111,29 +119,31 @@ export const openSharedLabReportPdf = async (token: string) => {
 
 // ── Home Care H1: doctor home visits ──
 export interface HomeVisitArea { name: string; pincode: string }
-export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes: string[]; areas?: HomeVisitArea[]; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
+export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes?: string[]; areas?: HomeVisitArea[]; distance_km?: number | null; radius_km?: number | null; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
 /** "Kondapur · 500084" when the doctor named the area, else just the PIN code. */
 export const homeVisitAreaLabels = (d: Pick<HomeVisitDoctor, 'pincodes' | 'areas'>): string[] =>
-  d.areas?.length ? d.areas.map(a => (a.name?.trim() ? `${a.name.trim()} · ${a.pincode}` : a.pincode)) : d.pincodes;
+  d.areas?.length ? d.areas.map(a => (a.name?.trim() ? `${a.name.trim()} · ${a.pincode}` : a.pincode)) : d.pincodes || [];
 /** For patients: area NAMES, never a list of PIN codes ("Kondapur, Gachibowli +2 more" or "4 areas, including yours"). */
 export const homeVisitAreaSummary = (d: Pick<HomeVisitDoctor, 'pincodes' | 'areas'>, yourPin?: string): string => {
   const names = Array.from(new Set((d.areas || []).map(a => a.name?.trim()).filter(Boolean) as string[]));
   if (names.length) return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3} more` : names.join(', ');
-  const n = d.pincodes.length;
-  return yourPin && d.pincodes.includes(yourPin) ? (n > 1 ? `${n} areas, including yours` : 'Your area') : `${n} area${n === 1 ? '' : 's'}`;
+  const pins = d.pincodes || [];
+  const n = pins.length;
+  return yourPin && pins.includes(yourPin) ? (n > 1 ? `${n} areas, including yours` : 'Your area') : `${n} area${n === 1 ? '' : 's'}`;
 };
 export interface MyHomeVisit {
   id: string; booking_id: string; booking_number: string | null; doctor_partner_id: string; visit_date: string; visit_time: string; visit_minutes: number;
   address: string; pincode: string; reason: string | null; fee: number; payment_status: string | null; status: string; field_status: string;
   failed_reason: string | null; visit_code: string | null; cancellation_reason: string | null; cancelled_by: string | null;
-  expires_at?: string | null; confirmed_at?: string | null; patient_name?: string | null; landmark?: string | null; doctor_name?: string | null; on_the_way_at?: string | null;
+  expires_at?: string | null; confirmed_at?: string | null; patient_name?: string | null; landmark?: string | null; doctor_name?: string | null; on_the_way_at?: string | null; arrived_at?: string | null;
   payment_mode?: string | null; paid_at_visit?: boolean;
 }
-export const homeVisitDoctorsApi = async (pincode: string): Promise<HomeVisitDoctor[]> => (await apiClient.get('/home-visits/doctors', { params: { pincode } })).data;
+/** Doctors whose home-visit radius covers this point, nearest first (each with distance_km). */
+export const homeVisitDoctorsApi = async (at: { lat: number; lng: number }): Promise<HomeVisitDoctor[]> => (await apiClient.get('/home-visits/doctors', { params: { lat: at.lat, lng: at.lng } })).data;
 export const homeVisitOfferApi = async (doctorId: string, date: string): Promise<HomeVisitDoctor> => (await apiClient.get(`/home-visits/doctors/${encodeURIComponent(doctorId)}`, { params: { date } })).data;
 export const bookHomeVisitApi = async (body: {
   doctor_partner_id: string; visit_date: string; visit_time: string; reason: string; family_member_id?: string;
-  address: { line: string; area?: string; landmark?: string; city: string; pincode: string; pin?: { lat: number; lng: number } };
+  address: { line: string; area?: string; landmark?: string; city: string; pincode?: string; pin?: { lat: number; lng: number } };
   payment_mode: 'UPI' | 'CASH'; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
 }) => (await apiClient.post('/home-visits', body)).data as { patient: {name:string;relationship:string|null;family_member_id:string|null}; home_visit_id: string; booking_id: string; booking_number?: string | null; doctor_name: string; visit_date: string; visit_time: string; address: string; pincode?: string; fee: number; payment_status: string; status?: string; expires_at?: string | null; visit_code: string | null };
 /** Checks a request before paying (area covered, time still free, address, reason). Nothing is saved or charged. */
