@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -27,6 +28,19 @@ const methodLabel = (order: PatientOrderV2) => {
   const method = order.payments?.[0]?.method || order.payment_method || '';
   return method ? paymentMethodLabel(method) : 'Not recorded';
 };
+
+// Wallet W3c: online payments carry a Vizito platform fee and may be part-paid from the wallet.
+const feeOf = (order: PatientOrderV2) => Number((order as any).patient_fee || 0);
+const walletOf = (order: PatientOrderV2) => Number((order as any).wallet_amount || 0);
+const paidTotal = (order: PatientOrderV2) => Math.round((Number(order.total_amount) + feeOf(order)) * 100) / 100;
+const paidViaText = (order: PatientOrderV2) => {
+  const w = walletOf(order), online = Math.round((paidTotal(order) - w) * 100) / 100;
+  if (w > 0 && online <= 0) return `Vizito wallet ${money(w)}`;
+  if (w > 0) return `Vizito wallet ${money(w)} + ${methodLabel(order)} ${money(online)}`;
+  return methodLabel(order);
+};
+/** Refunds go to the Vizito wallet; a patient cancelling a paid order gets the order total, the pharmacy cancelling = everything. */
+const refundTarget = (order: PatientOrderV2) => String((order as any).refund_reference_id || '').startsWith('wallet:') ? 'your Vizito wallet' : methodLabel(order);
 
 const packText = (medicine: { packaging_type?: string | null; units_per_pack?: number | null } | null | undefined) => {
   if (!medicine) return '';
@@ -118,15 +132,8 @@ export default function PharmacyOrderDetailV2() {
   }, [order?.pharmacy_request_id]);
 
   // Keep an in-flight order fresh without a manual reload.
-  useEffect(() => {
-    if (!order || ['COMPLETED', 'CANCELLED', 'FULFILLMENT_FAILED'].includes(order.status)) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void load(true);
-    }, 15000);
-    const focus = () => void load(true);
-    window.addEventListener('focus', focus);
-    return () => { clearInterval(timer); window.removeEventListener('focus', focus); };
-  }, [order?.id, order?.status, load]);
+  // Status changes notify the patient (socket push) -> reload; no polling.
+  useLiveRefresh(() => load(true), { enabled: !!order && !['COMPLETED', 'CANCELLED', 'FULFILLMENT_FAILED'].includes(order.status) });
 
   // A refund is processed by the payment provider; show the change without a page refresh.
   useEffect(() => {
@@ -281,6 +288,7 @@ export default function PharmacyOrderDetailV2() {
     { label: `Items total (${order.items.length} ${order.items.length === 1 ? 'item' : 'items'})`, value: money(order.subtotal_amount) },
     ...(delivery ? [{ label: 'Delivery fee', value: money(order.delivery_fee) }] : []),
     ...(Number(order.discount_amount) > 0 ? [{ label: 'Discount', value: `− ${money(order.discount_amount)}` }] : []),
+    ...(feeOf(order) > 0 ? [{ label: 'Platform fee', value: money(feeOf(order)) }] : []),
   ];
 
   return (
@@ -502,7 +510,7 @@ export default function PharmacyOrderDetailV2() {
               {billRows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
               <div className="ph2-bill-total">
                 <dt>{order.payment_status === 'PAID' ? 'Total paid' : 'Total payable'}</dt>
-                <dd>{money(order.total_amount)}</dd>
+                <dd>{money(paidTotal(order))}</dd>
               </div>
             </dl>
 
@@ -510,18 +518,18 @@ export default function PharmacyOrderDetailV2() {
               {order.payment_status === 'PAID' ? <CheckCircle2 /> : order.payment_status === 'REFUNDED' ? <RotateCcw /> : order.payment_status === 'REFUND_PENDING' ? <Clock /> : <CreditCard />}
               <span>
                 {paymentStateLabel(order)}
-                {order.payment_status === 'PAID' && ` · ${methodLabel(order)}`}
+                {order.payment_status === 'PAID' && ` · ${paidViaText(order)}`}
               </span>
             </div>
 
             {order.payment_status === 'REFUND_PENDING' && (
               <p className="ph2-warn" style={{ marginTop: 10 }}>
-                {money(order.total_amount)} is being refunded to {methodLabel(order)}. The time it takes to reach your account depends on your bank.
+                Your refund is being processed to your Vizito wallet. It usually appears within a few minutes.
               </p>
             )}
             {order.payment_status === 'REFUNDED' && (
               <p className="ph2-ok" style={{ marginTop: 10 }}>
-                {money(order.total_amount)} was refunded to {methodLabel(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.
+                Refund sent to {refundTarget(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.
               </p>
             )}
             {order.payment_method === 'CASH' && order.payment_status === 'PENDING' && active && (
@@ -558,7 +566,7 @@ export default function PharmacyOrderDetailV2() {
               {order.can_cancel === true && (
                 <p className="ph2-fee-note">
                   {order.payment_status === 'PAID'
-                    ? 'Cancelling a paid order starts a refund to the original payment method.'
+                    ? 'Cancelling a paid order sends the order total back to your Vizito wallet.'
                     : 'You can cancel until the pharmacy bills your order and makes it ready.'}
                 </p>
               )}
@@ -601,7 +609,7 @@ export default function PharmacyOrderDetailV2() {
         >
           <p>The pharmacy will be notified and stop preparing this order.</p>
           {order.payment_status === 'PAID' && (
-            <p>{money(order.total_amount)} will be refunded to {methodLabel(order)}. The time it takes to reach your account depends on your bank.</p>
+            <p>{money(order.total_amount)} will go back to your Vizito wallet.{feeOf(order) > 0 ? ` The ${money(feeOf(order))} platform fee is not refunded.` : ''}</p>
           )}
           <label>
             Reason (optional)

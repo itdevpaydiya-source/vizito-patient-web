@@ -7,7 +7,7 @@ export interface VizitoPaginationProps {
   pageSize: 10 | 20;
   total: number;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: 10 | 20) => void;
+  onPageSizeChange?: (pageSize: 10 | 20) => void;
   label?: string;
 }
 
@@ -36,6 +36,8 @@ export default function VizitoPagination({ page, pageSize, total, onPageChange, 
       </div>
       <button type="button" disabled={current === pages} onClick={() => onPageChange(current + 1)} aria-label={`Next ${label} page`}><span>Next</span> <ChevronRight aria-hidden="true"/></button>
     </div>
-    <label>Rows per page <ThemedSelect aria-label={`Rows per ${label} page`} variant="menu" value={String(pageSize)} onChange={event => onPageSizeChange(Number(event.target.value) as 10 | 20)}><option value="10">10</option><option value="20">20</option></ThemedSelect></label>
+    {onPageSizeChange ? (
+      <label>Rows per page <ThemedSelect aria-label={`Rows per ${label} page`} variant="menu" value={String(pageSize)} onChange={event => onPageSizeChange(Number(event.target.value) as 10 | 20)}><option value="10">10</option><option value="20">20</option></ThemedSelect></label>
+    ) : null}
   </nav>;
 }

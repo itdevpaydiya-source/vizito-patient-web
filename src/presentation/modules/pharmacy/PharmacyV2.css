@@ -776,3 +776,9 @@
 .ph2-request-only .ph2-link { justify-self: start; }
 .ph3-one-pharmacy { grid-template-columns: minmax(0, 1fr); }
 .ph2-policy { margin-top: 12px; }
+
+/* Wallet W3c: pay dialog bill summary */
+.ph2-pay-sum { margin: 0 0 12px; display: grid; gap: 6px; }
+.ph2-pay-sum div { display: flex; justify-content: space-between; gap: 12px; }
+.ph2-pay-sum dt, .ph2-pay-sum dd { margin: 0; font-size: 14px; }
+.ph2-pay-sum div:last-child { border-top: 1px solid var(--ph-line, #e5e7eb); padding-top: 6px; }

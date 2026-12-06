@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 ﻿import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Paperclip, Send, FileText } from "lucide-react";
@@ -295,9 +296,8 @@ export function TicketThread({
   }, [id]);
   useEffect(() => {
     void load();
-    const t = setInterval(load, 15000);
-    return () => clearInterval(t);
   }, [load]);
+  useLiveRefresh(load); // support replies notify the patient (socket); no polling
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);

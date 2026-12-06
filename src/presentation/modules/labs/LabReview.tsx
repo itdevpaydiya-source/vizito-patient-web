@@ -29,6 +29,7 @@ import { rupees } from '../../../services/labHelper';
 import type { PatientFamilyMember } from '../../../services/familyHelper';
 import { ageLabelFromDob } from '../../../services/familyHelper';
 import { TestPaymentNote } from '../../../config/payments';
+import { WalletPayPanel } from '../../../components/wallet/WalletPayPanel';
 import { appointmentLabel, preparationText } from './labScheduleDetails';
 import { validPin } from './labComparisonDetails';
 import {
@@ -74,6 +75,13 @@ export type LabReviewProps = {
   testsTotal?: number;
   homeFee?: number;
   total?: number;
+  /** Wallet W3c (online only): Vizito platform fee, wallet switch and what is left to pay through Razorpay. */
+  platformFee?: number | null;
+  walletBalance?: number | null;
+  useWallet?: boolean;
+  onUseWallet?: (on: boolean) => void;
+  walletPart?: number;
+  amountDue?: number;
   pay: 'UPI' | 'CASH';
   onPay: (pay: 'UPI' | 'CASH') => void;
   upi: string;
@@ -110,7 +118,7 @@ export default function LabReview(p: LabReviewProps) {
       disabled={!!p.disabledReason || p.busy}
       onClick={p.onBook}
     >
-      <span>{reviewButtonLabel(p.pay, p.visit, p.total, p.busy)}</span>
+      <span>{p.pay === 'UPI' && (p.walletPart || 0) > 0 && p.amountDue === 0 ? (p.busy ? 'Booking…' : 'Confirm and book') : reviewButtonLabel(p.pay, p.visit, p.pay === 'UPI' ? p.amountDue : p.total, p.busy)}</span>
       <ArrowRight className="w-4 h-4" />
     </button>
   );
@@ -374,6 +382,12 @@ export default function LabReview(p: LabReviewProps) {
                 <strong className="font-bold text-slate-900">{rupees(p.homeFee)}</strong>
               </div>
             )}
+            {p.pay === 'UPI' && (
+              <div className="flex justify-between text-slate-600">
+                <span>Platform fee</span>
+                <strong className="font-bold text-slate-900">{p.platformFee != null ? rupees(p.platformFee) : 'Checking…'}</strong>
+              </div>
+            )}
           </div>
 
           {/* Total Payable Box */}
@@ -384,6 +398,12 @@ export default function LabReview(p: LabReviewProps) {
                 <span className="text-[10px] text-slate-400">Inclusive of all taxes</span>
               </div>
               <strong className="text-2xl font-black text-white">{rupees(p.total)}</strong>
+            </div>
+          )}
+          {p.pay === 'UPI' && (p.walletPart || 0) > 0 && validReviewPrice(p.amountDue) && (
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between text-emerald-700"><span>Wallet deduction</span><strong>−{rupees(p.walletPart!)}</strong></div>
+              <div className="flex justify-between text-slate-900"><span className="font-bold">Amount to pay</span><strong className="font-black">{rupees(p.amountDue!)}</strong></div>
             </div>
           )}
         </section>
@@ -431,7 +451,11 @@ export default function LabReview(p: LabReviewProps) {
             })}
           </fieldset>
 
-          {p.pay === 'UPI' && (
+          {p.pay === 'UPI' && p.onUseWallet && (
+            <WalletPayPanel balance={p.walletBalance ?? null} total={validReviewPrice(p.total) ? p.total! : null} on={!!p.useWallet} onChange={p.onUseWallet} disabled={p.busy} />
+          )}
+
+          {p.pay === 'UPI' && (p.amountDue ?? 1) > 0 && (
             <div className="space-y-2 pt-1">
               <p className="text-[11px] text-slate-500 flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-teal-600 shrink-0" />
@@ -462,7 +486,7 @@ export default function LabReview(p: LabReviewProps) {
             <Info className="w-3.5 h-3.5 text-amber-700" /> Cancellation & refund policy
           </h4>
           <p className="text-slate-600 leading-relaxed text-[11px]">
-            Cancel free of charge any time before your sample is collected. Online payments held by VIZITO are automatically refunded to your original source. You can reschedule your booking up to 2 times.
+            Cancel any time before your sample is collected. Online payments come back to your Vizito wallet (the platform fee is not refunded when you cancel; if the lab cancels, you get everything back). You can reschedule your booking up to 2 times.
           </p>
         </section>
       </aside>
@@ -476,8 +500,8 @@ export default function LabReview(p: LabReviewProps) {
         <div className="min-w-0">
           {validReviewPrice(p.total) && (
             <>
-              <span className="text-[11px] text-slate-500 block">Total payable</span>
-              <strong className="text-base font-black text-slate-900">{rupees(p.total)}</strong>
+              <span className="text-[11px] text-slate-500 block">{(p.walletPart || 0) > 0 ? 'Amount to pay' : 'Total payable'}</span>
+              <strong className="text-base font-black text-slate-900">{rupees((p.walletPart || 0) > 0 && p.amountDue != null ? p.amountDue : p.total!)}</strong>
             </>
           )}
           {p.disabledReason && <small className="text-[10px] text-rose-600 truncate block">{p.disabledReason}</small>}

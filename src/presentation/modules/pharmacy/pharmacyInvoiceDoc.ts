@@ -197,7 +197,7 @@ export function pharmacyInvoiceToDoc(inv: PharmacyInvoice): InvoiceDoc {
     refundSummary: refund ? {
       banner: 'Order cancelled',
       bannerRight: inv.refund?.amount != null ? `Refunded ${fmtInr(inv.refund.amount)}${inv.refund.refunded_at ? ` on ${fmtWhen(inv.refund.refunded_at, false)}` : ''}` : null,
-      info: 'No medicines were dispensed for this order. The full amount was refunded to your original payment method.',
+      info: 'No medicines were dispensed for this order. The full amount was refunded to your Vizito wallet.',
       rows: [
         ['Order Amount', t.total != null ? fmtInr(t.total) : null],
         ['Refund Amount', inv.refund?.amount != null ? fmtInr(inv.refund.amount) : null],

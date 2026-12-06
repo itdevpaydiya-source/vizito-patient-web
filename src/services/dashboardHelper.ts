@@ -24,9 +24,21 @@ export interface BookingProvider {
   payment_status?: string | null;
   payment_mode?: string | null;
 }
+/** Wallet W2: what was paid online and what a cancel would / did give back (null = nothing paid online). */
+export interface VisitMoney {
+  price: number;
+  platform_fee: number;
+  paid_online: number;
+  /** Wallet W3: how the amount was paid — wallet part + gateway part (null method when nothing went online). */
+  paid_via?: { wallet: number; gateway: number; gateway_method: string | null };
+  cancel_preview: { late: boolean; refund: number; kept: number };
+  refund: { amount: number; kept: number; by: 'PATIENT' | 'BUSINESS'; to: 'WALLET' | 'BANK' | null; credited_at?: string | null; wallet_balance_after?: number | null; late?: boolean } | null;
+}
 export interface DoctorVisit extends BookingActions {
   can_reschedule: boolean;
   can_cancel: boolean;
+  cancel_late?: boolean;
+  money?: VisitMoney | null;
   reschedules_left: number;
   token_number: string | null;
   reason_for_visit: string | null;
@@ -163,7 +175,7 @@ export const getDashboardApi = async (): Promise<DashboardData> => {
 export interface CancelResult {
   booking_number: string | null;
   status: 'CANCELLED';
-  refund: { status: 'REFUNDED' | 'NOT_APPLICABLE' | 'NEEDS_SUPPORT'; amount: number };
+  refund: { status: 'REFUNDED' | 'NOT_APPLICABLE' | 'NEEDS_SUPPORT' | 'NO_REFUND_LATE'; amount: number; kept?: number; paid?: number };
 }
 
 // The signed-in patient cancels their own booking (booking service checks ownership by user id).

@@ -439,11 +439,26 @@ export default function LabSchedule(p: Props) {
 
               <LabTimeSlotOptions slots={day?.slots || []} time={time} onTime={p.onTime} />
 
-              {day && !day.slots.some((s) => s.available) && (
-                <p className="text-xs font-semibold text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200">
-                  No available times on this day. Please choose another date.
-                </p>
-              )}
+              {day && !day.slots.some((s) => s.available) && (() => {
+                const nextOpen = days.find((d) => d.date !== date && dayAvailable(d));
+                return (
+                  <div className="text-xs font-semibold text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <span>No available slots on {appointmentLabel(day.date)}.</span>
+                    <div className="flex flex-wrap gap-2">
+                      {nextOpen && (
+                        <button type="button" onClick={() => p.onDate(nextOpen.date)} className="rounded-lg bg-teal-700 text-white px-3 py-1.5 text-[11px] font-bold hover:bg-teal-800 cursor-pointer">
+                          Jump to {appointmentLabel(nextOpen.date)}
+                        </button>
+                      )}
+                      {mode === "HOME" && (
+                        <button type="button" onClick={() => p.onMode("LAB_VISIT")} className="rounded-lg border border-slate-300 bg-white text-slate-800 px-3 py-1.5 text-[11px] font-bold hover:bg-slate-50 cursor-pointer">
+                          Switch to centre visit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

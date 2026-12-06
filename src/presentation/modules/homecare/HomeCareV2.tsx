@@ -36,6 +36,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '..
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { Sheet, SheetContent } from '../../../components/ui/sheet';
 import { providerLabel } from './homeCareProviderLabel';
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 
 const TABS = ['nursing', 'physio', 'caregiver'] as const;
 export type Tab = typeof TABS[number];
@@ -1621,11 +1622,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
   }, [orderId]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    if (!order || ['CANCELLED', 'COMPLETED'].includes(order.status)) return;
-    const timer = window.setInterval(() => load(true), 20000);
-    return () => window.clearInterval(timer);
-  }, [order, load]);
+  useLiveRefresh(() => load(true), { enabled: !!order && !['CANCELLED', 'COMPLETED'].includes(order.status) });
 
   const copy = async (text: string, key: string) => {
     try { await navigator.clipboard.writeText(text); } catch { /* clipboard can be blocked in some browsers */ }

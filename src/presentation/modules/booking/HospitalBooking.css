@@ -14,3 +14,5 @@
 
 .hb-booking .hb-step-one,.hb-booking .hb-final-grid{grid-template-columns:minmax(0,1fr)}.hb-cancel-line{margin:12px 0 4px;font-size:13px;color:#475569}
 .hb-booking .hj-book{max-width:none}.hb-booking .hj-book-actions,.hb-booking:has(.hb-final-grid) .hj-book-actions{position:static;box-shadow:none;margin-top:18px}.hb-booking .hj-book-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:6px}.hb-booking .hj-book-actions svg{width:16px;height:16px}
+
+.hb-doctor:disabled{opacity:.62;cursor:not-allowed;background:#f8fafc}

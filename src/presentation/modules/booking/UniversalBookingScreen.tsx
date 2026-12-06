@@ -1,3 +1,4 @@
+import { usePlatformFee } from '../../../services/walletPolicy';
 import { branchAddress } from '../../../services/branchAddress';
 import BookingForChip,{useFamilyBookingSelection} from '../family/BookingForChip';
 import {providerDistance} from '../../components/ProviderCard';
@@ -324,7 +325,11 @@ export default function UniversalBookingScreen() {
   // Video is priced at the video fee (the slot carries both), so the fee shown is the fee charged.
   const branchFee = isHospital ? (consultType === 'Video' ? selectedDepartment?.online_fee : selectedDepartment?.in_person_fee) : null;
   const rawConsultationFee: number | null = branchFee ?? (consultType === 'Video' ? selectedSlot?.video_fee ?? selectedSlot?.fee : selectedSlot?.fee) ?? (consultType === 'Video' ? providerDetail?.doctor?.video_consultation_fee : providerDetail?.doctor?.in_clinic_fee) ?? null;
-  const payableTotal = createdBooking ? Number(createdBooking.total_amount) : Number(rawConsultationFee ?? 0);
+  // Online payments add the Vizito platform fee (server value); paying at the clinic does not.
+  const platformFeeValue = usePlatformFee();
+  const consultPrice = Number(rawConsultationFee ?? 0);
+  const onlineFee = paymentMode === 'CASH' ? 0 : (platformFeeValue ?? 0);
+  const payableTotal = createdBooking ? Number(createdBooking.total_amount) : consultPrice + onlineFee;
 
   // Derived (never stored) so the Clinic/Branch display and the slots grid can never disagree or go
   // stale — both read straight from the current `slots`/`selectedSlot` state on every render.
@@ -1564,11 +1569,11 @@ export default function UniversalBookingScreen() {
               <div className="space-y-2 text-xs font-semibold text-slate-600">
                 <div className="flex justify-between">
                   <span>Doctor Consultation Fee</span>
-                  <span className="font-bold text-slate-800">₹{payableTotal}</span>
+                  <span className="font-bold text-slate-800">₹{consultPrice}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Platform &amp; Convenience Fee</span>
-                  <span className="font-bold text-emerald-600"><span className="line-through text-slate-400 mr-1">₹25</span>FREE</span>
+                  <span>Platform Fee{paymentMode === 'CASH' ? ' (online payments only)' : ''}</span>
+                  <span className="font-bold text-slate-800">₹{onlineFee}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Taxes &amp; GST</span>

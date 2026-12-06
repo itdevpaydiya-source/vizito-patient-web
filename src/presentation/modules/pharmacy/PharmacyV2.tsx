@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import { toast } from 'sonner';
 import { linkPendingCareMedicine } from '../../../services/homecareHelper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -589,11 +590,10 @@ export default function PharmacyV2() {
     };
     setRequestLoading(true);
     void tick().finally(() => { if (active) setRequestLoading(false); });
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void tick(); }, 8000);
-    const focus = () => { void tick(); };
-    window.addEventListener('focus', focus);
-    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', focus); };
+    return () => { active = false; };
   }, [requestId, requestNonce]);
+  // The pharmacy's quote/answer notifies the patient (socket push) -> re-run the effect above; no polling.
+  useLiveRefresh(() => setRequestNonce((n) => n + 1), { enabled: !!requestId });
 
   // A request opened from My orders may not have a browser draft; rebuild the lines from its quote.
   useEffect(() => {
@@ -978,7 +978,10 @@ export default function PharmacyV2() {
           {state === 'near'
             ? <button type="button" className="dj-primary" onClick={() => openMedicine(m.id)}>Choose pharmacy <ArrowRight /></button>
             : state === 'unavailable'
-              ? <button type="button" className="dj-primary" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />Get a quote</button>
+              ? <>
+                  {m.generic_name && <button type="button" onClick={() => goSearch(m.generic_name!)}>Search {m.generic_name}</button>}
+                  <button type="button" className="dj-primary" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />Get a quote</button>
+                </>
               : <button type="button" className="dj-primary" onClick={() => openMedicine(m.id)}>Check availability <ArrowRight /></button>}
         </footer>
       </article>
@@ -1103,7 +1106,7 @@ export default function PharmacyV2() {
               <div className="dj-cards">{listRows.map((m) => medicineCard(m, pharmacyParam ? 'stocked' : area ? 'near' : 'nolocation'))}</div>
               {pharmacyParam
                 ? listTotal > 24 && <div className="ph2-dialog-actions" style={{ marginTop: 12 }}><button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={stockedPage <= 1} onClick={() => searchPage(stockedPage - 1)}>Previous</button><span className="ph2-muted">Page {stockedPage} of {Math.ceil(listTotal / 24)}</span><button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={stockedPage >= Math.ceil(listTotal / 24)} onClick={() => searchPage(stockedPage + 1)}>Next</button></div>
-                : listPage && listPage.total_pages > 1 && <VizitoPagination page={listPage.page} pageSize={10} total={listPage.total} onPageChange={searchPage} onPageSizeChange={() => undefined} label="medicines" />}
+                : listPage && listPage.total_pages > 1 && <VizitoPagination page={listPage.page} pageSize={10} total={listPage.total} onPageChange={searchPage} label="medicines" />}
             </>
           ) : (
             <div className="dj-state">

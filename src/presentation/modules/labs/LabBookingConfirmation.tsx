@@ -1,3 +1,4 @@
+import {paidViaLabel} from '../../../components/wallet/WalletPayPanel';
 import { SuccessCheck, Toast } from '../../components/motion/Motion';
 import { useEffect, useState } from 'react';
 import { notifySuccess } from '../../../utils/feedback';
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   myLabOrderApi,
+  type LabOrderMoney,
   labPublicApi,
   findLabsApi,
   labAvailabilityApi,
@@ -204,6 +206,7 @@ export default function LabBookingConfirmation() {
     ? [order.home_address, order.home_pincode].filter(Boolean).join(', ')
     : [order.location_name, order.location_address].filter(Boolean).join(' · ');
   const payment = confirmationPayment(order);
+  const money = (order as { money?: LabOrderMoney | null }).money || null;
   const date = order.visit_date?.slice(0, 10);
   const tag = date ? relativeAppointmentDay(date) : null;
   const testsTotal =
@@ -543,6 +546,12 @@ export default function LabBookingConfirmation() {
                   <strong className="font-bold text-slate-900">{rupees(order.home_fee)}</strong>
                 </div>
               )}
+              {money && money.platform_fee > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span>Platform fee</span>
+                  <strong className="font-bold text-slate-900">{rupees(money.platform_fee)}</strong>
+                </div>
+              )}
             </div>
 
             {/* Total Paid / Payable Card */}
@@ -551,12 +560,12 @@ export default function LabBookingConfirmation() {
                 <span className="text-xs font-bold text-slate-200 block">{payment.totalLabel}</span>
                 {payment.label && (
                   <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 mt-0.5">
-                    {payment.label}
+                    {money && payment.label === 'Paid online' ? paidViaLabel(money.paid, money.paid_via.wallet, rupees) : payment.label}
                   </span>
                 )}
               </div>
-              {validReviewPrice(order.total_amount) && (
-                <strong className="text-2xl font-black text-white">{rupees(order.total_amount)}</strong>
+              {validReviewPrice(money?.paid ?? order.total_amount) && (
+                <strong className="text-2xl font-black text-white">{rupees(money?.paid ?? order.total_amount)}</strong>
               )}
             </div>
           </section>

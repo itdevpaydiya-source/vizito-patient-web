@@ -286,6 +286,8 @@ export interface CreateBookingInput {
   // this BEFORE creating the booking or reserving the slot, so an abandoned/declined payment
   // attempt never leaves a real booking (or a held slot) behind (see BUGS.md #57).
   payment?: ProcessPaymentInput;
+  // Wallet W3: spend the Vizito wallet first; `payment` then covers only the remainder (absent when the wallet pays all).
+  use_wallet?: boolean;
 }
 
 export const createBookingApi = async (input: CreateBookingInput): Promise<CreatedBooking> => {

@@ -5,6 +5,8 @@ import {ArrowLeft,ArrowRight,CalendarDays,Check,Clock,House,Info,MapPin,Moon,Plu
 import {bookHomeVisitApi,checkHomeVisitApi,homeVisitAreaSummary,homeVisitOfferApi,labError,rupees,type HomeVisitDoctor} from '../../../services/labHelper';
 import {getAddressesApi,getPatientProfileApi,type PatientAddress} from '../../../services/patientHelper';
 import {payOnline,PaymentCancelled,type PaidOnline} from '../../../services/razorpayCheckout';
+import {usePlatformFee} from '../../../services/walletPolicy';
+import {WalletPayPanel,useWalletBalance,walletSplit} from '../../../components/wallet/WalletPayPanel';
 import {paidLabel} from '../../../config/payments';
 import {formatDoctorName} from '../../../utils/doctorLabel';
 import HomePinField from '../../components/location/HomePinField';
@@ -83,6 +85,10 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
 
  // ── Step 3: payment + send ──
  const [pay,setPay]=useState<'CASH'|'UPI'>('CASH'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[slotGone,setSlotGone]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null);
+ // Online = visit fee + Vizito platform fee; the wallet pays first, Razorpay the rest. Paying the doctor at home has no fee.
+ const platformFee=usePlatformFee(),walletBal=useWalletBalance(),[useWallet,setUseWallet]=useState(true);
+ const payTotal=pay==='UPI'?(platformFee==null?null:Number(offer.fee)+platformFee):Number(offer.fee);
+ const split=walletSplit(pay==='UPI'?payTotal:null,walletBal,useWallet),walletPart=pay==='UPI'?split.wallet:0,amountDue=pay==='UPI'?split.online:payTotal;
  const body=()=>({doctor_partner_id:doctor.id,visit_date:date,visit_time:time,reason:reason.trim(),family_member_id:who||undefined,
   address:{line:address.line.trim(),area:address.area.trim()||undefined,city:address.city.trim(),pincode:address.pincode||undefined,landmark:address.landmark.trim()||undefined,pin:pin||undefined}});
  const fail=(e:unknown,fallback:string)=>{const m=labError(e,fallback);setError(m);setSlotGone(/no longer available|choose another time/i.test(m));};
@@ -90,9 +96,10 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
   if(busy)return;setError('');setSlotGone(false);setBusy(true);
   try{await checkHomeVisitApi(body());}catch(e){fail(e,'Unable to check your request. Please try again.');setBusy(false);return;}
   let payment:PaidOnline|undefined;
-  if(pay==='UPI'){try{payment=await payOnline({amount:Number(offer.fee),purpose:'home_visit',description:`Home visit by ${doctorLabel}`});}
+  if(pay==='UPI'&&amountDue==null){setError('Checking the platform fee. Please try again in a moment.');setBusy(false);return;}
+  if(pay==='UPI'&&amountDue!>0){try{payment=await payOnline({amount:amountDue!,purpose:'home_visit',description:`Home visit by ${doctorLabel}`});}
    catch(e){setError(e instanceof PaymentCancelled?e.message:`${(e as Error)?.message||'The payment failed.'} You can try again or choose to pay the doctor after the visit.`);setBusy(false);return;}}
-  try{setReceipt(await bookHomeVisitApi({...body(),payment_mode:pay,payment}));setParams(p=>{const q=new URLSearchParams(p);q.delete('hv_step');return q;},{replace:true});}
+  try{setReceipt(await bookHomeVisitApi({...body(),payment_mode:pay==='UPI'&&!payment?'WALLET':pay,payment,use_wallet:walletPart>0||undefined}));setParams(p=>{const q=new URLSearchParams(p);q.delete('hv_step');return q;},{replace:true});}
   catch(e){fail(e,'Unable to send the home visit request. Please try another time.');}
   finally{setBusy(false);}
  };
@@ -173,16 +180,17 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
     <section className="dj-final-card"><h3>How do you want to pay?</h3><fieldset className="dj-payment-options" disabled={busy}><div>
      <label><input type="radio" name="home-visit-payment" value="CASH" checked={pay==='CASH'} onChange={()=>setPay('CASH')}/><span><strong>Pay the doctor after the visit</strong><small>Cash or UPI to the doctor at your home</small></span></label>
      <label><input type="radio" name="home-visit-payment" value="UPI" checked={pay==='UPI'} onChange={()=>setPay('UPI')}/><span><strong>Pay online now</strong><small>UPI, cards or net banking. Refunded in full if the doctor can’t come.</small></span></label></div></fieldset>
+    {pay==='UPI'&&<WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy}/>}
     </section>
     {error&&<div className="dj-error" role="alert">{error}{slotGone&&<button onClick={()=>{setTime('');reloadTimes();goStep(0);}}>Choose another time</button>}</div>}
-   </div><aside className="dj-review-side"><section><h2>Bill summary</h2><dl><div><dt>Home visit fee</dt><dd>{rupees(offer.fee)}</dd></div><div><dt>{pay==='UPI'?'Pay now':'Pay after the visit'}</dt><dd><strong>{rupees(offer.fee)}</strong></dd></div></dl></section><section><h2>What happens next</h2><p>{HOME_VISIT_REQUEST_NOTE}</p></section><section><h2>Cancellation policy</h2><CancellationRefundPolicy service="doctor"/></section></aside></div>}
+   </div><aside className="dj-review-side"><section><h2>Bill summary</h2><dl><div><dt>Home visit fee</dt><dd>{rupees(offer.fee)}</dd></div>{pay==='UPI'&&<div><dt>Platform fee</dt><dd>{platformFee!=null?rupees(platformFee):'Checking…'}</dd></div>}{walletPart>0&&<div><dt>Wallet deduction</dt><dd>−{rupees(walletPart)}</dd></div>}<div><dt>{pay==='UPI'?'Pay now':'Pay after the visit'}</dt><dd><strong>{amountDue!=null?rupees(amountDue):'Checking…'}</strong></dd></div></dl></section><section><h2>What happens next</h2><p>{HOME_VISIT_REQUEST_NOTE}</p></section><section><h2>Cancellation policy</h2><CancellationRefundPolicy service="doctor"/></section></aside></div>}
 
    {error&&step!==2&&<p className="dj-error" role="alert">{error}</p>}
    <footer className="dj-book-actions">
     {step===0&&<div className="ds-selected"><CalendarDays/><span><strong>{time?`Selected: ${dayChip(date,{weekday:'short',day:'numeric',month:'short'})} · ${timeLabel(time)} · Home visit`:'No time selected'}</strong>{!time&&<small>Choose an arrival time to continue.</small>}</span></div>}
     <button disabled={busy} onClick={()=>{setError('');if(step===0)onBack();else goStep(step-1);}}>Back</button>
     {step<2?<button className="dj-primary" disabled={step===0&&(!time||loadingDays&&!day?.times)} onClick={next}>Continue <ArrowRight/></button>
-     :<button className="dj-primary" aria-busy={busy} disabled={busy} onClick={()=>void send()}>{busy&&<span className="vz-btn__spinner" aria-hidden="true"/>}{busy?(pay==='UPI'?'Processing…':'Sending request…'):pay==='UPI'?`Pay ${rupees(offer.fee)} & send request`:'Send home visit request'}{!busy&&<ShieldCheck/>}</button>}
+     :<button className="dj-primary" aria-busy={busy} disabled={busy} onClick={()=>void send()}>{busy&&<span className="vz-btn__spinner" aria-hidden="true"/>}{busy?(pay==='UPI'?'Processing…':'Sending request…'):pay==='UPI'?(amountDue===0?'Pay from wallet & send request':`Pay ${rupees(amountDue??Number(offer.fee))} & send request`):'Send home visit request'}{!busy&&<ShieldCheck/>}</button>}
    </footer>
   </section>
  </div>;

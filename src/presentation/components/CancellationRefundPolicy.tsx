@@ -22,18 +22,18 @@ const POLICY_DETAILS: Record<
     points: [
       {
         icon: CheckCircle,
-        title: '100% Refund Up To 2 Hours Before',
-        desc: 'Cancel up to 2 hours before your scheduled appointment time for a full 100% refund.',
+        title: 'Refund To Wallet Up To 2 Hours Before',
+        desc: 'Cancel 2 hours or more before your slot and the consultation fee goes back to your Vizito wallet instantly. The ₹10 platform fee is not refundable.',
       },
       {
         icon: Clock,
-        title: 'No Cancellation In The Last 2 Hours',
-        desc: 'Within 2 hours of your appointment, the booking cannot be cancelled online. Contact your doctor or Vizito support.',
+        title: 'No Refund In The Last 2 Hours',
+        desc: 'You can still cancel within 2 hours of your slot, but no refund is given. If the doctor or clinic cancels, you get the full amount back, platform fee included.',
       },
       {
         icon: RotateCcw,
-        title: 'Refund to Source',
-        desc: 'Online payments go back to your original payment method, usually within 5–7 working days. If it can’t go back automatically, Vizito support completes it. If you chose to pay later (at the clinic or after a home visit), there is no cancellation charge.',
+        title: 'Refunds Go To Your Vizito Wallet',
+        desc: 'Wallet money can be used on any Vizito booking and never expires. If you chose to pay at the clinic, there is no fee and no cancellation charge.',
       },
     ],
     serverRef: 'appointments.service.ts:496-505, 587-606',

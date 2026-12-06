@@ -20,6 +20,7 @@ import {
   AmbCrumb, DetailRows, ErrorNote, LoadingBlock, OperatorRating, StateCard, StatusPill, VehicleThumb,
   completedAt, kmText, paymentText,
 } from './AmbulanceV2Parts';
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 
 const CLOSED = ['COMPLETED', 'CANCELLED', 'DECLINED', 'EXPIRED'];
 const CANCELLED = ['CANCELLED', 'DECLINED', 'EXPIRED'];
@@ -49,9 +50,8 @@ export default function MyAmbulanceTripsScreen() {
 
   useEffect(() => {
     load();
-    const timer = window.setInterval(load, 15000);
-    return () => window.clearInterval(timer);
   }, [load]);
+  useLiveRefresh(load);
 
   const setPage = (value: number) => setParams(current => {
     const next = new URLSearchParams(current);
@@ -166,11 +166,7 @@ function TripDetails({ id, onChanged }: { id: string; onChanged: () => void }) {
   const cancelled = useCallback((next: MyTrip) => { setTrip(next); setJustCancelled(true); onChanged(); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [onChanged]);
   // The refund settles shortly after cancelling (worker): refresh a few times while it is still in progress.
   const refundPending = !!trip && CANCELLED.includes(trip.status) && !!trip.prepaid && (!trip.refund_status || trip.refund_status === 'PENDING');
-  useEffect(() => {
-    if (!refundPending) return;
-    const timer = window.setInterval(load, 10000);
-    return () => window.clearInterval(timer);
-  }, [load, refundPending]);
+  useLiveRefresh(load, { enabled: refundPending }); // refund updates notify the patient
 
   if (!trip) {
     return (
@@ -755,7 +751,8 @@ export function AwaitingDriver({ highlight }: { highlight: string | null }) {
       .then(result => { setRows(result); setError(null); })
       .catch(e => setError(ambulanceError(e, 'Could not load your scheduled ambulance requests.')));
   }, []);
-  useEffect(() => { load(); const timer = window.setInterval(load, 5000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load); // operator accepts -> patient notification -> reload
 
   const shown = (rows || []).filter(row => row.status === 'OPEN' || row.status === 'UNANSWERED' || (row.id === highlight && !['CANCELLED', 'EXPIRED'].includes(row.status)));
   if (rows === null && !error) return null;

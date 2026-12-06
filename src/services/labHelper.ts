@@ -24,7 +24,9 @@ export interface MyLabOrder extends BookingActions {
 export interface MyLabSample { id: string; specimen_type: string; container_type: string; test_codes: string; status: 'EXPECTED' | 'COLLECTED' | 'RECEIVED' | 'REJECTED'; rejection_reason: string | null; recollection_of: string | null; collected_at: string | null }
 export interface LabPaymentRecord { amount: number; method: string; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUND_DUE' | 'REFUND_PENDING' | 'REFUNDED' }
 export interface LabTimelineEntry { code: 'BOOKED' | 'RESCHEDULED' | 'PAYMENT' | 'SAMPLE_COLLECTED' | 'PROCESSING' | 'REPORT_READY' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null; scheduled_for?: string | null }
-export interface MyLabOrderDetail extends MyLabOrder { payments: LabPaymentRecord[]; timeline: LabTimelineEntry[]; lab_partner_id?: string; location_id?: number; home_pincode?: string | null; specimens: MyLabSample[] }
+/** Wallet W3c: online payment split for the booking itself (null for pay-at-lab). */
+export interface LabOrderMoney { price: number; platform_fee: number; paid: number; paid_via: { wallet: number; gateway: number; gateway_method: string | null }; refund_kept: number | null }
+export interface MyLabOrderDetail extends MyLabOrder { money?: LabOrderMoney | null; payments: LabPaymentRecord[]; timeline: LabTimelineEntry[]; lab_partner_id?: string; location_id?: number; home_pincode?: string | null; specimens: MyLabSample[] }
 export interface LabConfirmationOrder extends MyLabOrderDetail {
  lab_partner_id?:string;location_id?:number;patient_profile_id?:string;booked_by_user_id?:string;
  patient_phone?:string|null;patient_gender?:string|null;patient_dob?:string|null;patient_email?:string|null;home_pincode?:string|null;
@@ -44,7 +46,7 @@ export const labAvailabilityApi = async (input: {lab_partner_id:string;location_
   (await apiClient.get('/lab-orders/availability', {params: input})).data;
 export const bookLabTestsApi = async (input: {
   lab_partner_id: string; location_id: number; test_codes: string[]; visit_date: string; visit_time: string;
-  payment_mode: 'UPI' | 'CASH'; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?:string;razorpay_payment_id?:string;razorpay_signature?:string };
+  payment_mode: 'UPI' | 'CASH' | 'WALLET'; use_wallet?: boolean; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?:string;razorpay_payment_id?:string;razorpay_signature?:string };
   visit_type?: 'LAB_VISIT' | 'HOME'; home_address?: { line: string; area?: string; landmark?: string; city: string; pincode: string; pin?: { lat: number; lng: number } }; prescription_id?: string; family_member_id?: string;
   package_codes?: string[];
   hc_lab_request_id?: string;
@@ -134,7 +136,7 @@ export const homeVisitAreaSummary = (d: Pick<HomeVisitDoctor, 'pincodes' | 'area
 };
 export interface MyHomeVisit {
   id: string; booking_id: string; booking_number: string | null; doctor_partner_id: string; visit_date: string; visit_time: string; visit_minutes: number;
-  address: string; pincode: string; reason: string | null; fee: number; payment_status: string | null; status: string; field_status: string;
+  address: string; pincode: string; reason: string | null; fee: number; total_amount?: number; wallet_paid?: number; payment_status: string | null; status: string; field_status: string;
   failed_reason: string | null; visit_code: string | null; cancellation_reason: string | null; cancelled_by: string | null;
   expires_at?: string | null; confirmed_at?: string | null; patient_name?: string | null; landmark?: string | null; doctor_name?: string | null; on_the_way_at?: string | null; arrived_at?: string | null;
   payment_mode?: string | null; paid_at_visit?: boolean;
@@ -145,7 +147,7 @@ export const homeVisitOfferApi = async (doctorId: string, date: string): Promise
 export const bookHomeVisitApi = async (body: {
   doctor_partner_id: string; visit_date: string; visit_time: string; reason: string; family_member_id?: string;
   address: { line: string; area?: string; landmark?: string; city: string; pincode?: string; pin?: { lat: number; lng: number } };
-  payment_mode: 'UPI' | 'CASH'; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
+  payment_mode: 'UPI' | 'CASH' | 'WALLET'; use_wallet?: boolean; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
 }) => (await apiClient.post('/home-visits', body)).data as { patient: {name:string;relationship:string|null;family_member_id:string|null}; home_visit_id: string; booking_id: string; booking_number?: string | null; doctor_name: string; visit_date: string; visit_time: string; address: string; pincode?: string; fee: number; payment_status: string; status?: string; expires_at?: string | null; visit_code: string | null };
 /** Checks a request before paying (area covered, time still free, address, reason). Nothing is saved or charged. */
 export const checkHomeVisitApi = async (body: Omit<Parameters<typeof bookHomeVisitApi>[0], 'payment_mode' | 'payment'>) =>

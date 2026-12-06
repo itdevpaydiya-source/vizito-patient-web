@@ -24,6 +24,7 @@ import { BankMark, useBloodBankLogos } from "./BloodVisuals";
 import { componentLabel } from "./FindBloodScreen";
 import "./bloodbank.css";
 import VizitoPagination from "../../components/navigation/VizitoPagination";
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 
 // TC-12: a request sent before the doctor's requisition was ready. Upload the form, or pick one a Vizito
 // doctor wrote; the blood bank can accept (and the patient can pay) only after it has checked it.
@@ -178,18 +179,16 @@ const MyBloodRequestsScreen = () => {
   }, [id]);
   useEffect(() => {
     void load();
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
   }, [load]);
+  useLiveRefresh(load);
   useEffect(() => {
     setDetail(null);
     void loadDetail();
-    const t = setInterval(loadDetail, 20000);
     return () => {
       detailVersion.current++;
-      clearInterval(t);
     };
   }, [loadDetail]);
+  useLiveRefresh(loadDetail);
   return (
     <div className="bb-page bb-requests bb-stack">
       <nav className="bb-crumb">

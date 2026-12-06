@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Star, MessageSquare, AlertCircle, RotateCcw, ShieldCheck, Stethoscope, Building2, FlaskConical, Pill, HeartHandshake, Clock, Package, Ambulance } from 'lucide-react';
 import { myTripsApi, rateTripApi } from '../../../services/ambulanceHelper';
@@ -151,7 +152,8 @@ export default function ReviewsScreen() {
     } finally { if (!quiet) setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(() => load(true)); // business replies / finished visits notify the patient (socket); no polling
 
   const replies = mine.filter((r) => r.partner_response).length;
   const avg = mine.length ? mine.reduce((n, r) => n + r.rating, 0) / mine.length : 0;

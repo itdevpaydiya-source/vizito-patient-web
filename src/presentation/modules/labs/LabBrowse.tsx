@@ -58,7 +58,7 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
   const [sort, setSort] = useState('nearest');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState<10 | 20>(10);
 
   useEffect(() => {
     let active = true;
@@ -455,7 +455,7 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
           pageSize={pageSize}
           total={rows.length}
           onPageChange={setPage}
-          onPageSizeChange={() => {}}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
           label="labs"
         />
       )}

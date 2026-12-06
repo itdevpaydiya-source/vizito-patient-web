@@ -279,7 +279,7 @@ export default function PharmacyOrdersV2() {
                           </td>
                           <td><span className="ph2-order-id">#{shortOrderId(order.id)}</span></td>
                           <td>{order.items.length} item{order.items.length === 1 ? '' : 's'}</td>
-                          <td><span className="ph2-order-total"><b>{money(order.total_amount)}</b><small>incl. all taxes</small></span></td>
+                          <td><span className="ph2-order-total"><b>{money(Number(order.total_amount) + Number((order as any).patient_fee || 0))}</b><small>{Number((order as any).patient_fee || 0) > 0 ? 'incl. platform fee' : 'incl. all taxes'}</small></span></td>
                           <td>
                             <span className="ph2-chip ph2-chip--slate">
                               {order.fulfillment_type === 'PICKUP' ? <Store /> : <Truck />}
@@ -294,7 +294,7 @@ export default function PharmacyOrdersV2() {
                     })}
                   </tbody>
                 </table>
-                <VizitoPagination page={orders.page} pageSize={10} total={orders.total} onPageChange={setPage} onPageSizeChange={() => undefined} label="pharmacy orders" />
+                <VizitoPagination page={orders.page} pageSize={10} total={orders.total} onPageChange={setPage} label="pharmacy orders" />
               </section>
 
               <div className="ph2-orders-foot">

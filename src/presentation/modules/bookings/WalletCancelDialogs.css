@@ -1,0 +1,52 @@
+/* Wallet W2 cancel dialogs (design-refs/wallet/wallet-4-screens.png). Patient tokens only. */
+dialog.bk-dialog.lab-action-dialog.wcd { width: 420px; text-align: center; }
+dialog.bk-dialog.wcd .wcd-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 8px; }
+dialog.bk-dialog.wcd .wcd-icon svg { width: 40px; height: 40px; }
+dialog.bk-dialog.wcd .wcd-icon--brand { color: var(--vz-brand); }
+dialog.bk-dialog.wcd .wcd-icon--warning { color: var(--vz-status-warning-dot); }
+dialog.bk-dialog.wcd .wcd-icon--info { color: var(--vz-status-info-dot); }
+dialog.bk-dialog.lab-action-dialog.wcd h2 { margin: 0 0 14px; font-size: 20px; font-weight: 700; }
+dialog.bk-dialog.wcd .wcd-banner {
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px;
+  border-radius: 10px; font-weight: 600; font-size: 14px; text-align: left;
+}
+dialog.bk-dialog.wcd .wcd-banner svg { flex: 0 0 22px; width: 22px; height: 22px; }
+dialog.bk-dialog.wcd .wcd-banner--success { background: var(--vz-status-success-bg); color: var(--vz-status-success-text); border: 1px solid var(--vz-status-success-border); }
+dialog.bk-dialog.wcd .wcd-banner--success svg { color: var(--vz-status-success-dot); }
+dialog.bk-dialog.wcd .wcd-banner--warning { background: var(--vz-status-warning-bg); color: var(--vz-status-danger-text); border: 1px solid var(--vz-status-warning-border); }
+dialog.bk-dialog.wcd .wcd-banner--warning svg { color: var(--vz-status-warning-dot); }
+dialog.bk-dialog.wcd .wcd-banner--info { background: var(--vz-status-info-bg); color: var(--vz-status-info-text); border: 1px solid var(--vz-status-info-border); }
+dialog.bk-dialog.lab-action-dialog.wcd .wcd-text { margin: 0 0 14px; color: var(--vz-ink-secondary); text-align: left; }
+dialog.bk-dialog.wcd .wcd-facts, dialog.bk-dialog.wcd .wcd-money { margin: 0 0 14px; text-align: left; font-size: 14px; }
+dialog.bk-dialog.wcd .wcd-facts > div, dialog.bk-dialog.wcd .wcd-money > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+dialog.bk-dialog.wcd dt { color: var(--vz-ink-muted); }
+dialog.bk-dialog.wcd dd { margin: 0; font-weight: 600; color: var(--vz-ink); text-align: right; }
+dialog.bk-dialog.wcd .wcd-facts { padding: 10px 12px; background: var(--vz-status-neutral-bg); border-radius: 10px; }
+dialog.bk-dialog.wcd .wcd-money .wcd-muted dt, dialog.bk-dialog.wcd .wcd-money .wcd-muted dd { font-size: 13px; color: var(--vz-ink-subtle); font-weight: 500; }
+dialog.bk-dialog.wcd .wcd-money .wcd-total { border-top: 1px solid var(--vz-border); margin-top: 4px; padding-top: 8px; }
+dialog.bk-dialog.wcd .wcd-money .wcd-total dt, dialog.bk-dialog.wcd .wcd-money .wcd-total dd { color: var(--vz-ink); font-weight: 700; }
+dialog.bk-dialog.lab-action-dialog.wcd .wcd-label { text-align: left; margin: 0 0 8px; }
+dialog.bk-dialog.wcd .wcd-label > span { color: var(--vz-status-danger-dot); }
+dialog.bk-dialog.wcd .wcd-actions { display: grid; gap: 10px; margin-top: 18px; }
+dialog.bk-dialog.wcd .wcd-btn {
+  min-height: 44px; border-radius: 10px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer;
+  border: 1.5px solid transparent; transition: background var(--vz-dur-fast, 120ms) ease;
+}
+dialog.bk-dialog.wcd .wcd-btn:disabled { opacity: .6; cursor: not-allowed; }
+dialog.bk-dialog.wcd .wcd-btn:focus-visible { outline: none; box-shadow: var(--vz-focus-ring); }
+dialog.bk-dialog.wcd .wcd-btn--primary { background: var(--vz-brand); color: #fff; }
+dialog.bk-dialog.wcd .wcd-btn--primary:hover:not(:disabled) { background: var(--vz-brand-hover); }
+dialog.bk-dialog.wcd .wcd-btn--outline { background: var(--vz-surface, #fff); color: var(--vz-brand-deep); border-color: var(--vz-brand); }
+dialog.bk-dialog.wcd .wcd-btn--outline:hover:not(:disabled) { background: var(--vz-brand-soft); }
+dialog.bk-dialog.wcd .wcd-btn--danger { background: var(--vz-status-danger-dot); color: #fff; }
+dialog.bk-dialog.wcd .wcd-btn--danger:hover:not(:disabled) { background: var(--vz-status-danger-text); }
+
+/* Booking details: refund card (design panel 4 "Refund Details") */
+.wallet-refund-card .wallet-refund-total { background: var(--vz-status-success-bg); border-radius: 8px; padding: 8px 10px; }
+.wallet-refund-card .wallet-refund-total dt, .wallet-refund-card .wallet-refund-total dd { color: var(--vz-status-success-text); font-weight: 700; }
+/* Design: full-width stacked buttons (the dialog footer would otherwise right-align them). */
+dialog.bk-dialog.wcd .wcd-actions { width: 100%; grid-template-columns: 1fr; justify-items: stretch; }
+dialog.bk-dialog.wcd .wcd-actions .wcd-btn { width: 100%; }
+/* Refund card rows: label left, amount right (design), no narrow label column. */
+.wallet-refund-card .doctor-detail-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.wallet-refund-card .doctor-detail-facts dd { text-align: right; white-space: nowrap; }

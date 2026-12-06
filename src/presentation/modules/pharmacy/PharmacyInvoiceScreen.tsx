@@ -240,7 +240,7 @@ export default function PharmacyInvoiceScreen() {
                 <span>Order cancelled</span>
                 <span><RefreshCw aria-hidden="true" />Refunded {inv.refund?.amount != null ? inr(inv.refund.amount) : ''} on {when(inv.refund?.refunded_at || null, false)}</span>
               </p>
-              <p className="pinv-refund-info">No medicines were dispensed for this order. The full amount was refunded to your original payment method.</p>
+              <p className="pinv-refund-info">No medicines were dispensed for this order. The full amount was refunded to your Vizito wallet.</p>
               <dl className="pinv-kv pinv-kv-notop">
                 <dt>Order amount</dt><dd>{inr(t.total)}</dd>
                 <dt>Refund amount</dt><dd className="is-green">{inr(inv.refund?.amount)}</dd>
