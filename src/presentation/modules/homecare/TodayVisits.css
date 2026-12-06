@@ -1,0 +1,42 @@
+/* Compact "happening today" strip (Home care pages) + VisitCode (also on booking details). Tokens from .hc-ui. */
+.tv { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.tv-strip { overflow: hidden; border: 1px solid var(--hc-line-strong); border-radius: 12px; background: #fff; }
+.tv-strip.is-live { border-color: #f3c4a4; background: linear-gradient(90deg, var(--hc-orange-soft), #fff 45%); }
+.tv-main { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.tv-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--hc-green); }
+.is-live .tv-dot { background: var(--hc-orange); animation: tv-ping 1.8s ease-out infinite; }
+.tv-text { flex: 1; min-width: 0; }
+.tv-text b { display: block; overflow: hidden; color: var(--hc-ink); font-size: 14.5px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+.tv-text small { display: block; overflow: hidden; color: var(--hc-muted); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+.tv-code { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.tv-code > small { color: var(--hc-orange-dark, #c44707); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.tv-digits { display: inline-flex; gap: 3px; }
+.tv-digits b { display: grid; place-items: center; width: 26px; height: 32px; border: 1px solid #f3c4a4; border-radius: 6px; background: #fff; color: #0b3b36; font-size: 17px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.tv-code button { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #cfdad6; border-radius: 7px; background: #fff; color: #0f5d52; cursor: pointer; }
+.tv-code button svg { width: 14px; height: 14px; }
+.tv-code button:focus-visible, .tv-view:focus-visible, .tv-icon:focus-visible, .tv-more:focus-visible { outline: 3px solid #e8590c; outline-offset: 2px; }
+.tv-code.is-lg { gap: 8px; }
+.tv-code.is-lg .tv-digits { gap: 6px; }
+.tv-code.is-lg .tv-digits b { width: 40px; height: 48px; border-width: 1.5px; border-color: #f0b48c; border-radius: 9px; font-size: 26px; }
+.tv-code.is-lg button { width: 38px; height: 38px; }
+.tv-code.is-used { gap: 6px; border-radius: 999px; background: #eaf5f0; padding: 5px 10px; color: #0f5d52; font-size: 12px; font-weight: 700; }
+.tv-code.is-used svg { width: 15px; height: 15px; color: #177a68; }
+.tv-acts { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.tv-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--hc-orange); color: #fff; }
+.tv-icon svg { width: 16px; height: 16px; }
+.tv-view { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 6px 0 10px; border-radius: 8px; color: var(--hc-deep); font-size: 13px; font-weight: 800; text-decoration: none; }
+.tv-view:hover { background: var(--hc-green-soft); }
+.tv-view svg { width: 16px; height: 16px; }
+.tv-bar { display: flex; gap: 3px; padding: 0 14px 9px; }
+.tv-bar i { flex: 1; height: 4px; border-radius: 99px; background: #e2e8f0; }
+.tv-bar i.is-done { background: var(--hc-green); }
+.is-live .tv-bar i.is-done { background: var(--hc-orange); }
+.tv-more { align-self: flex-start; border: 0; background: none; padding: 2px 4px; color: var(--hc-deep); font-size: 13px; font-weight: 800; cursor: pointer; }
+@keyframes tv-ping { 0% { box-shadow: 0 0 0 0 rgb(232 89 12 / .5); } 70%, 100% { box-shadow: 0 0 0 8px rgb(232 89 12 / 0); } }
+@media (prefers-reduced-motion: reduce) { .is-live .tv-dot { animation: none; } }
+@media (max-width: 640px) {
+  .tv-main { flex-wrap: wrap; gap: 8px 10px; }
+  .tv-text { flex: 1 1 calc(100% - 22px); }
+  .tv-code { margin-left: 20px; }
+  .tv-acts { margin-left: auto; }
+}

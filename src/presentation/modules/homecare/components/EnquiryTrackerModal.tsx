@@ -25,9 +25,11 @@ export default function EnquiryTrackerModal({
   onClose,
   enquiry,
   onReviewQuote,
+  onOpenQuote,
 }: EnquiryTrackerModalProps) {
   if (!isOpen || !enquiry) return null;
 
+  const openQuote = onReviewQuote || onOpenQuote;
   const currentIdx = TIMELINE_STEPS.findIndex((s) => s.key === enquiry.status);
   const activeQuote = enquiry.quotes?.find((q) => q.status === 'SENT');
 
@@ -80,15 +82,37 @@ export default function EnquiryTrackerModal({
           )}
 
           {/* Active Quote Highlight Banner */}
+          {enquiry.coverage && enquiry.coverage.covered_days > 0 && (
+            <div className="p-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 space-y-1.5" data-testid="tracker-coverage-box">
+              <div className="flex items-center justify-between gap-2 text-xs font-black text-teal-950">
+                <span>{enquiry.coverage.summary}</span>
+                <span className="font-mono text-teal-800">{enquiry.coverage.covered_days}/{enquiry.coverage.total_days} days</span>
+              </div>
+              <div className="h-2 rounded-full bg-teal-100 overflow-hidden">
+                <div
+                  className="h-full bg-teal-700 rounded-full"
+                  style={{ width: `${enquiry.coverage.total_days > 0 ? Math.min(100, Math.round((enquiry.coverage.covered_days / enquiry.coverage.total_days) * 100)) : 0}%` }}
+                />
+              </div>
+              {enquiry.coverage.renewal_ended && (
+                <p className="text-xs font-bold text-rose-800 pt-1">
+                  Care ends after the current cycle{enquiry.coverage.renewal_end_reason ? ` · Declined: ${enquiry.coverage.renewal_end_reason}` : '.'}
+                </p>
+              )}
+            </div>
+          )}
+
           {activeQuote && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-300 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-300 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white grid place-items-center shadow-sm shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-black text-emerald-950 uppercase tracking-wider">
-                    Care Quote Ready: #{activeQuote.quote_number}
+                    {(activeQuote.total_cycles ?? 1) > 1 || (activeQuote.cycle_no ?? 1) > 1
+                      ? `Cycle ${activeQuote.cycle_no ?? 1} of ${activeQuote.total_cycles ?? 1} Quote Ready: #${activeQuote.quote_number}`
+                      : `Care Quote Ready: #${activeQuote.quote_number}`}
                   </div>
                   <div className="text-xs text-emerald-800 font-medium mt-0.5">
                     ₹{activeQuote.rate_per_shift.toLocaleString('en-IN')}/shift · {activeQuote.shifts_per_cycle} shifts = <b>₹{activeQuote.total.toLocaleString('en-IN')}</b> (incl. GST)
@@ -97,7 +121,7 @@ export default function EnquiryTrackerModal({
               </div>
               <button
                 type="button"
-                onClick={() => onReviewQuote?.(activeQuote)}
+                onClick={() => openQuote?.(activeQuote)}
                 data-testid="review-quote-btn"
                 className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition shrink-0"
               >
@@ -214,12 +238,20 @@ export default function EnquiryTrackerModal({
                     className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 text-xs"
                   >
                     <div>
-                      <div className="font-bold text-slate-800">
-                        #{q.quote_number} · {q.service?.name || 'Shift Care'}
+                      <div className="font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
+                        <span>#{q.quote_number} · {q.service?.name || 'Shift Care'}</span>
+                        {(q.total_cycles ?? 1) > 1 || (q.cycle_no ?? 1) > 1 ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                            Cycle {q.cycle_no ?? 1} of {q.total_cycles ?? 1}{q.day_from != null && q.day_to != null ? ` · Days ${q.day_from}–${q.day_to}` : ''}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="text-slate-500 text-[11px] mt-0.5">
                         ₹{q.rate_per_shift.toLocaleString('en-IN')}/shift × {q.shifts_per_cycle} shifts = <b>₹{q.total.toLocaleString('en-IN')}</b>
                       </div>
+                      {q.decline_reason && (
+                        <div className="text-[11px] font-semibold text-rose-700 mt-0.5">Declined: {q.decline_reason}</div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
@@ -227,6 +259,8 @@ export default function EnquiryTrackerModal({
                           ? 'bg-emerald-100 text-emerald-800'
                           : q.status === 'ACCEPTED'
                           ? 'bg-sky-100 text-sky-800'
+                          : q.status === 'DECLINED'
+                          ? 'bg-rose-100 text-rose-800'
                           : 'bg-slate-100 text-slate-500'
                       }`}>
                         {q.status}
@@ -234,7 +268,7 @@ export default function EnquiryTrackerModal({
                       {q.status === 'SENT' && (
                         <button
                           type="button"
-                          onClick={() => onReviewQuote?.(q)}
+                          onClick={() => openQuote?.(q)}
                           className="bg-teal-700 hover:bg-teal-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition"
                         >
                           Review

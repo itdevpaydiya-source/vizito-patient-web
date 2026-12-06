@@ -31,6 +31,8 @@ export interface PatientEquipmentItem {
   clinicalUsageNotice: string;
   isAvailable: boolean;
   deliveryAvailable: boolean;
+  /** Flat doorstep delivery fee set by the server (rental_products card: delivery_fee). */
+  deliveryFee?: number;
   deliverySlabs?: Array<{ id?: string; min_km: number; max_km: number; charge: number }>;
   estimatedDeliveryHours: number;
   manufacturer: string;
@@ -47,10 +49,13 @@ export interface PatientEquipmentItem {
   providerAddress?: string;
   providerLocation?: string;
   providerZipcode?: string;
+  /** Pincodes the product's branch delivers to. */
+  servicePincodes?: string[];
   providerLatitude?: number;
   providerLongitude?: number;
   providerLogo?: string;
   providerBanner?: string;
+  providerVerified?: boolean;
   lowestRentalPrice?: number;
   availableRentals?: PatientEquipmentItem[];
   providerDetails?: RentalProviderProfile;
@@ -153,6 +158,7 @@ export type ReturnInspectionStatus =
   | 'completed';
 
 export interface DeliveryTimelineStep {
+  id?: string;
   title: string;
   description: string;
   timestamp?: string;
@@ -226,6 +232,8 @@ export interface PatientRentalOrder {
     review?: string;
     tags?: string[];
     submitted_at?: string;
+    // Preserves legacy polymorphic shape consumed by ReviewsScreen without nullish fallback
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     partner_response?: any;
   };
 }

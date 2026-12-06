@@ -30,6 +30,14 @@ export function Status({ booking }: { booking: Booking }) {
 }
 const money = (value: number | string | null | undefined) => value != null && Number.isFinite(Number(value)) ? `₹${Number(value).toFixed(2)}` : null;
 export function paymentOf(b: Booking) {
+  // A home visit is never paid at the clinic: report its own payment status (online, refunded, or after the visit).
+  if (b.homeVisit) {
+    const s = String(b.homeVisit.payment_status || '').toUpperCase(), fee = money(b.homeVisit.fee);
+    if (s === 'REFUNDED') return { paid: false, text: fee ? `Refunded (${fee})` : 'Refunded' };
+    if (s === 'PAID') return { paid: true, text: fee ? `Paid online (${fee})` : 'Paid online' };
+    if (b.section === 'cancelled' || ['EXPIRED', 'DECLINED', 'CANCELLED'].includes(String(b.homeVisit.status))) return { paid: false, text: 'Nothing to pay (cancelled)' };
+    return { paid: false, text: 'To be paid after visit' };
+  }
   if (!b.pharmacy && !b.rental && !b.labOrder && !b.homeCare) {
     return b.provider?.payment ? { paid: true, text: `Paid (${money(b.provider.payment.amount)})` } : { paid: false, text: 'To be paid at clinic' };
   }

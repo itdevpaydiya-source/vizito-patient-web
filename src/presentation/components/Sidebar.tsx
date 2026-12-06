@@ -1,6 +1,6 @@
 import type {ElementType} from 'react';
 import {Link as NavLink,useLocation,useNavigate} from 'react-router-dom';
-import {Ambulance,Building2,CalendarDays,Droplet,FlaskConical,HeartPulse,Home,LogOut,Pill,SearchCheck,Settings,Stethoscope,Users,ClipboardList,CircleHelp,X} from 'lucide-react';
+import {Ambulance,Building2,CalendarDays,Droplet,FlaskConical,HeartPulse,Home,LogOut,PackageCheck,Pill,SearchCheck,Settings,Stethoscope,Users,ClipboardList,CircleHelp,X} from 'lucide-react';
 import logoImg from '../../assets/vizito_logo.png';
 import {useBookingActivity} from '../../services/BookingActivityContext';
 import './Sidebar.css';
@@ -11,7 +11,6 @@ export function sidebarDestination(path:string){
  if(['/find-blood','/request-blood','/donate-blood','/blood-requests'].some(p=>path===p||path.startsWith(p+'/')))return '/find-blood';
  if(['/bookings','/lab-bookings','/my-consultations','/appointments','/ambulance-trips'].some(p=>path===p||path.startsWith(p+'/')))return '/bookings';
  if(path.startsWith('/pharmacy-orders'))return '/pharmacy-orders/new';
- if(path.startsWith('/equipment-rental/orders'))return '/bookings';
  if(path.startsWith('/equipment-rental'))return '/equipment-rental';
  if(['/find-blood','/request-blood','/donate-blood'].includes(path))return '/find-blood';
  if(path.startsWith('/lab-tests'))return '/lab-tests';
@@ -20,7 +19,7 @@ export function sidebarDestination(path:string){
  if(path==='/settings')return '/profile';
  return path;
 }
-const care:[string,string,ElementType][]=[['/healthcare-services','Explore services',SearchCheck],['/find-doctors','Doctors',Stethoscope],['/find-hospitals','Hospitals & Clinics',Building2],['/lab-tests','Lab Tests',FlaskConical],['/home-care','Home Care',HeartPulse],['/pharmacy-orders/new','Pharmacy',Pill],['/equipment-rental','Medical Equipment',Building2],['/book-ambulance','Ambulance',Ambulance],['/find-blood','Blood (Find & Donate)',Droplet]];
+const care:[string,string,ElementType][]=[['/healthcare-services','Explore services',SearchCheck],['/find-doctors','Doctors',Stethoscope],['/find-hospitals','Hospitals & Clinics',Building2],['/lab-tests','Lab Tests',FlaskConical],['/home-care','Home Care',HeartPulse],['/pharmacy-orders/new','Pharmacy',Pill],['/equipment-rental','Medical Equipment',PackageCheck],['/book-ambulance','Ambulance',Ambulance],['/find-blood','Blood (Find & Donate)',Droplet]];
 export default function Sidebar({isOpen=false,onClose}:SidebarProps){
  const navigate=useNavigate(),location=useLocation(),{groups}=useBookingActivity();
  const ready=Object.values(groups).every(g=>g.state==='ready');

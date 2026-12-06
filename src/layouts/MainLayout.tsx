@@ -1,5 +1,6 @@
 import { LocationPill } from '../presentation/components/location/LocationSheet';
 import PortalScrollRestoration from './PortalScrollRestoration';
+import HandoverCodeBanner from '../presentation/components/rental/HandoverCodeBanner';
 import {SharedMotionLayer} from '../presentation/components/motion/Motion';
 import './LayoutTheme.css';
 import {BookingActivityProvider} from '../services/BookingActivityContext';
@@ -476,6 +477,7 @@ const MainLayout = () => {
         {/* Scrollable Page Content */}
         <main id="main-content" tabIndex={-1} className="vz-main flex-1 overflow-y-auto overflow-x-hidden">
           <div key={location.pathname} className="w-full min-w-0 vz-route-stage">
+            <HandoverCodeBanner />
             <PharmacyBasketProvider><Outlet /></PharmacyBasketProvider>
           </div>
         </main>

@@ -1,10 +1,9 @@
 import VizitoDialog from '../../../components/dialogs/VizitoDialog';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../../services/razorpayCheckout';
 import React, { useState } from 'react';
-import { X, CheckCircle2, AlertTriangle, FileText, ShieldCheck, Clock, ArrowRight, XCircle, CreditCard, Sparkles } from 'lucide-react';
+import { X, AlertTriangle, FileText, ArrowRight, XCircle, CreditCard } from 'lucide-react';
 import { hcQuoteAcceptApi, hcQuoteDeclineApi, type HcQuote, type HcOrder } from '../../../../services/homecareHelper';
 import CancellationRefundPolicy from '../../../components/CancellationRefundPolicy';
-import { validateUpiId } from '../../../../utils/validators/india';
 
 interface QuoteReviewModalProps {
   isOpen: boolean;
@@ -21,8 +20,6 @@ export default function QuoteReviewModal({
   onAccepted,
   onDeclined,
 }: QuoteReviewModalProps) {
-  const [paymentMode, setPaymentMode] = useState<'UPI' | 'CASH'>('UPI');
-  const [upiId, setUpiId] = useState<string>(''); // the patient types their own UPI ID — never pre-fill one
   const [showDeclinePrompt, setShowDeclinePrompt] = useState<boolean>(false);
   const [declineReason, setDeclineReason] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
@@ -35,17 +32,22 @@ export default function QuoteReviewModal({
   const isDeclined = quote.status === 'DECLINED';
   const isExpired = quote.status === 'EXPIRED';
   const isActionable = quote.status === 'SENT';
+  const cycleNo = quote.cycle_no ?? 1;
+  const totalCycles = quote.total_cycles ?? cycleNo;
+  const isRenewal = cycleNo > 1;
+  const cycleLabel = totalCycles > 1 || isRenewal ? `Cycle ${cycleNo} of ${totalCycles}` : '1st Billing Cycle';
 
   const handleAcceptAndPay = async () => {
+    if (loading) return;
     setError(null);
     setLoading(true);
     let payment: PaidOnline | undefined;
-    if (paymentMode === 'UPI') {
+    {
       try { payment = await payOnline({ amount: Number(quote.total), purpose: 'home_care', description: 'Home care quote' }); }
-      catch (e) { setError(e instanceof PaymentCancelled ? e.message : `${(e as Error)?.message || 'The payment failed.'} You can try again or choose to pay later.`); setLoading(false); return; }
+      catch (e) { setError(e instanceof PaymentCancelled ? e.message : 'Payment failed. Please try again.'); setLoading(false); return; }
     }
     try {
-      const payload: any = { payment_mode: paymentMode, ...(payment ? { payment } : {}) };
+      const payload: any = { payment_mode: 'UPI', payment };
       const order = await hcQuoteAcceptApi(quote.id, payload);
       onAccepted(order);
       onClose();
@@ -98,7 +100,8 @@ export default function QuoteReviewModal({
             Care Quote #{quote.quote_number} (v{quote.version})
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm mt-1">
-            {quote.service?.name} · {quote.shifts_per_cycle} Shifts (1st Billing Cycle)
+            {quote.service?.name} · {quote.shifts_per_cycle} {quote.shifts_per_cycle === 1 ? 'Shift' : 'Shifts'} ({cycleLabel}
+            {quote.day_from != null && quote.day_to != null ? ` · Days ${quote.day_from}–${quote.day_to}` : ''})
           </p>
         </div>
 
@@ -222,43 +225,16 @@ export default function QuoteReviewModal({
           {isActionable && !showDeclinePrompt && (
             <div className="space-y-3 pt-2">
               <p id="lt-quote-payment-method" className="block text-xs font-black text-slate-800 uppercase tracking-wider">
-                Select Payment Method for First Cycle
+                {isRenewal ? `Payment for cycle ${cycleNo}` : 'Payment for the first cycle'}
               </p>
-              <div role="group" aria-labelledby="lt-quote-payment-method" className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode('UPI')}
-                  className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
-                    paymentMode === 'UPI'
-                      ? 'border-teal-600 bg-teal-50 text-teal-950 font-bold ring-2 ring-teal-600/20'
-                      : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                  }`}
-                >
-                  <CreditCard className="w-4 h-4 text-teal-700" />
-                  <div>
-                    <div className="text-xs font-bold">Pay online now</div>
-                    <div className="text-[10px] text-slate-500 font-normal">GPay, PhonePe, Paytm</div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode('CASH')}
-                  className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
-                    paymentMode === 'CASH'
-                      ? 'border-teal-600 bg-teal-50 text-teal-950 font-bold ring-2 ring-teal-600/20'
-                      : 'border-slate-200 hover:border-slate-300 text-slate-700'
-                  }`}
-                >
-                  <Clock className="w-4 h-4 text-teal-700" />
-                  <div>
-                    <div className="text-xs font-bold">Pay to Care Manager</div>
-                    <div className="text-[10px] text-slate-500 font-normal">Cash on start of shift</div>
-                  </div>
-                </button>
+              <div aria-labelledby="lt-quote-payment-method" className="p-3 rounded-xl border border-teal-600 bg-teal-50 text-teal-950 flex items-center gap-2.5">
+                <CreditCard className="w-4 h-4 text-teal-700" />
+                <div>
+                  <div className="text-xs font-bold">Pay online now</div>
+                  <div className="text-[10px] text-slate-500 font-normal">UPI, card or net banking</div>
+                </div>
               </div>
-
-              {paymentMode === 'UPI' && <p className="text-[11px] text-slate-500">Pay securely with UPI, card or net banking in the next step.</p>}
+              <p className="text-[11px] text-slate-500">You pay securely in the next step.</p>
             </div>
           )}
 
@@ -267,8 +243,13 @@ export default function QuoteReviewModal({
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-3 animate-in fade-in">
               <div className="flex items-center gap-2 text-rose-900 text-xs font-bold">
                 <XCircle className="w-4 h-4 text-rose-600" />
-                <span>Decline Care Quote</span>
+                <span>{isRenewal ? `Decline ${cycleLabel} Quote` : 'Decline Care Quote'}</span>
               </div>
+              {isRenewal && (
+                <p className="text-[11px] text-rose-800 font-medium">
+                  Your current cycle continues as scheduled, and care will end after the current cycle finishes.
+                </p>
+              )}
               <label htmlFor="lt-quote-decline-reason" className="sr-only">Reason for declining this quote</label>
               <textarea
                 id="lt-quote-decline-reason"
@@ -327,7 +308,7 @@ export default function QuoteReviewModal({
                   data-testid="accept-and-pay-btn"
                   className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs px-4 sm:px-6 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition"
                 >
-                  <span className="min-w-0 break-words">{loading ? 'Processing...' : `Accept & Pay ₹${quote.total.toLocaleString('en-IN')}`}</span>
+                  <span className="min-w-0 break-words">{loading ? 'Processing...' : `Pay ₹${quote.total.toLocaleString('en-IN')} & book`}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

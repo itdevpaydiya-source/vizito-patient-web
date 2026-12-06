@@ -85,6 +85,51 @@ export function agenciesForPackage(pkg: HcPackage): { id: string; service: HcSer
   return [...byAgency.entries()].map(([id, service]) => ({ id, service }));
 }
 
+export const agencyCountOfPackage = (pkg: HcPackage): number =>
+  new Set(pkg.services.map(s => s.agency.id)).size;
+
+export const earliestKeyOf = (s: Pick<HcService, 'earliest_start'>): string =>
+  (s.earliest_start ? `${s.earliest_start.date}T${s.earliest_start.time}` : '9999');
+
+/** Agencies serving the same category via packages with a different duration/shift than excludePkg. */
+export function otherAgenciesForCategory(
+  services: HcService[],
+  category: HcCategory,
+  excludePkg: HcPackage | null,
+): { id: string; agency: HcService['agency']; services: HcService[] }[] {
+  const excludedIds = new Set(excludePkg ? excludePkg.services.map(s => s.agency.id) : []);
+  const byAgency = new Map<string, HcService[]>();
+  for (const s of services) {
+    if (s.category !== category || excludedIds.has(s.agency.id)) continue;
+    const list = byAgency.get(s.agency.id);
+    if (list) list.push(s); else byAgency.set(s.agency.id, [s]);
+  }
+  return [...byAgency.entries()]
+    .map(([id, list]) => {
+      const sorted = [...list].sort((a, b) => a.price - b.price);
+      return { id, agency: sorted[0].agency, services: sorted };
+    })
+    .sort((a, b) => a.services[0].price - b.services[0].price);
+}
+
+/** Resolve an explicitly chosen agency/service for the active category without silently falling back to a default agency. */
+export function resolveExplicitSelection(
+  services: HcService[],
+  category: HcCategory | undefined,
+  packageKey: string | null,
+  agencyId: string | null,
+  serviceId: string | null,
+): { pkg: HcPackage | null; service: HcService | null } {
+  const scoped = category ? services.filter(s => s.category === category) : services;
+  const pkg = packageKey ? findPackage(scoped, packageKey) : null;
+  if (!pkg || !agencyId) return { pkg, service: null };
+  if (serviceId) {
+    const exact = pkg.services.find(s => s.id === serviceId && s.agency.id === agencyId);
+    if (exact) return { pkg, service: exact };
+  }
+  return { pkg, service: serviceForAgency(pkg, agencyId) };
+}
+
 export const money = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 export const monthYear = (iso: string | null | undefined) => {
@@ -115,6 +160,13 @@ export function endTime(start: string, minutes: number): { time: string; nextDay
 
 export const isoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export const isoAdd = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + days * 86400000));
+
+/** While the date was chosen for the patient (not tapped), an empty day moves on to the next one shown. */
+export function nextDayToTry(days: string[], current: string, freeCount: number, auto: boolean): string | null {
+  if (!auto || freeCount > 0) return null;
+  const i = days.indexOf(current);
+  return i >= 0 && i < days.length - 1 ? days[i + 1] : null;
+}
 
 export interface DayChip { iso: string; week: string; day: string; month: string; today: boolean }
 

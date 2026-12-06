@@ -102,10 +102,13 @@ function mapBackendProductToEquipmentItem(p: any): PatientEquipmentItem {
     providerAddress: p.provider_address,
     providerLocation: p.provider_location,
     providerZipcode: p.provider_zipcode,
+    deliveryFee: p.delivery_fee != null ? Number(p.delivery_fee) : undefined,
+    servicePincodes: Array.isArray(p.service_pincodes) ? p.service_pincodes.map(String) : undefined,
     providerLatitude: p.provider_latitude ? Number(p.provider_latitude) : undefined,
     providerLongitude: p.provider_longitude ? Number(p.provider_longitude) : undefined,
     providerLogo: p.provider_logo ? resolveImageUrl(p.provider_logo) : undefined,
     providerBanner: p.provider_banner ? resolveImageUrl(p.provider_banner) : undefined,
+    providerVerified: Boolean(p.is_verified ?? p.provider_details?.verified),
     lowestRentalPrice: p.lowest_rental_price != null ? Number(p.lowest_rental_price) : undefined,
     availableRentals: Array.isArray(p.available_rentals)
       ? p.available_rentals.map(mapBackendProductToEquipmentItem)
@@ -191,6 +194,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
       }
 
       return {
+        id: String(item.id || `${item.status || 'step'}-${idx}-${item.timestamp || idx}`),
         title: item.title || item.status,
         description: item.note || `Status updated to ${item.status}`,
         timestamp: item.timestamp,
@@ -204,6 +208,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
   } else {
     timeline = [
       {
+        id: `placed-${o.id}-${o.created_at || '0'}`,
         title: 'Rental Request Placed',
         description: `Order ${o.order_number} received`,
         timestamp: o.created_at,
@@ -215,6 +220,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
 
     if (['ACCEPTED', 'OUT_FOR_DELIVERY', 'ACTIVE', 'COMPLETED'].includes(o.status)) {
       timeline.push({
+        id: `confirmed-${o.id}`,
         title: 'Order confirmed',
         description: 'The provider has confirmed the rental order.',
         timestamp: o.updated_at || o.created_at,
@@ -226,6 +232,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
 
     if (retSched) {
       timeline.push({
+        id: `return-scheduled-${o.id}`,
         title: 'Return Pickup Scheduled',
         description: `Pickup requested for ${retSched.requested_date} (${retSched.pickup_window || '10:00 AM – 2:00 PM'})`,
         timestamp: retSched.scheduled_at,
@@ -237,6 +244,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
 
     if (retSched?.status === 'collected_awaiting_inspection' || retSched?.collected_at) {
       timeline.push({
+        id: `collected-${o.id}`,
         title: 'Equipment Collected',
         description: 'Equipment collected by provider. Undergoing return inspection.',
         timestamp: retSched.collected_at,
@@ -248,6 +256,7 @@ function mapBackendOrderToPatientOrder(o: any): PatientRentalOrder {
 
     if (o.status === 'COMPLETED') {
       timeline.push({
+        id: `completed-${o.id}`,
         title: 'Rental Completed',
         description: 'Return inspection passed. Order closed.',
         timestamp: o.updated_at,
@@ -342,12 +351,13 @@ export const equipmentService = {
    * Whole approved catalogue for the browse screen. Unlike getCatalogue it THROWS on failure so the
    * screen can show an error with Retry. The API caps a page at 50 items, so pages are followed.
    */
-  async loadCatalogue(filters?: Partial<EquipmentFilterState>): Promise<PatientEquipmentItem[]> {
+  async loadCatalogue(filters?: Partial<EquipmentFilterState>, pincode?: string): Promise<PatientEquipmentItem[]> {
     const limit = 50;
     const all: PatientEquipmentItem[] = [];
     for (let page = 1; page <= 10; page += 1) {
       const params: Record<string, any> = { page, limit };
       if (filters?.search?.trim()) params.search = filters.search.trim();
+      if (pincode) params.pincode = pincode;
       const res = await apiClient.get('/rental/patient/products', { params });
       const raw = Array.isArray(res.data) ? res.data : res.data?.items;
       if (!Array.isArray(raw)) throw new Error('Invalid equipment catalogue response.');
@@ -371,9 +381,9 @@ export const equipmentService = {
   /**
    * Get equipment details by ID via real API
    */
-  async getEquipmentById(id: string): Promise<PatientEquipmentItem | null> {
+  async getEquipmentById(id: string, pincode?: string): Promise<PatientEquipmentItem | null> {
     try {
-      const res = await apiClient.get(`/rental/patient/products/${id}`);
+      const res = await apiClient.get(`/rental/patient/products/${id}`, { params: pincode ? { pincode } : undefined });
       if (res.data) {
         return mapBackendProductToEquipmentItem(res.data);
       }
@@ -499,20 +509,31 @@ export const equipmentService = {
     return { order: null, isDemonstration: false };
   },
 
+  /** Fetch all patient rental orders, throwing on error so callers can offer Retry. */
+  async getMyOrdersStrict(): Promise<PatientRentalOrder[]> {
+    const res = await apiClient.get('/rental/patient/orders/mine');
+    if (!Array.isArray(res.data)) throw new Error('Invalid rental orders response.');
+    return res.data.map(mapBackendOrderToPatientOrder);
+  },
+
+  /** Fetch single order strictly, returning null cleanly on 404 and throwing on network/server failure. */
+  async getOrderByIdStrict(orderId: string): Promise<PatientRentalOrder | null> {
+    try {
+      const res = await apiClient.get(`/rental/patient/orders/${encodeURIComponent(orderId)}`);
+      return res.data ? mapBackendOrderToPatientOrder(res.data) : null;
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 404) return null;
+      throw err;
+    }
+  },
+
   /**
-   * Get active rentals via real API
+   * Get delivered active leases only via real API (excludes pre-dispatch or returned orders).
    */
   async getActiveRentals(): Promise<PatientRentalOrder[]> {
-    const { orders } = await this.getMyOrders();
-    return orders.filter(
-      (o) =>
-        o.status === 'confirmed' ||
-        o.status === 'active' ||
-        o.status === 'out_for_delivery' ||
-        o.status === 'return_scheduled' ||
-        o.status === 'return_requested' ||
-        o.status === 'return_inspection_pending'
-    );
+    const orders = await this.getMyOrdersStrict();
+    return orders.filter((o) => o.status === 'active');
   },
 
   /**
@@ -524,6 +545,8 @@ export const equipmentService = {
     deliveryAddress: PatientRentalOrder['deliveryAddress'];
     paymentMethod: string;
     quantity?: number;
+    /** true = only check the booking rules (no payment, no order) before opening Razorpay. */
+    validateOnly?: boolean;
     /** Razorpay checkout result when paying online now; omitted = pay on delivery. */
     payment?: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
   }): Promise<ServiceOperationResult<PatientRentalOrder>> {
@@ -539,6 +562,10 @@ export const equipmentService = {
         delivery_address: payload.deliveryAddress,
       };
 
+      if (payload.validateOnly) {
+        await apiClient.post('/rental/patient/orders/validate', body);
+        return { success: true, isSupported: true, message: 'ok' };
+      }
       const res = await apiClient.post('/rental/patient/orders', body);
       if (res.data) {
         return {

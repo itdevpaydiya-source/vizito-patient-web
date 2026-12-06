@@ -1,3 +1,5 @@
+> **Superseded 2026-11-28:** the 6-step wizard below was replaced by the 4-step flow (Service → Details → Review & pay → Confirmed) and the long-term page. Current notes: `D:/Vizito-dev/docs/business/homecare/PROGRESS.md` (2026-11-28 entry).
+
 # Home care v2 redesign - progress
 
 Design reference: `D:\Vizito-latest6\design\homecare-v2-1-home.png` … `homecare-v2-6-confirmed.png` (6 screens).

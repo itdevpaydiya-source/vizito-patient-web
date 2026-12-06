@@ -3,7 +3,8 @@ import {istToday,slotLabel} from './labScheduleDetails';
 export type LabVisitType='LAB_VISIT'|'HOME';
 export const validReviewPrice=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
 export const validUpi=(value:string)=>/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(value.trim());
-export const reviewPaymentOptions=(visit:LabVisitType)=>[{value:'UPI' as const,label:'Pay online'},{value:'CASH' as const,label:visit==='HOME'?'Pay the collector':'Pay at the centre'}];
+// Lab bookings are online-only; the visit type no longer changes the options.
+export const reviewPaymentOptions=(_visit:LabVisitType)=>[{value:'UPI' as const,label:'Pay online'}];
 export const reviewButtonLabel=(pay:'UPI'|'CASH',visit:LabVisitType,total?:number,busy=false)=>busy?'Booking…':pay==='UPI'?validReviewPrice(total)?`Pay ${rupees(total)} and confirm booking`:'Confirm booking':visit==='HOME'?'Book home collection':'Book visit';
 export function reviewDisabledReason(p:{busy:boolean;checking:boolean;availabilityError?:string|null;slotValid:boolean;addressReady:boolean;pay:'UPI'|'CASH';upi:string;hasTests:boolean;hasCentre:boolean;total?:number}) {
  if(p.busy)return 'Your booking is being processed. Please wait.';

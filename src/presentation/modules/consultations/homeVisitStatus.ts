@@ -15,7 +15,9 @@ export function istDateTime12(iso?:string|null):string|null{
  return `${get('day')} ${get('month')}, ${get('hour')}:${get('minute')} ${get('dayPeriod').toUpperCase()}`;
 }
 
-type Visit=Pick<MyHomeVisit,'status'|'visit_code'|'payment_status'|'fee'|'cancellation_reason'|'failed_reason'|'cancelled_by'>&{expires_at?:string|null};
+type Visit=Pick<MyHomeVisit,'status'|'visit_code'|'payment_status'|'fee'|'cancellation_reason'|'failed_reason'|'cancelled_by'>&{expires_at?:string|null;confirmed_at?:string|null};
+/** The doctor ended it after confirming: a cancellation, not a declined request. */
+export const doctorCancelledAfterConfirm=(v:{status?:string|null;confirmed_at?:string|null}):boolean=>String(v.status||'').toUpperCase()==='DECLINED'&&!!v.confirmed_at;
 
 /** What happened to the money when a request ended without a visit. */
 export function homeVisitMoney(v:Pick<MyHomeVisit,'payment_status'|'fee'>):string{
@@ -33,12 +35,16 @@ export function homeVisitView(v:Visit):HomeVisitView{
   case 'ON_THE_WAY':return {...base,label:'Doctor on the way',tone:'indigo',code:v.visit_code||null};
   case 'ARRIVED':case 'IN_CONSULTATION':return {...base,label:'Doctor with you',tone:'violet'};
   case 'COMPLETED':return {...base,label:'Completed',tone:'emerald'};
-  case 'DECLINED':return {...base,label:'Declined by doctor',tone:'rose',detail:v.cancellation_reason||v.failed_reason||null,money:homeVisitMoney(v),findAnother:true};
+  case 'DECLINED':return {...base,label:doctorCancelledAfterConfirm(v)?'Cancelled by doctor':'Declined by doctor',tone:'rose',detail:v.cancellation_reason||v.failed_reason||null,money:homeVisitMoney(v),findAnother:true};
   case 'EXPIRED':return {...base,label:'Not confirmed in time',tone:'rose',detail:'The doctor did not confirm your request in time.',money:homeVisitMoney(v),findAnother:true};
-  case 'FAILED':return {...base,label:'Visit did not happen',tone:'rose',detail:v.failed_reason?`Doctor: ${v.failed_reason}`:null};
+  case 'FAILED':return {...base,label:'Visit did not happen',tone:'rose',detail:v.failed_reason?`Doctor: ${v.failed_reason}`:null,canCancel:String(v.payment_status||'').toUpperCase()==='PAID'};
   case 'NO_SHOW':return {...base,label:'Missed',tone:'slate'};
   case 'CANCELLED':return {...base,label:'Cancelled',tone:'slate',detail:v.cancellation_reason?`Cancelled${v.cancelled_by&&v.cancelled_by!=='PATIENT'?' by the doctor':''}: ${v.cancellation_reason}`:null};
   default:return {...base,label:'Status unavailable',tone:'slate'};
  }
 }
+/** Cancel is offered when the visit allows it and the booking does; a failed paid visit is always
+ * cancellable for its refund (the notification tells the patient to cancel). */
+export const homeVisitCancellable=(v:Visit,bookingCanCancel:boolean|undefined):boolean=>
+ homeVisitView(v).canCancel&&(!!bookingCanCancel||String(v.status||'').toUpperCase()==='FAILED');
 export const VISIT_CODE_HINT='Give this code to the doctor at your door';

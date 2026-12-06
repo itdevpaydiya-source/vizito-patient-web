@@ -1,36 +1,770 @@
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  MapPin,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Truck,
+} from 'lucide-react';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
-import MediaImage from '../../components/MediaImage';
-import React,{useEffect,useMemo,useState} from 'react';
-import {useLocation,useNavigate} from 'react-router-dom';
-import {AlertCircle,Calendar,CheckCircle2,ChevronRight,CreditCard,MapPin,Minus,Plus,ShieldCheck,Truck} from 'lucide-react';
-import type {PatientEquipmentItem,RentalQuote} from './types';
-import {equipmentService} from './equipmentService';
-import {getPatientProfileApi} from '../../../services/patientHelper';
-import {calculateAddressDistanceKm,calculateEquipmentDeliveryFee} from './distanceUtils';
-import {onlinePaymentConfig,payOnline,PaymentCancelled,type PaidOnline} from '../../../services/razorpayCheckout';
+import type { PatientEquipmentItem, RentalQuote } from './types';
+import { equipmentService } from './equipmentService';
+import { getPatientProfileApi } from '../../../services/patientHelper';
+import { useSearchArea } from '../../../services/location';
+import { onlinePaymentConfig, payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
+import { RentalPageHeader } from './components/RentalPageHeader';
+import { EquipmentMediaBox } from './components/EquipmentMediaBox';
+import { RentalStateCard } from './components/RentalStateCard';
+import {
+  formatInr,
+  isValidIndianMobile,
+  pluralize,
+  sanitizeMobileTyping,
+} from './components/rentalUiUtils';
 
-interface Provider{id:string;name:string;verified:boolean;location:string;distanceText:string;distanceKm?:number;rentalPrice:number;deposit:number;image:string}
-interface CheckoutState{item?:PatientEquipmentItem;quote?:RentalQuote;provider?:Provider;quantity?:number}
-const money=(n:number)=>`₹${Number(n).toLocaleString('en-IN')}`;
-const dateLabel=(x:string)=>new Date(`${x}T12:00:00`).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
-const span=(a:string,b:string)=>Math.max(1,Math.round((Date.parse(`${b}T12:00:00`)-Date.parse(`${a}T12:00:00`))/86400000));
+interface Provider {
+  id: string;
+  name: string;
+  verified: boolean;
+  location: string;
+  distanceText: string;
+  distanceKm?: number;
+  rentalPrice: number;
+  deposit: number;
+  image: string;
+}
 
-export const EquipmentCheckoutScreen:React.FC=()=>{
- const navigate=useNavigate(),state=useLocation().state as CheckoutState|undefined,item=state?.item,provider=state?.provider;
- const [start,setStart]=useState(state?.quote?.startDate||''),[end,setEnd]=useState(state?.quote?.endDate||''),[quantity,setQuantity]=useState(Math.max(1,state?.quantity||1));
- const [address,setAddress]=useState({recipientName:'',phone:'',line:'',city:'',pincode:'',latitude:null as number|string|null,longitude:null as number|string|null}),[draft,setDraft]=useState(address),[addressOpen,setAddressOpen]=useState(false),[profileState,setProfileState]=useState<'loading'|'ready'|'error'>('loading');
- const [payChoice,setPayChoice]=useState<'online'|'delivery'>('online'),[online,setOnline]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[email,setEmail]=useState('');
- useEffect(()=>{getPatientProfileApi().then(p=>{if(!p){setProfileState('error');return;}const a=p.addresses?.find((x:any)=>x.isDefault||x.is_default)||p.addresses?.[0];const next={recipientName:p.fullName||'',phone:p.phone||'',line:a?[a.addressLine1,a.addressLine2,a.landmark].filter(Boolean).join(', '):'',city:a?.city||'',pincode:a?.pincode||'',latitude:a?.latitude??null,longitude:a?.longitude??null};setAddress(next);setDraft(next);setEmail(p.email||'');setProfileState('ready')}).catch(()=>setProfileState('error'));onlinePaymentConfig().then(x=>setOnline(x.provider==='razorpay')).catch(()=>setOnline(false))},[]);
- const duration=span(start,end),stock=item?.availableStock??item?.totalStock??1,distance=useMemo(()=>item?calculateAddressDistanceKm({latitude:address.latitude,longitude:address.longitude,pincode:address.pincode,text:`${address.line} ${address.city}`},{latitude:item.providerLatitude,longitude:item.providerLongitude,pincode:item.providerZipcode,text:item.providerAddress||item.providerLocation}):null,[item,address]);
- if(!item||!provider||!start||!end)return <section className="mx-auto max-w-lg rounded-2xl border bg-white p-8 text-center"><h1 className="font-bold">No equipment selected</h1><p className="mt-2 text-sm text-slate-500">Choose an item and rental period before checkout.</p><button onClick={()=>navigate('/equipment-rental')} className="mt-4 rounded-xl bg-[#9C4119] px-4 py-2 text-white">Browse equipment</button></section>;
- const rentalFee=provider.rentalPrice*duration*quantity,deliveryFee=calculateEquipmentDeliveryFee(distance,item.deliverySlabs),total=rentalFee+deliveryFee,deposit=provider.deposit*quantity,validAddress=!!address.recipientName.trim()&&!!address.phone.trim()&&!!address.line.trim()&&!!address.city.trim()&&/^\d{6}$/.test(address.pincode),invalid=duration<item.minDurationDays||duration>item.maxDurationDays||quantity>stock||item.isAvailable===false;
- const quote:RentalQuote={equipmentId:item.id,startDate:start,endDate:end,durationDays:duration,dailyRate:provider.rentalPrice,securityDeposit:deposit,rentalFee,deliveryFee,totalOrderValue:total,depositNotice:'Refundable deposit is collected at delivery and excluded from the checkout total.'};
- const submit=async()=>{if(busy||invalid||!validAddress)return;setBusy(true);setError('');try{let payment:PaidOnline|undefined;if(payChoice==='online'){try{payment=await payOnline({amount:total,purpose:'equipment_rental',description:`${item.name} rental, ${duration} days`,prefill:{name:address.recipientName,contact:address.phone,email:email||undefined}})}catch(e){setError(e instanceof PaymentCancelled?e.message:'Payment failed. Try again or choose pay on delivery.');return}}const result=await equipmentService.createOrder({payment,item,quote,quantity,deliveryAddress:{recipientName:address.recipientName,phone:address.phone,addressLine:address.line,city:address.city,pincode:address.pincode},paymentMethod:payChoice==='online'?'ONLINE':'PAY_ON_DELIVERY'});if(!result.success||!result.data)throw new Error(result.message);navigate(`/equipment-rental/orders/${encodeURIComponent(result.data.id)}/confirmation`,{state:{order:result.data}})}catch(e:any){setError(e?.message||'Could not place this rental order.')}finally{setBusy(false)}};
- return <div className="min-w-0 space-y-4 pb-12"><nav className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><button onClick={()=>navigate('/dashboard')}>Home</button><ChevronRight className="h-3.5 w-3.5"/><button onClick={()=>navigate('/equipment-rental')}>Medical Equipment</button><ChevronRight className="h-3.5 w-3.5"/><span>On Rent</span><ChevronRight className="h-3.5 w-3.5"/><b className="text-[#9C4119]">Review rental</b></nav><header><h1 className="text-3xl font-black text-slate-900">Review rental</h1><p className="text-slate-500">Please review your rental details before placing the order.</p></header>
-  <div className="mx-auto max-w-5xl space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"><section className="rounded-2xl border border-slate-200 p-4"><h2 className="text-lg font-bold">Item details</h2><div className="mt-3 grid items-center gap-4 sm:grid-cols-[90px_minmax(0,1fr)_auto]"><MediaImage kind="equipment" category={item.mediaCategory} src={item.imageUrl} name={item.name} className="h-20 w-20 rounded-xl bg-slate-50 object-contain"/><div><h3 className="font-bold">{item.name}</h3>{(item.manufacturer||item.modelNumber)&&<p className="text-sm text-slate-500">{[item.manufacturer,item.modelNumber].filter(Boolean).join(' · ')}</p>}</div><div className="text-right"><b>{money(provider.rentalPrice)} / day</b><p className="text-xs text-slate-500">Refundable deposit: {money(deposit)}</p><p className="text-xs text-slate-500">Min {item.minDurationDays} days · Max {item.maxDurationDays} days</p></div></div><div className="mt-4 grid gap-3 sm:grid-cols-3"><label className="text-xs font-bold">Start date<input type="date" value={start} onChange={e=>setStart(e.target.value)} className="mt-1 w-full rounded-xl border p-2"/></label><label className="text-xs font-bold">Return date<input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="mt-1 w-full rounded-xl border p-2"/><small className="text-slate-500">{duration} days rental</small></label><div><b className="text-xs">Quantity</b><div className="mt-1 flex rounded-xl border"><button aria-label="Decrease quantity" disabled={quantity<=1} onClick={()=>setQuantity(q=>q-1)} className="p-3"><Minus className="h-4 w-4"/></button><span className="flex-1 p-3 text-center font-bold">{quantity}</span><button aria-label="Increase quantity" disabled={quantity>=stock} onClick={()=>setQuantity(q=>q+1)} className="p-3"><Plus className="h-4 w-4"/></button></div></div></div></section>
-   <section className="rounded-xl border border-slate-200 p-4"><div className="flex items-start gap-3"><MapPin className="mt-1 h-5 w-5 text-blue-700"/><div className="flex-1"><h2 className="font-bold">Delivery address</h2>{profileState==='loading'?<p className="text-sm text-slate-500">Loading saved address…</p>:profileState==='error'?<p className="text-sm text-rose-700">Could not load your saved address. Add it below.</p>:<p className="text-sm text-slate-600">{[address.line,address.city,address.pincode].filter(Boolean).join(', ')}</p>}</div><button onClick={()=>{setDraft(address);setAddressOpen(true)}} className="text-sm font-bold text-blue-700">Change</button></div></section><section className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-sm"><span><Truck className="mr-2 inline h-5 w-5 text-blue-700"/><b>Delivery fee (one time)</b><small className="ml-2 text-slate-500">Provider will contact you to confirm timing.</small></span><b>{money(deliveryFee)}</b></section><section className="flex items-start justify-between rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"><span><ShieldCheck className="mr-2 inline h-5 w-5 text-teal-700"/><b>Refundable deposit</b><small className="ml-2 text-slate-600">Collected at delivery and refunded after return inspection.</small></span><b>{money(deposit)}</b></section>
-   <section><h2 className="text-lg font-bold">Select payment option</h2><div className="mt-2 grid gap-3 sm:grid-cols-2"><button aria-pressed={payChoice==='online'} disabled={!online} onClick={()=>setPayChoice('online')} className={`rounded-xl border-2 p-4 text-left ${payChoice==='online'?'border-orange-600 bg-orange-50':'border-slate-200'} disabled:opacity-50`}><CreditCard className="mr-2 inline h-5 w-5"/><b>Pay online now</b><small className="mt-1 block pl-7 text-slate-500">UPI, card or net banking · Secured by Razorpay</small></button><button aria-pressed={payChoice==='delivery'} onClick={()=>setPayChoice('delivery')} className={`rounded-xl border-2 p-4 text-left ${payChoice==='delivery'?'border-orange-600 bg-orange-50':'border-slate-200'}`}><Truck className="mr-2 inline h-5 w-5"/><b>Pay on delivery</b><small className="mt-1 block pl-7 text-slate-500">Pay when the equipment arrives</small></button></div></section>
-   <section className="rounded-xl border border-slate-200 p-4"><h2 className="text-lg font-bold">Price details</h2><div className="mt-3 space-y-2 text-sm"><p className="flex justify-between"><span>Rental charge ({money(provider.rentalPrice)} × {duration} days × {quantity})</span><b>{money(rentalFee)}</b></p><p className="flex justify-between"><span>Delivery fee (one time)</span><b>{money(deliveryFee)}</b></p><p className="flex justify-between border-t pt-3 text-lg"><b>Total (excluding deposit)</b><b>{money(total)}</b></p></div>{invalid&&<p role="alert" className="mt-3 text-sm text-rose-700">Choose a valid rental period and quantity.</p>}{!validAddress&&profileState!=='loading'&&<p role="alert" className="mt-3 text-sm text-rose-700">Add your name, phone and complete delivery address with a 6-digit PIN code.</p>}{error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}<button disabled={busy||invalid||!validAddress||(payChoice==='online'&&!online)} title={invalid?'Choose a valid rental period and quantity':!validAddress?'Complete your delivery address':payChoice==='online'&&!online?'Online payment is unavailable':undefined} onClick={submit} className="mt-4 w-full rounded-xl bg-orange-600 px-4 py-3 text-lg font-bold text-white disabled:bg-slate-300">{busy?'Placing rental order…':payChoice==='online'?`Pay ${money(total)} and place order`:`Place rental order · ${money(total)}`}</button></section></div>
-  {addressOpen&&<VizitoDialog title="Update delivery address" onClose={()=>setAddressOpen(false)}><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Recipient name<input value={draft.recipientName} onChange={e=>setDraft({...draft,recipientName:e.target.value})} className="mt-1 w-full rounded-xl border p-2"/></label><label className="text-sm">Phone<input value={draft.phone} onChange={e=>setDraft({...draft,phone:e.target.value.replace(/\D/g,'').slice(0,10)})} className="mt-1 w-full rounded-xl border p-2"/></label><label className="text-sm sm:col-span-2">Address<input value={draft.line} onChange={e=>setDraft({...draft,line:e.target.value})} className="mt-1 w-full rounded-xl border p-2"/></label><label className="text-sm">City<input value={draft.city} onChange={e=>setDraft({...draft,city:e.target.value})} className="mt-1 w-full rounded-xl border p-2"/></label><label className="text-sm">PIN code<input value={draft.pincode} onChange={e=>setDraft({...draft,pincode:e.target.value.replace(/\D/g,'').slice(0,6)})} className="mt-1 w-full rounded-xl border p-2"/></label></div><div className="mt-4 flex justify-end gap-2"><button onClick={()=>setAddressOpen(false)} className="rounded-xl border px-4 py-2">Cancel</button><button onClick={()=>{setAddress(draft);setAddressOpen(false)}} className="rounded-xl bg-[#9C4119] px-4 py-2 font-bold text-white">Use this address</button></div></VizitoDialog>}</div>;
+interface CheckoutState {
+  item?: PatientEquipmentItem;
+  quote?: RentalQuote;
+  provider?: Provider;
+  quantity?: number;
+}
+
+const span = (a: string, b: string) =>
+  Math.max(0, Math.round((Date.parse(`${b}T12:00:00`) - Date.parse(`${a}T12:00:00`)) / 86400000));
+
+const todayKey = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+const addDaysKey = (ymd: string, days: number) => {
+  const d = new Date(`${ymd}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
 };
+
+/**
+ * Patient rental checkout screen with 2-column desktop layout, LocationBar PIN prefill, and strict address modal validation.
+ */
+export const EquipmentCheckoutScreen: React.FC = () => {
+  const navigate = useNavigate();
+  const searchArea = useSearchArea();
+  const state = useLocation().state as CheckoutState | undefined;
+  const item = state?.item;
+  const provider = state?.provider;
+
+  const [start, setStart] = useState(state?.quote?.startDate || '');
+  const [end, setEnd] = useState(state?.quote?.endDate || '');
+  const [quantity, setQuantity] = useState(Math.max(1, state?.quantity || 1));
+
+  const [address, setAddress] = useState({
+    recipientName: '',
+    phone: '',
+    line: '',
+    city: searchArea?.city || '',
+    pincode: /^\d{6}$/.test(searchArea?.pincode || '') ? searchArea!.pincode! : '',
+    latitude: null as number | string | null,
+    longitude: null as number | string | null,
+  });
+  const [draft, setDraft] = useState(address);
+  const [addressOpen, setAddressOpen] = useState(false);
+  const [profileState, setProfileState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  const [online, setOnline] = useState<boolean | null>(null);
+  // true when the payments service could not be reached (e.g. backend restarting) — not "not set up".
+  const [payCheckFailed, setPayCheckFailed] = useState(false);
+  const [payCheckTick, setPayCheckTick] = useState(0);
+
+  // Ask which online payment is live; retry a few times so a brief backend restart doesn't
+  // leave checkout stuck on "Unavailable".
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setPayCheckFailed(false);
+    setOnline(null);
+    const attempt = (left: number) => {
+      onlinePaymentConfig()
+        .then((x) => {
+          if (live) setOnline(x.provider === 'razorpay');
+        })
+        .catch(() => {
+          if (!live) return;
+          if (left > 0) timer = setTimeout(() => attempt(left - 1), 3000);
+          else {
+            setOnline(false);
+            setPayCheckFailed(true);
+          }
+        });
+    };
+    attempt(3);
+    return () => {
+      live = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [payCheckTick]);
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    getPatientProfileApi()
+      .then((p) => {
+        if (!live) return;
+        if (!p) {
+          setProfileState('error');
+          return;
+        }
+        const a = p.addresses?.find((x) => x.isDefault || (x as { is_default?: boolean }).is_default) || p.addresses?.[0];
+        const fallbackPin = /^\d{6}$/.test(searchArea?.pincode || '') ? searchArea!.pincode! : '';
+        const addrLine = a
+          ? [a.addressLine1, a.addressLine2, (a as { landmark?: string }).landmark].filter(Boolean).join(', ')
+          : '';
+        const next = {
+          recipientName: p.fullName || '',
+          phone: sanitizeMobileTyping(String(p.phone || '')),
+          line: addrLine,
+          city: a?.city || cityFromLine(addrLine) || searchArea?.city || '',
+          pincode: a?.pincode || fallbackPin,
+          latitude: a?.latitude ?? null,
+          longitude: a?.longitude ?? null,
+        };
+        setAddress(next);
+        setDraft(next);
+        setEmail(p.email || '');
+        setProfileState('ready');
+      })
+      .catch(() => {
+        if (live) setProfileState('error');
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [searchArea]);
+
+  if (!item || !provider || !state?.quote?.startDate || !state?.quote?.endDate) {
+    return (
+      <div className="max-w-lg mx-auto py-10">
+        <RentalStateCard
+          icon={<Truck className="w-6 h-6" />}
+          title="No equipment selected"
+          description="Choose an item and rental period before proceeding to checkout."
+          actionLabel="Browse equipment"
+          onAction={() => navigate('/equipment-rental')}
+        />
+      </div>
+    );
+  }
+
+  // Rental is online-only (pay on delivery removed, Ravi 2026-12-03).
+  const payChoice = 'online' as 'online' | 'delivery';
+
+  const today = todayKey();
+  const duration = span(start, end);
+  const stock = item.availableStock ?? item.totalStock ?? 1;
+  const rentalFee = provider.rentalPrice * duration * quantity;
+  // Must equal the server fee (flat doorstep delivery, RENTAL_DELIVERY_FEE) or online payment is refused.
+  const deliveryFee = item.deliveryFee ?? 250;
+  const total = rentalFee + deliveryFee;
+  const deposit = provider.deposit * quantity;
+  // Online only: one payment for rent + delivery + the refundable deposit (Ravi 2026-12-04). Server checks the same sum.
+  const payNow = total + deposit;
+
+  const validAddress =
+    Boolean(address.recipientName.trim()) &&
+    isValidIndianMobile(address.phone) &&
+    Boolean(address.line.trim()) &&
+    Boolean(address.city.trim()) &&
+    /^\d{6}$/.test(address.pincode);
+
+  const notServed =
+    validAddress &&
+    Boolean(item.servicePincodes?.length) &&
+    !item.servicePincodes!.includes(address.pincode);
+
+  const invalid =
+    duration < 1 ||
+    duration < item.minDurationDays ||
+    duration > item.maxDurationDays ||
+    quantity > stock ||
+    item.isAvailable === false;
+
+  const draftPhoneOk = isValidIndianMobile(draft.phone);
+  const draftPinOk = /^\d{6}$/.test(draft.pincode);
+  const draftValid =
+    Boolean(draft.recipientName.trim()) &&
+    draftPhoneOk &&
+    Boolean(draft.line.trim()) &&
+    Boolean(draft.city.trim()) &&
+    draftPinOk;
+
+  const quote: RentalQuote = {
+    equipmentId: item.id,
+    startDate: start,
+    endDate: end,
+    durationDays: duration,
+    dailyRate: provider.rentalPrice,
+    securityDeposit: deposit,
+    rentalFee,
+    deliveryFee,
+    totalOrderValue: total,
+    depositNotice: 'Refundable deposit is paid online with this order and refunded after the return inspection.',
+  };
+
+  const submit = async () => {
+    if (busy || invalid || !validAddress || notServed) return;
+    setBusy(true);
+    setError('');
+    try {
+      const deliveryAddress = {
+        recipientName: address.recipientName,
+        phone: address.phone,
+        addressLine: address.line,
+        city: address.city,
+        pincode: address.pincode,
+      };
+      // Check every booking rule (dates, stock, branch, pincode) BEFORE taking money.
+      const check = await equipmentService.createOrder({ item, quote, quantity, deliveryAddress, paymentMethod: 'ONLINE', validateOnly: true });
+      if (!check.success) {
+        setError(check.message);
+        return;
+      }
+      let payment: PaidOnline | undefined;
+      if (payChoice === 'online') {
+        try {
+          payment = await payOnline({
+            amount: payNow,
+            purpose: 'equipment_rental',
+            description: `${item.name} rental, ${pluralize(duration, 'day')}`,
+            prefill: {
+              name: address.recipientName,
+              contact: address.phone,
+              email: email || undefined,
+            },
+          });
+        } catch (e) {
+          setError(
+            e instanceof PaymentCancelled
+              ? e.message
+              : 'Payment failed. Try again.'
+          );
+          return;
+        }
+      }
+      const result = await equipmentService.createOrder({
+        payment,
+        item,
+        quote,
+        quantity,
+        deliveryAddress,
+        paymentMethod: payChoice === 'online' ? 'ONLINE' : 'PAY_ON_DELIVERY',
+      });
+      if (!result.success || !result.data) throw new Error(result.message);
+      navigate(`/equipment-rental/orders/${encodeURIComponent(result.data.id)}/confirmation`, {
+        state: { order: result.data },
+      });
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not place this rental order.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openAddressModal = () => {
+    setDraft(address);
+    setAddressOpen(true);
+  };
+
+  const addressFooter = (
+    <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 w-full">
+      <button
+        type="button"
+        onClick={() => setAddressOpen(false)}
+        className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-bold cursor-pointer"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        disabled={!draftValid}
+        onClick={() => {
+          setAddress(draft);
+          setAddressOpen(false);
+        }}
+        className="min-h-[44px] px-5 py-2 rounded-xl bg-[#B45F28] hover:bg-[#93491D] disabled:bg-slate-200 disabled:text-slate-600 text-white text-sm font-bold transition-colors cursor-pointer"
+      >
+        Use this address
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="min-w-0 space-y-5 pb-12 max-w-7xl mx-auto">
+      <RentalPageHeader
+        breadcrumbs={[
+          { label: 'Home', to: '/dashboard' },
+          { label: 'Medical Equipment', to: '/equipment-rental' },
+          { label: item.name, to: `/equipment-rental/item/${item.id}` },
+          { label: 'Checkout' },
+        ]}
+        title="Review rental"
+        subtitle="Confirm your dates, delivery address, and payment option before placing your order."
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate(`/equipment-rental/item/${item.id}`)}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-[#E7DDD3] bg-white hover:bg-[#FDF7F1] text-sm font-bold text-slate-800 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#9C4119]" aria-hidden="true" />
+            <span>Back to item</span>
+          </button>
+        }
+      />
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_400px]">
+        {/* Left Form Column */}
+        <div className="min-w-0 space-y-4">
+          {/* 1. Item & Rental Dates */}
+          <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-slate-900">1. Item &amp; rental dates</h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FAF7F4] border border-[#EFE6DD] px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                Min {pluralize(item.minDurationDays, 'day')}
+                {item.maxDurationDays ? ` · Max ${pluralize(item.maxDurationDays, 'day')}` : ''}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <EquipmentMediaBox
+                src={item.imageUrl}
+                name={item.name}
+                category={item.mediaCategory}
+                fit="cover"
+                className="h-20 w-24"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-extrabold text-slate-900 leading-snug">{item.name}</h3>
+                {(item.manufacturer || item.modelNumber) && (
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {[item.manufacturer, item.modelNumber].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <p className="text-sm font-extrabold text-slate-900 mt-1.5 tabular-nums">
+                  {formatInr(provider.rentalPrice)}{' '}
+                  <span className="text-xs font-medium text-slate-500">/ day</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-3 border-t border-slate-100">
+              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <label className="text-xs font-bold text-slate-800 block">
+                  <span>Start date</span>
+                  <input
+                    type="date"
+                    min={today}
+                    value={start}
+                    onChange={(e) => {
+                      // Typing/clearing a date gives '' mid-edit; keep the last full date instead of blanking the page.
+                      const nextStart = e.target.value;
+                      if (!nextStart) return;
+                      setStart(nextStart);
+                      if (nextStart && span(nextStart, end) < item.minDurationDays) {
+                        setEnd(addDaysKey(nextStart, item.minDurationDays));
+                      }
+                    }}
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </label>
+
+                <label className="text-xs font-bold text-slate-800 block">
+                  <span>Return date</span>
+                  <input
+                    type="date"
+                    min={addDaysKey(start || today, item.minDurationDays)}
+                    value={end}
+                    onChange={(e) => e.target.value && setEnd(e.target.value)}
+                    className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </label>
+
+                <div>
+                  <span className="block text-xs font-bold text-slate-800 mb-1">Quantity</span>
+                  <div className="inline-flex w-full sm:w-auto items-center justify-between rounded-xl border border-slate-300 overflow-hidden bg-white">
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity((q) => q - 1)}
+                      className="inline-flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Minus className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <span className="px-4 text-sm font-extrabold text-slate-900 tabular-nums">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      disabled={quantity >= stock}
+                      onClick={() => setQuantity((q) => q + 1)}
+                      className="inline-flex h-11 w-11 items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#EFE6DD] bg-[#FAF7F4] px-3.5 py-2 text-xs text-slate-700">
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <Calendar className="h-3.5 w-3.5 text-[#9C4119]" aria-hidden="true" />
+                  <span>Selected duration</span>
+                </span>
+                <strong className="font-bold text-slate-900 tabular-nums">
+                  {pluralize(duration, 'day')} rental
+                </strong>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Delivery Address */}
+          <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[#9C4119]" aria-hidden="true" />
+                <span>2. Delivery address</span>
+              </h2>
+              <button
+                type="button"
+                onClick={openAddressModal}
+                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl border border-[#E7DDD3] bg-[#FDFCFB] hover:bg-[#FDF7F1] text-xs font-bold text-[#9C4119] cursor-pointer"
+              >
+                {validAddress ? 'Change' : 'Add address'}
+              </button>
+            </div>
+
+            {profileState === 'loading' ? (
+              <p className="text-sm text-slate-500">Loading your saved address…</p>
+            ) : profileState === 'error' && !validAddress ? (
+              <p className="text-sm font-medium text-rose-700">
+                Could not load your saved address. Click Add address above to continue.
+              </p>
+            ) : (
+              <div className="rounded-xl bg-[#FAF7F4] border border-[#EFE6DD] p-3.5 text-sm space-y-1">
+                <p className="font-bold text-slate-900">
+                  {address.recipientName.trim() || (
+                    <span className="text-rose-700">Recipient name missing</span>
+                  )}{' '}
+                  ·{' '}
+                  {isValidIndianMobile(address.phone) ? (
+                    <span className="tabular-nums">{address.phone}</span>
+                  ) : (
+                    <span className="text-rose-700">
+                      {address.phone ? 'Enter 10-digit mobile starting 6–9' : 'Mobile number missing'}
+                    </span>
+                  )}
+                </p>
+                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
+                  {address.line.trim() ? (
+                    formatCheckoutAddress(address.line, address.city, address.pincode)
+                  ) : (
+                    <span className="text-rose-700 font-medium">
+                      Street / flat address missing
+                      {address.city || address.pincode
+                        ? ` (${[address.city, address.pincode].filter(Boolean).join(' ')})`
+                        : ''}
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
+
+            <p className="flex items-center gap-2 text-xs text-slate-600 pt-0.5">
+              <Truck className="h-4 w-4 text-[#9C4119] shrink-0" aria-hidden="true" />
+              <span>Doorstep delivery &amp; setup arranged by the provider · Provider will confirm timing after booking.</span>
+            </p>
+          </section>
+
+          {/* 3. Payment Option (full width, zero empty right grid slot) */}
+          <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-3">
+            <h2 className="text-base font-extrabold text-slate-900">3. Payment</h2>
+            <button
+              type="button"
+              aria-pressed={payChoice === 'online'}
+              disabled={!online}
+              className="w-full text-left rounded-xl border-2 border-[#B45F28] bg-[#FDF7F1] p-4 flex flex-wrap items-center justify-between gap-3 transition-colors disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-500"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                  <CreditCard className="h-4 w-4 text-[#9C4119] shrink-0" aria-hidden="true" />
+                  <span>Pay online now</span>
+                </div>
+                <p className="mt-1 pl-6 text-xs text-slate-600">
+                  {payCheckFailed
+                    ? "Couldn't reach the payment service."
+                    : online === null
+                    ? 'Checking online payment…'
+                    : online === false
+                    ? 'Online checkout is unavailable for this account.'
+                    : 'UPI, card or net banking · Secured by Razorpay'}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E7DDD3] px-3 py-1 text-xs font-bold text-[#9C4119] shrink-0">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                <span>{online === false ? 'Unavailable' : 'Instant confirmation'}</span>
+              </span>
+            </button>
+            {payCheckFailed && (
+              <button
+                type="button"
+                onClick={() => setPayCheckTick((t) => t + 1)}
+                className="inline-flex min-h-[44px] items-center text-xs font-bold text-[#9C4119] hover:underline cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </section>
+        </div>
+
+        {/* Right Sticky Order Summary & Assurances */}
+        <aside className="space-y-4 lg:sticky lg:top-4">
+          <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-4">
+            <h2 className="text-base font-extrabold text-slate-900">Price details</h2>
+
+            <div className="space-y-2.5 text-sm">
+              <p className="flex justify-between gap-3 text-slate-700">
+                <span>
+                  Rental charge ({formatInr(provider.rentalPrice)} × {pluralize(duration, 'day')} ×{' '}
+                  {quantity})
+                </span>
+                <strong className="text-slate-900 tabular-nums shrink-0">{formatInr(rentalFee)}</strong>
+              </p>
+              <p className="flex justify-between gap-3 text-slate-700">
+                <span>Delivery fee (one time)</span>
+                <strong className="text-slate-900 tabular-nums shrink-0">{formatInr(deliveryFee)}</strong>
+              </p>
+              <p className="flex justify-between gap-3 border-t border-slate-200 pt-3 text-base font-extrabold text-slate-900">
+                <span>Total (excluding deposit)</span>
+                <span className="tabular-nums shrink-0">{formatInr(total)}</span>
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 flex items-start justify-between gap-3 text-xs">
+              <div className="flex items-start gap-2 min-w-0">
+                <ShieldCheck className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="min-w-0">
+                  <strong className="block font-bold text-amber-950">Refundable deposit</strong>
+                  <p className="text-amber-900 mt-0.5 leading-relaxed">
+                    Paid online with this order and refunded to the same account after the return inspection.
+                  </p>
+                </div>
+              </div>
+              <strong className="text-sm font-extrabold text-amber-950 tabular-nums shrink-0">
+                {formatInr(deposit)}
+              </strong>
+            </div>
+
+            <p className="flex justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base font-extrabold text-slate-900">
+              <span>Pay now (incl. refundable deposit)</span>
+              <span className="tabular-nums shrink-0">{formatInr(payNow)}</span>
+            </p>
+
+            {invalid && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                Choose between {item.minDurationDays} and {item.maxDurationDays} rental days and available quantity.
+              </p>
+            )}
+
+            {!validAddress && profileState !== 'loading' && (
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1.5">
+                <p className="font-semibold">
+                  Complete your name, valid 10-digit mobile (starting 6–9), street address, city, and 6-digit PIN code to place your order.
+                </p>
+                <button
+                  type="button"
+                  onClick={openAddressModal}
+                  className="inline-flex items-center min-h-[44px] font-bold underline text-rose-900 cursor-pointer"
+                >
+                  Update delivery details
+                </button>
+              </div>
+            )}
+
+            {notServed && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                {item.providerName || 'This provider'} does not deliver to PIN code {address.pincode}. Change your address or pick equipment serving that PIN.
+              </p>
+            )}
+
+            {error && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={busy || invalid || !validAddress || notServed || (payChoice === 'online' && !online)}
+              onClick={submit}
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#B45F28] px-4 py-3 text-base font-bold text-white hover:bg-[#93491D] disabled:bg-slate-200 disabled:text-slate-600 transition-colors cursor-pointer"
+            >
+              {busy
+                ? 'Placing rental order…'
+                : payChoice === 'online'
+                ? `Pay ${formatInr(payNow)} and place order`
+                : `Place rental order · ${formatInr(payNow)}`}
+            </button>
+          </section>
+
+          <section className="rounded-2xl border border-[#E7DDD3] bg-[#FDFCFB] p-4 shadow-2xs space-y-2.5">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              Booking assurances
+            </h2>
+            <ul className="space-y-2 text-xs text-slate-600">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Equipment is sanitized and safety-checked prior to dispatch.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Clock className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Free cancellation anytime before the order leaves for delivery.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Deposit refund status is tracked transparently under My Rentals.</span>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      {addressOpen && (
+        <VizitoDialog
+          title="Update delivery address"
+          onClose={() => setAddressOpen(false)}
+          footer={addressFooter}
+          className="[&_.vizito-dialog-close]:!w-11 [&_.vizito-dialog-close]:!h-11"
+        >
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <label className="text-xs font-bold text-slate-800 block">
+              <span>Recipient name *</span>
+              <input
+                value={draft.recipientName}
+                onChange={(e) => setDraft({ ...draft, recipientName: e.target.value })}
+                placeholder="Full name"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </label>
+
+            <label className="text-xs font-bold text-slate-800 block">
+              <span>Phone (10 digits, starts 6–9) *</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={draft.phone}
+                onChange={(e) =>
+                  setDraft({ ...draft, phone: sanitizeMobileTyping(e.target.value) })
+                }
+                placeholder="e.g. 9876543210"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+              {draft.phone && !draftPhoneOk && (
+                <small className="mt-1 block text-xs font-medium text-rose-700">
+                  Must be 10 digits starting with 6–9
+                </small>
+              )}
+            </label>
+
+            <label className="text-xs font-bold text-slate-800 sm:col-span-2 block">
+              <span>Street / House / Apartment *</span>
+              <input
+                value={draft.line}
+                onChange={(e) => setDraft({ ...draft, line: e.target.value })}
+                placeholder="Flat no., building, street, landmark"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </label>
+
+            <label className="text-xs font-bold text-slate-800 block">
+              <span>City *</span>
+              <input
+                value={draft.city}
+                onChange={(e) => setDraft({ ...draft, city: e.target.value })}
+                placeholder="City"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+            </label>
+
+            <label className="text-xs font-bold text-slate-800 block">
+              <span>6-digit PIN code *</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={draft.pincode}
+                onChange={(e) =>
+                  setDraft({ ...draft, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) })
+                }
+                placeholder="500072"
+                className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              />
+              {draft.pincode && !draftPinOk && (
+                <small className="mt-1 block text-xs font-medium text-rose-700">
+                  Enter a 6-digit PIN code
+                </small>
+              )}
+            </label>
+          </div>
+        </VizitoDialog>
+      )}
+    </div>
+  );
+};
+
+
+function formatCheckoutAddress(line: string, city: string, pincode: string): string {
+  const trimmed = line.trim();
+  const low = trimmed.toLowerCase();
+  const parts = [trimmed];
+  if (city.trim() && !low.includes(city.trim().toLowerCase())) {
+    parts.push(city.trim());
+  }
+  if (pincode.trim() && !low.includes(pincode.trim())) {
+    parts.push(pincode.trim());
+  }
+  return parts.filter(Boolean).join(', ');
+}
+
+const IN_STATES = /^(andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|uttar pradesh|uttarakhand|west bengal|delhi|jammu and kashmir|ladakh|puducherry|chandigarh)$/i;
+/** City = the part just before the state name in a free-text address line (e.g. '..., Hyderabad, Telangana'). */
+function cityFromLine(line: string): string {
+  const parts = line.split(',').map((p) => p.replace(/\b\d{6}\b/g, '').trim()).filter(Boolean);
+  const i = parts.findIndex((p) => IN_STATES.test(p));
+  return i > 0 ? parts[i - 1] : '';
+}
+
 export default EquipmentCheckoutScreen;
