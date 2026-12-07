@@ -2,7 +2,7 @@ import apiClient from '../../../services';
 
 export type RentalCategory='OXYGEN'|'BED'|'MOBILITY'|'MONITOR'|'OTHER';
 export interface RentalHistory {status:string;title:string;timestamp:string;note?:string}
-export interface RentalPayment {amount:number;method:string;paid_at:string|null;transaction_number:string|null;status:string;for:string;refund?:{status:'REFUND_STARTED'|'REFUND_FAILED';amount:number;started_at:string}|null}
+export interface RentalPayment {amount:number;method:string;paid_at:string|null;transaction_number:string|null;status:string;for:string;refund?:{status:'REFUND_STARTED'|'REFUND_FAILED'|'REFUNDED_TO_WALLET';amount:number;started_at:string}|null}
 export interface RentalExtension {from_end:string;to_end:string;extra_days:number;amount:number;payment_status:'INCLUDED'|'DUE'|'PAID';at?:string}
 export interface EarlyReturnQuote {original_end_date:string;new_end_date:string;original_days:number;used_days:number;billed_days:number;min_rental_days:number;minimum_applied:boolean;daily_rate:number;quantity:number;new_rental_fee:number;reduction:number;refund_note:string}
 export interface RentalOrder {

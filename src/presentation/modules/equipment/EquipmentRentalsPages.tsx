@@ -1870,7 +1870,9 @@ export function EquipmentRentalDetails() {
                         )}
                         {p.refund && (
                           <Row label="Refund">
-                            {p.refund.status === 'REFUND_STARTED'
+                            {p.refund.status === 'REFUNDED_TO_WALLET'
+                              ? `${money(p.refund.amount)} refunded to your Vizito wallet`
+                              : p.refund.status === 'REFUND_STARTED'
                               ? `${money(p.refund.amount)} started on ${rentalStamp(p.refund.started_at)}; reaches your account in 5–7 working days`
                               : `${money(p.refund.amount)} is being processed; we retry automatically, then it takes 5–7 working days`}
                           </Row>

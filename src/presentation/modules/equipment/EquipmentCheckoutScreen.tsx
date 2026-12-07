@@ -17,6 +17,7 @@ import type { PatientEquipmentItem, RentalQuote } from './types';
 import { equipmentService } from './equipmentService';
 import { getPatientProfileApi } from '../../../services/patientHelper';
 import { useSearchArea } from '../../../services/location';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import { onlinePaymentConfig, payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
 import { RentalPageHeader } from './components/RentalPageHeader';
 import { EquipmentMediaBox } from './components/EquipmentMediaBox';
@@ -192,6 +193,11 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   const deposit = provider.deposit * quantity;
   // Online only: one payment for rent + delivery + the refundable deposit (Ravi 2026-12-04). Server checks the same sum.
   const payNow = total + deposit;
+  // Vizito wallet pays first, Razorpay the rest (same rule as every booking).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const split = walletSplit(payNow, walletBal, useWallet);
+  const onlineNow = split.online ?? payNow;
 
   const validAddress =
     Boolean(address.recipientName.trim()) &&
@@ -253,10 +259,10 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         return;
       }
       let payment: PaidOnline | undefined;
-      if (payChoice === 'online') {
+      if (payChoice === 'online' && onlineNow > 0) {
         try {
           payment = await payOnline({
-            amount: payNow,
+            amount: onlineNow,
             purpose: 'equipment_rental',
             description: `${item.name} rental, ${pluralize(duration, 'day')}`,
             prefill: {
@@ -281,6 +287,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         quantity,
         deliveryAddress,
         paymentMethod: payChoice === 'online' ? 'ONLINE' : 'PAY_ON_DELIVERY',
+        useWallet: split.wallet > 0,
       });
       if (!result.success || !result.data) throw new Error(result.message);
       navigate(`/equipment-rental/orders/${encodeURIComponent(result.data.id)}/confirmation`, {
@@ -579,7 +586,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
                 <div className="min-w-0">
                   <strong className="block font-bold text-amber-950">Refundable deposit</strong>
                   <p className="text-amber-900 mt-0.5 leading-relaxed">
-                    Paid online with this order and refunded to the same account after the return inspection.
+                    Paid with this order and refunded to your Vizito wallet after the return inspection.
                   </p>
                 </div>
               </div>
@@ -592,6 +599,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
               <span>Pay now (incl. refundable deposit)</span>
               <span className="tabular-nums shrink-0">{formatInr(payNow)}</span>
             </p>
+            <WalletPayPanel balance={walletBal} total={payNow} on={useWallet} onChange={setUseWallet} disabled={busy} />
 
             {invalid && (
               <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
@@ -635,7 +643,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
               {busy
                 ? 'Placing rental order…'
                 : payChoice === 'online'
-                ? `Pay ${formatInr(payNow)} and place order`
+                ? (onlineNow === 0 ? 'Pay from wallet and place order' : `Pay ${formatInr(onlineNow)} and place order`)
                 : `Place rental order · ${formatInr(payNow)}`}
             </button>
           </section>

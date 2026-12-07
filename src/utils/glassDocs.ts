@@ -677,3 +677,16 @@ export function showAppointmentDocuments(w: Window, appt: AppointmentDoc, receip
 
 export const GLASS_BACKGROUND = BACKGROUND;
 export const GLASS_LOGO = logoImg;
+
+/** Wallet statement (patient Wallet page > Download Statement). Rows are the ledger rows already filtered on screen. */
+export interface WalletStatementRow { date: string; title: string; business?: string | null; reference?: string | null; credit: boolean; amount: number; balance: number }
+export function walletStatementPages(s: { patient: string; period: string; balance: number; rows: WalletStatementRow[] }, pageSize = 14): string[] {
+  const chunks: WalletStatementRow[][] = [];
+  for (let i = 0; i < s.rows.length; i += pageSize) chunks.push(s.rows.slice(i, i + pageSize));
+  if (!chunks.length) chunks.push([]);
+  const inT = s.rows.filter(r => r.credit).reduce((a, r) => a + r.amount, 0), outT = s.rows.filter(r => !r.credit).reduce((a, r) => a + r.amount, 0);
+  const td = 'padding:9px 10px;border-bottom:1px solid #e3ebf1;font-size:12.5px;vertical-align:top';
+  return chunks.map((rows, idx) => page(`${header('Wallet Statement', 'card', `Page ${idx + 1} of ${chunks.length}`)}
+${idx === 0 ? `<section class="glass card"><h2>${icon('coins')}Statement summary</h2><div class="sum"><span>Account holder</span><b>${esc(s.patient)}</b></div><div class="sum"><span>Period</span><b>${esc(s.period)}</b></div><div class="sum"><span>Money in (refunds)</span><b>+${rupees(inT, true)}</b></div><div class="sum"><span>Money spent</span><b>−${rupees(outT, true)}</b></div><div class="total"><span>Current balance</span><b>${rupees(s.balance, true)}</b></div></section>` : ''}
+<section class="glass card"><h2>${icon('card')}Transactions</h2>${rows.length ? `<table style="width:100%;border-collapse:collapse"><thead><tr>${['Date & time', 'Description', 'Reference', 'Amount', 'Balance'].map((h, i) => `<th style="${td};text-align:${i > 2 ? 'right' : 'left'};font-size:11px;color:#5b6b7a;text-transform:uppercase">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td style="${td};white-space:nowrap">${esc(r.date)}</td><td style="${td}"><b>${esc(r.title)}</b>${r.business ? `<br><span style="color:#5b6b7a">${esc(r.business)}</span>` : ''}</td><td style="${td};white-space:nowrap;font-size:11.5px">${esc(r.reference || '—')}</td><td style="${td};text-align:right;white-space:nowrap;font-weight:700;color:${r.credit ? '#0a7a4b' : '#1d2b38'}">${r.credit ? '+' : '−'}${rupees(r.amount, true)}</td><td style="${td};text-align:right;white-space:nowrap">${rupees(r.balance, true)}</td></tr>`).join('')}</tbody></table>` : '<p>No wallet activity in this period.</p>'}<p style="font-size:11px;color:#5b6b7a;margin-top:10px">The Vizito wallet is filled only by refunds from cancelled bookings. It cannot be topped up or withdrawn to a bank account.</p></section>`));
+}

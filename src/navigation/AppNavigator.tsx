@@ -46,6 +46,7 @@ import OrderBuilderScreen from '../presentation/modules/pharmacy/OrderBuilderScr
 import OrderDetailScreen from '../presentation/modules/pharmacy/OrderDetailScreen';
 import PharmacyInvoiceScreen from '../presentation/modules/pharmacy/PharmacyInvoiceScreen';
 import FamilyProfilesScreen from '../presentation/modules/family/FamilyProfilesScreen';
+import WalletScreen from '../presentation/modules/wallet/WalletScreen';
 import ReviewsScreen from '../presentation/modules/reviews/ReviewsScreen';
 import VideoConsultationScreen from '../presentation/modules/video/VideoConsultationScreen';
 
@@ -240,6 +241,7 @@ const AppNavigator = () => {
         <Route path="/pharmacy-orders/:id/invoice" element={<PharmacyInvoiceScreen />} />
         <Route path="/pharmacy-orders/:id" element={<OrderDetailScreen />} />
         <Route path="/family-profiles" element={<FamilyProfilesScreen />} />
+        <Route path="/wallet" element={<WalletScreen />} />
 
         {/* Patient Preference & Utility Modules */}
         <Route path="/profile" element={<ProfileLayout />} />

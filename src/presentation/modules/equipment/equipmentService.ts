@@ -549,10 +549,13 @@ export const equipmentService = {
     validateOnly?: boolean;
     /** Razorpay checkout result when paying online now; omitted = pay on delivery. */
     payment?: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+    /** Vizito wallet pays first; payment covers the rest. */
+    useWallet?: boolean;
   }): Promise<ServiceOperationResult<PatientRentalOrder>> {
     try {
       const body = {
         ...(payload.payment ? { payment: payload.payment } : {}),
+        ...(payload.useWallet ? { use_wallet: true } : {}),
         product_id: Number(payload.item.id),
         quantity: payload.quantity || 1,
         start_date: payload.quote.startDate,

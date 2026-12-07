@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {Link,useNavigate,useSearchParams} from 'react-router-dom';
-import {Accessibility,AlertCircle,Ambulance,Bell,CalendarDays,CheckCircle2,CreditCard,Droplet,FileText,FlaskConical,HeartHandshake,Info,LifeBuoy,MoreHorizontal,Package,Search,X} from 'lucide-react';
+import {Accessibility,AlertCircle,Ambulance,Bell,CalendarDays,CheckCircle2,CreditCard,Droplet,FileText,FlaskConical,HeartHandshake,Info,LifeBuoy,MoreHorizontal,Package,Search,Wallet,X} from 'lucide-react';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import VizitoPagination from '../../components/navigation/VizitoPagination';
 import {deleteNotificationApi,getPatientNotificationFeedApi,markNotificationUnreadApi,undoDeleteNotificationApi,type NotificationFeed,type NotificationTab,type PatientNotification} from '../../../services/notificationHelper';
@@ -9,7 +9,7 @@ import './NotificationsScreen.css';
 
 const tabs:{id:NotificationTab;label:string;Icon:typeof Bell}[]=[{id:'all',label:'All',Icon:Bell},{id:'unread',label:'Unread',Icon:Bell},{id:'appointments',label:'Appointments',Icon:CalendarDays},{id:'reports',label:'Lab & reports',Icon:FlaskConical},{id:'orders',label:'Orders',Icon:Package},{id:'payments',label:'Payments',Icon:CreditCard},{id:'support',label:'Support',Icon:LifeBuoy}];
 const err=(e:unknown)=>(e as {response?:{data?:{message?:string}}})?.response?.data?.message||(e as Error)?.message||'Could not load notifications.';
-const icon=(n:PatientNotification)=>{const t=`${n.type} ${n.target_type}`.toLowerCase();if(t.includes('ambulance'))return <Ambulance/>;if(t.includes('blood'))return <Droplet/>;if(t.includes('equipment'))return <Accessibility/>;if(t.includes('lab'))return <FlaskConical/>;if(t.includes('support'))return <LifeBuoy/>;if(t.includes('payment'))return <CreditCard/>;if(t.includes('pharmacy'))return <Package/>;if(t.includes('home'))return <HeartHandshake/>;if(t.includes('record')||t.includes('prescription'))return <FileText/>;return <CalendarDays/>;};
+const icon=(n:PatientNotification)=>{const t=`${n.type} ${n.target_type}`.toLowerCase();if(n.type==='wallet')return <Wallet/>;if(t.includes('ambulance'))return <Ambulance/>;if(t.includes('blood'))return <Droplet/>;if(t.includes('equipment'))return <Accessibility/>;if(t.includes('lab'))return <FlaskConical/>;if(t.includes('support'))return <LifeBuoy/>;if(t.includes('payment'))return <CreditCard/>;if(t.includes('pharmacy'))return <Package/>;if(t.includes('home'))return <HeartHandshake/>;if(t.includes('record')||t.includes('prescription'))return <FileText/>;return <CalendarDays/>;};
 const bucket=(value:string)=>{const now=new Date(),d=new Date(value),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),day=new Date(d.getFullYear(),d.getMonth(),d.getDate()),days=Math.floor((today.getTime()-day.getTime())/86400000);return days===0?'Today':days===1?'Yesterday':days<7?'This week':'Earlier';};
 const stamp=(value:string)=>{const d=new Date(value),b=bucket(value);return b==='Today'?d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):b==='Yesterday'?`Yesterday, ${d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}`:d.toLocaleDateString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});};
 const family=(n:PatientNotification)=>n.family_member_name?`For ${n.family_relationship||n.family_member_name}`:null;
@@ -27,7 +27,7 @@ const formatDoctorCopy=(n:PatientNotification,text:string)=>{
   }
   return text;
 };
-const action=(n:PatientNotification)=>{if(!n.target_path)return null;const t=`${n.type} ${n.target_type}`.toLowerCase();if(t.includes('ambulance'))return'Track status';if(t.includes('lab'))return t.includes('report')||n.group==='reports'?'View report':'Track status';if(n.group==='payments'||t.includes('payment'))return'View receipt';if(n.group==='support'||t.includes('support'))return'View reply';return'View details';};
+const action=(n:PatientNotification)=>{if(!n.target_path)return null;const t=`${n.type} ${n.target_type}`.toLowerCase();if(n.type==='wallet')return'View wallet';if(t.includes('ambulance'))return'Track status';if(t.includes('lab'))return t.includes('report')||n.group==='reports'?'View report':'Track status';if(n.group==='payments'||t.includes('payment'))return'View receipt';if(n.group==='support'||t.includes('support'))return'View reply';return'View details';};
 
 export default function NotificationsScreen(){
  const navigate=useNavigate(),[params,setParams]=useSearchParams(),{markAllRead,markRead:contextMarkRead,setUnreadCount,refresh:refreshBell}=useNotifications();

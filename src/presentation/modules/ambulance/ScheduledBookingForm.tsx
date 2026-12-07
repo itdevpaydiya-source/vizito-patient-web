@@ -6,7 +6,8 @@ import { PatientChoice } from './JourneyParts';
 import ScheduledMap from './scheduled/ScheduledMap';
 import MapPickerModal, { type PickedPoint } from './scheduled/MapPickerModal';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
-import { payOnline, PaymentCancelled, paymentErrorText } from '../../../services/razorpayCheckout';
+import { payOnline, PaymentCancelled, paymentErrorText, type PaidOnline } from '../../../services/razorpayCheckout';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import {
   ambulanceError, ambulancePolicyApi, bookAmbulanceApi, CONDITION_CHOICES, MOBILITY, newIdempotencyKey, prepaidQuoteApi,
   routeEstimateApi, rupees, scheduledQuoteApi, TRANSFER_CHOICES, urgentRequestApi,
@@ -114,6 +115,9 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  // Wallet pays first, Razorpay the rest (same rule as the server).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
   // Submit
   const [errors, setErrors] = useState<Partial<Record<Need, string>>>({});
   const [payError, setPayError] = useState<string | null>(null);
@@ -242,11 +246,17 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
       reveal('accept');
       return;
     }
+    // Server says online booking is off: stop before Razorpay takes any money.
+    if (shownQuote.online_enabled === false) {
+      const msg = 'Online payment is not available right now, so ambulances cannot be booked in the app. Call 108 in an emergency.';
+      setPayError(msg); toast.error(msg); return;
+    }
     setErrors({});
     setBusy('pay');
-    let paid;
+    const split = walletSplit(shownQuote.amount, walletBal, useWallet);
+    let paid: PaidOnline | undefined;
     try {
-      paid = await payOnline({ amount: shownQuote.amount, purpose: 'ambulance', description: urgent ? 'Urgent ambulance' : 'Scheduled ambulance' });
+      if ((split.online ?? shownQuote.amount) > 0) paid = await payOnline({ amount: split.online ?? shownQuote.amount, purpose: 'ambulance', description: urgent ? 'Urgent ambulance' : 'Scheduled ambulance' });
     } catch (e) {
       const msg = paymentErrorText(e);
       setPayError(msg);
@@ -254,10 +264,10 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
       setBusy(null); return;
     }
     // Razorpay does not say which method was used here, so payment_method is left out.
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = paid;
     const common = {
       policy_accepted: true, policy_version: shownQuote.policy_version || policy?.version,
-      payment: { razorpay_order_id, razorpay_payment_id, razorpay_signature },
+      payment: paid ? { razorpay_order_id: paid.razorpay_order_id, razorpay_payment_id: paid.razorpay_payment_id, razorpay_signature: paid.razorpay_signature } : undefined,
+      use_wallet: split.wallet > 0 || undefined,
       pickup_address: pickup!.label.trim().slice(0, 300), drop_address: drop!.label.trim().slice(0, 300),
       latitude: pickup!.lat, longitude: pickup!.lng, pickup_source: pickup!.source, pickup_confirmed: true,
       drop_latitude: drop!.lat, drop_longitude: drop!.lng, destination_hospital_partner_id: drop!.hospitalId || undefined,
@@ -275,15 +285,16 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
       navigate(`/ambulance-trips?open=${encodeURIComponent(trip.id)}`);
     } catch (e) {
       setSubmitError(ambulanceError(e, 'The booking could not be completed.'));
-      setRefundNote(true);
+      setRefundNote(!!paid || split.wallet > 0);
     } finally { setBusy(null); }
   };
   const noOperator = NO_OPERATOR.test(submitError || '');
 
   const typeMeta = TYPES.find((t) => t.code === type);
   const priceLine = shownQuote ? rupees(shownQuote.amount) : null;
+  const onlineDue = shownQuote ? walletSplit(shownQuote.amount, walletBal, useWallet).online : null;
   const payLabel = busy === 'pay' ? 'Waiting for payment…' : busy === 'book' ? (urgent ? 'Sending request…' : 'Booking…')
-    : missing ? missing.label : `Pay ${priceLine} and book`;
+    : missing ? missing.label : onlineDue === 0 ? 'Pay from wallet and book' : `Pay ${onlineDue != null ? rupees(onlineDue) : priceLine} and book`;
   const actions = (
     <div className="sb-actions">
       <button type="button" className={`sb-btn${urgent && !missing ? ' sb-btn--danger' : ''}${missing ? ' sb-btn--todo' : ''}`} onClick={() => void payAndBook()}
@@ -473,7 +484,8 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
                       <div><dt>Base fare</dt><dd>{rupees(shownQuote.fare.base_fare)}, covers the first {shownQuote.fare.included_km} km</dd></div>
                       <div><dt>After that</dt><dd>{rupees(shownQuote.fare.per_km)} per km</dd></div>
                     </dl>
-                    <p className="sb-help">Fixed at booking. You pay this amount now, online; nothing more is charged later.</p>
+                    <p className="sb-help">Fixed at booking. You pay this amount now; nothing more is charged later.</p>
+                    <WalletPayPanel balance={walletBal} total={shownQuote.amount} on={useWallet} onChange={setUseWallet} disabled={!!busy} />
                   </>
                 )}
             <div className="sb-pay">
@@ -489,7 +501,7 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
           </section>
 
           {submitError && !noOperator && (
-            <p className="sb-submit-error" role="alert">{submitError}{refundNote && ' Your payment will be refunded automatically.'}</p>
+            <p className="sb-submit-error" role="alert">{submitError}{refundNote && ' Your payment will be refunded automatically (any wallet part goes straight back to your wallet).'}</p>
           )}
         </div>
 

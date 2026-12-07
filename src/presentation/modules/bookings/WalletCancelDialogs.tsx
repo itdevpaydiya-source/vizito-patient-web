@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, CheckCircle2, Info } from 'lucide-react';
 import BookingDialog from './BookingDialog';
 import { rupees } from '../../../services/labHelper';
@@ -89,6 +90,7 @@ export function CancelLateDialog({ ctx, busy, error, onConfirm, onKeep }: {
 }
 
 export function CancelledByClinicDialog({ money, ctx, by, onClose }: { money: VisitMoney; ctx: Ctx; by: string; onClose: () => void }) {
+  const navigate = useNavigate();
   const r = money.refund!;
   return (
     <BookingDialog label={`Booking cancelled by ${by}`} className="lab-action-dialog wcd" onClose={onClose}>
@@ -99,7 +101,7 @@ export function CancelledByClinicDialog({ money, ctx, by, onClose }: { money: Vi
       <Facts ctx={ctx} />
       <div className="wcd-actions">
         <button className="wcd-btn wcd-btn--primary" onClick={onClose}>OK</button>
-        {/* TODO W4: "View Wallet" button (navigate('/wallet')) once the Wallet page exists — no dead links before. */}
+        <button className="wcd-btn wcd-btn--outline" onClick={() => { onClose(); navigate('/wallet'); }}>View Wallet</button>
       </div>
     </BookingDialog>
   );

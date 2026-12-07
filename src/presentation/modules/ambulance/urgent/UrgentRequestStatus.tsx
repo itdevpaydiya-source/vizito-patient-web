@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ambulanceError, cancelUrgentApi, myUrgentApi, refundText, rupees, type UrgentRequest } from '../../../../services/ambulanceHelper';
+import { ambulanceError, cancelUrgentApi, myUrgentApi, refundText, paidHowText, rupees, type UrgentRequest } from '../../../../services/ambulanceHelper';
 import { trackingSubtitle, trackingTitle } from '../TrackingDetails';
 import UrgentTripLive from '../UrgentTripLive';
 import { useAmbulanceSocket } from '../useAmbulanceSocket';
@@ -55,7 +55,7 @@ export default function UrgentRequestStatus({ id }: { id: string }) {
               <dt>Pickup</dt><dd>{r.pickup_address}</dd>
               {(r.destination_hospital_name || r.drop_address) && <><dt>Destination</dt><dd>{r.destination_hospital_name || r.drop_address}</dd></>}
               {r.quoted_km != null && <><dt>Distance</dt><dd>{r.quoted_km} km</dd></>}
-              {!!r.paid_amount && <><dt>Payment</dt><dd>Paid {rupees(r.paid_amount)} online</dd></>}
+              {!!r.paid_amount && <><dt>Payment</dt><dd>{paidHowText(r)}</dd></>}
             </dl>
 
             <div className="ur-actions">

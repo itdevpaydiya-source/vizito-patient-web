@@ -23,6 +23,7 @@ import {
 import { BankMark, useBloodBankLogos } from "./BloodVisuals";
 import { componentLabel } from "./FindBloodScreen";
 import "./bloodbank.css";
+import { WalletPayPanel, useWalletBalance, walletSplit } from "../../../components/wallet/WalletPayPanel";
 import VizitoPagination from "../../components/navigation/VizitoPagination";
 import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 
@@ -352,6 +353,11 @@ export const RequestSheet = ({
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const payKey = useMemo(() => newIdempotencyKey(), [r.id]);
+  // Wallet pays first, Razorpay the rest (same rule as every booking).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const chargeTotal = r.processing_charge ? Number(r.processing_charge.total) : null;
+  const split = walletSplit(chargeTotal, walletBal, useWallet);
   const run = async (fn: () => Promise<unknown>, fallback: string) => {
     setBusy(true);
     setErr(null);
@@ -579,11 +585,11 @@ export const RequestSheet = ({
             )}{" "}
             ·{" "}
             {r.payment_status === "PAID"
-              ? "paid online"
+              ? (String(r.payment_reference || "").startsWith("wallet:") ? "paid from your Vizito wallet" : "paid online")
               : r.payment_status === "CASH_RECORDED"
                 ? "paid at the counter"
                 : r.payment_status === "REFUNDED"
-                  ? "refunded"
+                  ? "refunded to your Vizito wallet"
                   : "pay when ready"}
           </p>
         )}
@@ -604,17 +610,19 @@ export const RequestSheet = ({
               <p className="text-xs text-slate-500">
                 Pay securely with UPI, card, net banking or wallet in the Razorpay window.
               </p>
+              <WalletPayPanel balance={walletBal} total={chargeTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
               <button
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
-                    const paid = await payOnline({
-                      amount: Number(r.processing_charge!.total),
+                    const online = split.online ?? Number(r.processing_charge!.total);
+                    const paid = online <= 0 ? {} : await payOnline({
+                      amount: online,
                       purpose: "blood_request",
                       description: `Blood processing charge · ${r.request_number}`,
                     });
                     try {
-                      await payBloodRequestApi(r.id, { ...paid }, payKey);
+                      await payBloodRequestApi(r.id, { ...paid, use_wallet: split.wallet > 0 || undefined }, payKey);
                     } catch (e) {
                       throw new Error(`${(e as Error)?.message || "Payment failed."} If money was taken it will be refunded automatically.`);
                     }
@@ -624,7 +632,7 @@ export const RequestSheet = ({
               >
                 {busy
                   ? "Paying…"
-                  : `Pay processing charge ${money(r.processing_charge.total)}`}
+                  : split.online === 0 ? "Pay from wallet" : `Pay processing charge ${money(split.online ?? r.processing_charge.total)}`}
               </button>
             </section>
           )}

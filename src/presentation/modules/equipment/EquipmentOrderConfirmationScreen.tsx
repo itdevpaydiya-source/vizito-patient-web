@@ -685,14 +685,16 @@ export const EquipmentOrderConfirmationScreen: React.FC = () => {
               <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" aria-hidden="true" />
               <div className="space-y-1 min-w-0">
                 <p className="font-bold">
-                  {order.onlinePayment.refund?.status === 'REFUND_STARTED'
+                  {order.onlinePayment.refund?.status === 'REFUNDED_TO_WALLET'
+                    ? `${formatInr(order.onlinePayment.refund.amount)} refunded to your Vizito wallet. Use it on your next booking.`
+                    : order.onlinePayment.refund?.status === 'REFUND_STARTED'
                     ? `Refund of ${formatInr(order.onlinePayment.refund.amount)} started — reaches your account in 5–7 working days.`
                     : order.onlinePayment.refund?.status === 'REFUND_FAILED'
                     ? `Your refund of ${formatInr(order.onlinePayment.refund.amount)} is being processed; we retry automatically.`
                     : `Paid by ${String(order.onlinePayment.method).replace('_', ' ').toLowerCase()} on ${formatRentalTimestamp(order.onlinePayment.paidAt)}.`}
                 </p>
                 <p className="text-emerald-800 break-all">
-                  Payment ID: {order.onlinePayment.reference}. Full refund if cancelled before dispatch.
+                  {String(order.onlinePayment.reference).startsWith('wallet:') ? 'Paid from your Vizito wallet.' : `Payment ID: ${order.onlinePayment.reference}.`} Full refund to your Vizito wallet if cancelled before dispatch.
                 </p>
               </div>
             </div>

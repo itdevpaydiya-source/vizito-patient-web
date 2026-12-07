@@ -8,9 +8,10 @@ import TripTrackingMap from './TripTrackingMap';
 import { toast } from 'sonner';
 import { payOnline, PaymentCancelled, paymentErrorText, type PaidOnline } from '../../../services/razorpayCheckout';
 import './scheduled/Payment.css';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import { PAYMENTS_SIMULATED } from '../../../config/payments';
 import {
-  ambulanceError, cancelPreviewApi, cancelScheduledApi, cancelTripApi, refundChip, refundInfo, myScheduledApi, myTripApi, myTripsPageApi, newIdempotencyKey,
+  ambulanceError, cancelPreviewApi, cancelScheduledApi, cancelTripApi, refundChip, refundInfo, paidHowText, myScheduledApi, myTripApi, myTripsPageApi, newIdempotencyKey,
   payTripApi, rateTripApi, ratesText, rupees, tripReceiptApi,
   type CancelPreview, type DriverLocation, type RefundInfo, type MyTrip, type ScheduledBooking, type TripReceipt,
 } from '../../../services/ambulanceHelper';
@@ -179,7 +180,7 @@ function TripDetails({ id, onChanged }: { id: string; onChanged: () => void }) {
   }
 
   if (trip.status === 'COMPLETED') return <CompletedTrip trip={trip} onChanged={changed} error={error} />;
-  if (CANCELLED.includes(trip.status)) return <CancelledTrip trip={trip} justCancelled={justCancelled} />;
+  if (CANCELLED.includes(trip.status)) return <CancelledTrip trip={trip} justCancelled={justCancelled} onChanged={changed} />;
   return <LiveTrip trip={trip} location={location} onLocation={handleLocation} onChanged={changed} onCancelled={cancelled} error={error} />;
 }
 
@@ -372,7 +373,7 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
 
           <section className="amb2-card">
             <h2>Payment</h2>
-            {trip.prepaid ? <p className="amb2-muted"><b>Paid {rupees(trip.paid_amount)} online.</b> Nothing more is charged for this trip.</p> : <>
+            {trip.prepaid ? <p className="amb2-muted"><b>{paidHowText(trip)}.</b> Nothing more is charged for this trip.</p> : <>
             <div className="amb2-payment-state"><span>Status</span><StatusPill status={trip.payment_status} label={paymentText(trip.payment_status)} /></div>
             <p className="amb2-muted">{trip.final_fare !== null && trip.final_fare !== undefined ? `Final fare ${rupees(trip.final_fare)}.` : 'You pay online in the app after the trip, for the actual distance. No cash.'}</p>
             {payDue(trip) && <PayOnline trip={trip} onPaid={onChanged} />}
@@ -449,8 +450,8 @@ const TEST_SUFFIX = PAYMENTS_SIMULATED ? ' (test payment)' : '';
 /** One line on where the money stands, for the banner right after cancelling and the refund card heading. */
 function refundHeadline(info: RefundInfo) {
   switch (info.state) {
-    case 'REFUNDED': return `${rupees(info.amount)} refunded to your original payment method${TEST_SUFFIX}.`;
-    case 'PENDING': return `${rupees(info.amount)} refund started — back in 5–7 working days${TEST_SUFFIX}.`;
+    case 'REFUNDED': return info.toWallet ? `${rupees(info.amount)} refunded to your Vizito wallet.` : `${rupees(info.amount)} refunded to your original payment method${TEST_SUFFIX}.`;
+    case 'PENDING': return info.toWallet ? `${rupees(info.amount)} refund started — it reaches your Vizito wallet in a few minutes.` : `${rupees(info.amount)} refund started — back in 5–7 working days${TEST_SUFFIX}.`;
     case 'NEEDS_SUPPORT': return `Vizito support is completing your ${rupees(info.amount)} refund.`;
     case 'NONE': return `No refund — the ${rupees(info.charge)} cancellation charge covers the amount paid.`;
     default: return 'You were not charged, so there is nothing to refund.';
@@ -485,8 +486,8 @@ function RefundCard({ trip }: { trip: MyTrip }) {
       {info.state === 'REFUNDED' && (trip.refunded_at || trip.refund_reference) && (
         <p className="amb2-muted">
           {trip.refunded_at && <>Refunded {dateText(trip.refunded_at)}</>}
-          {trip.refunded_at && trip.refund_reference && ' · '}
-          {trip.refund_reference && <>Reference <span className="amb2-refund-ref">{trip.refund_reference}</span></>}
+          {trip.refunded_at && (trip.refund_reference || info.toWallet) && ' · '}
+          {info.toWallet ? <>Credited to your <Link className="amb2-link" to="/wallet">Vizito wallet</Link></> : trip.refund_reference && <>Reference <span className="amb2-refund-ref">{trip.refund_reference}</span></>}
         </p>
       )}
       {info.state === 'NEEDS_SUPPORT' && <p className="amb2-muted">The automatic refund did not go through. Vizito support will complete it; you do not need to do anything. <Link className="amb2-link" to="/help">Contact support</Link></p>}
@@ -513,11 +514,25 @@ function RefundCard({ trip }: { trip: MyTrip }) {
   );
 }
 
-function CancelledTrip({ trip, justCancelled }: { trip: MyTrip; justCancelled?: boolean }) {
+/** Pay-after trip whose cancellation / no-show fee has been paid: say what was paid and how, not "nothing to refund". */
+const feePaid = (t: MyTrip) => !t.prepaid && !!t.charge_kind && t.charge_kind !== 'FARE' && ['PAID_ONLINE', 'CASH_RECORDED'].includes(t.payment_status) && Number(t.final_fare) > 0;
+function FeePaidCard({ trip }: { trip: MyTrip }) {
+  const fee = trip.charge_kind === 'NO_SHOW_FEE' ? 'No-show fee' : 'Cancellation fee';
+  const w = Number(trip.wallet_paid || 0), total = Number(trip.final_fare);
+  const how = trip.payment_status === 'CASH_RECORDED' ? 'in cash' : w >= total ? 'from your Vizito wallet' : w > 0 ? `(Vizito wallet ${rupees(w)} + online ${rupees(total - w)})` : 'online';
+  return (
+    <section className="amb2-card" aria-label={`${fee} paid`}>
+      <div className="amb2-card-head"><div><h2>{fee} paid</h2><p>{rupees(total)} paid {how}.</p></div></div>
+    </section>
+  );
+}
+
+function CancelledTrip({ trip, justCancelled, onChanged }: { trip: MyTrip; justCancelled?: boolean; onChanged: () => void }) {
   return (
     <div className="amb2-stack">
       {justCancelled && <CancelBanner trip={trip} />}
-      <RefundCard trip={trip} />
+      {payDue(trip) && <PayOnline trip={trip} onPaid={onChanged} prominent />}
+      {!payDue(trip) && (feePaid(trip) ? <FeePaidCard trip={trip} /> : <RefundCard trip={trip} />)}
       <section className="amb2-card">
         <StateCard
           title={trip.status_label || 'Trip cancelled'}
@@ -610,7 +625,7 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
               <span>Payment status</span>
               <StatusPill status={trip.payment_status} label={paymentText(trip.payment_status)} />
             </div>
-            {trip.prepaid && <p className="amb2-muted">Paid {rupees(trip.paid_amount)} online at booking.</p>}
+            {trip.prepaid && <p className="amb2-muted">{paidHowText(trip)} at booking.</p>}
             {!trip.prepaid && trip.payment_status === 'UNPAID' && !trip.can_pay_online && <p className="amb2-muted">Online payment opens here once the final fare is ready.</p>}
             {trip.payment_status === 'CASH_RECORDED' && <p className="amb2-muted">The final fare was recorded as paid in cash.</p>}
             {trip.payment_status === 'PAID_ONLINE' && <p className="amb2-muted">The final fare was paid online.</p>}
@@ -809,21 +824,31 @@ export function PayOnline({ trip, onPaid, prominent = false }: { trip: MyTrip; o
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [key] = useState(() => newIdempotencyKey()); // the same key on a retried click: never charged twice
+  // Wallet pays first, Razorpay the rest (same rule as booking).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const fare = Number(trip.final_fare);
+  const split = walletSplit(fare, walletBal, useWallet);
+  const online = split.online ?? fare;
+  const what = trip.charge_kind === 'NO_SHOW_FEE' ? 'Ambulance no-show fee' : trip.charge_kind === 'CANCELLATION_FEE' ? 'Ambulance cancellation fee' : 'Ambulance trip fare';
   const pay = async () => {
     setBusy(true); setErr(null);
-    let payment: PaidOnline;
-    try { payment = await payOnline({ amount: Number(trip.final_fare), purpose: 'ambulance', description: 'Ambulance trip fare' }); }
-    catch (e) { const msg = paymentErrorText(e); setErr(msg); if (e instanceof PaymentCancelled) toast(msg); else toast.error(msg); setBusy(false); return; }
-    try { onPaid(await payTripApi(trip.id, payment, key)); }
+    let payment: PaidOnline | undefined;
+    if (online > 0) {
+      try { payment = await payOnline({ amount: online, purpose: 'ambulance', description: what }); }
+      catch (e) { const msg = paymentErrorText(e); setErr(msg); if (e instanceof PaymentCancelled) toast(msg); else toast.error(msg); setBusy(false); return; }
+    }
+    try { onPaid(await payTripApi(trip.id, { ...(payment || {}), use_wallet: split.wallet > 0 || undefined }, key)); }
     catch (e) { setErr(`${ambulanceError(e, 'Payment failed.')} If money was taken it will be refunded automatically.`); }
     finally { setBusy(false); }
   };
   return (
     <section aria-label="Pay online" className={`amb2-pay-online${prominent ? ' amb2-pay-online--due' : ''}`}>
-      <p className="amb2-pay-online-title">{prominent ? `Payment due: ${rupees(trip.final_fare)}` : `Pay ${rupees(trip.final_fare)} online`}</p>
+      <p className="amb2-pay-online-title">{trip.charge_kind && trip.charge_kind !== 'FARE' ? `${what.replace('Ambulance c', 'C').replace('Ambulance n', 'N')} due: ${rupees(trip.final_fare)}` : prominent ? `Payment due: ${rupees(trip.final_fare)}` : `Pay ${rupees(trip.final_fare)} online`}</p>
       <p>{prominent ? 'Pay online now. UPI, card, net banking or wallet in a secure Razorpay window.' : 'UPI, card, net banking or wallet in a secure Razorpay window.'}</p>
+      <WalletPayPanel balance={walletBal} total={fare} on={useWallet} onChange={setUseWallet} disabled={busy} />
       {err && <p role="alert" className="amb2-pay-error">{err}</p>}
-      <button type="button" className="amb2-btn" disabled={busy} onClick={pay}>{busy ? 'Waiting for payment…' : `Pay ${rupees(trip.final_fare)}`}</button>
+      <button type="button" className="amb2-btn" disabled={busy} onClick={pay}>{busy ? 'Waiting for payment…' : online === 0 ? 'Pay from wallet' : `Pay ${rupees(online)}`}</button>
     </section>
   );
 }

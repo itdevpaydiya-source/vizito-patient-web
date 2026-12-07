@@ -6,6 +6,7 @@ import {
   Stethoscope, Syringe, Trash2, Upload, User, UserCheck, Wallet, X, Building2,
 } from 'lucide-react';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
   type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
@@ -1468,6 +1469,11 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Wallet pays first, Razorpay the rest (same rule as the server).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const split = walletSplit(total, walletBal, useWallet);
+  const onlineDue = split.online ?? total;
   const unit = service.kind === 'VISIT' ? 'visit' : 'shift';
   const member = draft.who ? family.find(f => String(f.memberUserId) === draft.who) : null;
   const person = member?.name || (draft.who ? 'Family member' : SELF_NAME);
@@ -1479,8 +1485,8 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
     if (busy) return;
     setBusy(true); setError('');
     let payment: PaidOnline | undefined;
-    try {
-      payment = await payOnline({ amount: total, purpose: 'home_care', description: `${pkg.name} · ${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}` });
+    if (onlineDue > 0) try {
+      payment = await payOnline({ amount: onlineDue, purpose: 'home_care', description: `${pkg.name} · ${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}` });
     } catch (e) {
       setError(e instanceof PaymentCancelled ? e.message : 'Payment failed. Please try again.');
       setBusy(false); return;
@@ -1499,14 +1505,15 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
         care_needs: [draft.reason, draft.condition.trim(), `Mobility: ${draft.mobility}`, draft.notes.trim()].filter(Boolean).join('. ').slice(0, 500),
         preferred_gender: draft.gender,
         family_member_id: draft.who || undefined,
-        payment_mode: 'UPI',
+        payment_mode: payment ? 'UPI' : 'WALLET',
         payment,
+        use_wallet: split.wallet > 0 || undefined,
         referral_id: referralId,
         referral_document_id: draft.referralDoc?.id,
       });
       onBooked(order);
     } catch (e) {
-      setError(`${labError(e, 'Unable to book home care. Please try again.')}${payment ? ' Your payment is being refunded (5–7 working days).' : ''}`);
+      setError(`${labError(e, 'Unable to book home care. Please try again.')}${payment ? ' Your payment is being refunded (5–7 working days).' : split.wallet > 0 ? ' Nothing was taken from your wallet.' : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -1566,22 +1573,23 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           <section className="hc2-card hc2-pay-card" aria-label="Payment">
             <h2>Payment</h2>
             <p className="hc2-pay-agency-note">Booking with <b>{service.agency.name}</b></p>
-            <div className="hc2-pay-options">
+            <WalletPayPanel balance={walletBal} total={total} on={useWallet} onChange={setUseWallet} disabled={busy} />
+            {onlineDue > 0 && <div className="hc2-pay-options">
               <p className="hc2-pay-online">
                 <ShieldCheck />
                 <span><b>Pay online now</b><small>UPI, card or net banking. Secured by Razorpay.</small></span>
               </p>
-            </div>
-            <TestPaymentNote />
+            </div>}
+            {onlineDue > 0 && <TestPaymentNote />}
             {error && <p className="hc2-pay-error" role="alert">{error}</p>}
             <button
               type="button"
               className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg"
               disabled={busy}
-              aria-label={`Confirm and pay ${money(total)} for ${service.agency.name}`}
+              aria-label={onlineDue > 0 ? `Confirm and pay ${money(onlineDue)} for ${service.agency.name}` : `Confirm and pay from wallet for ${service.agency.name}`}
               onClick={() => void book()}
             >
-              {busy ? 'Opening payment…' : `Confirm & pay ${money(total)}`} {!busy && <ArrowRight />}
+              {busy ? (onlineDue > 0 ? 'Opening payment…' : 'Booking…') : onlineDue > 0 ? `Confirm & pay ${money(onlineDue)}` : 'Confirm & pay from wallet'} {!busy && <ArrowRight />}
             </button>
             <p className="hc2-secure"><ShieldCheck />Your payment is secure and encrypted.</p>
           </section>
@@ -1642,15 +1650,20 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
   const visit = order.visits?.[0];
   const proVisit = order.visits.find(v => v.professional) || visit;
   const pro = proVisit?.professional || null;
-  const paidOnline = order.payment_mode === 'UPI' || order.payment_mode === 'ONLINE';
+  const byWallet = order.payment_mode === 'WALLET';
+  const paidOnline = order.payment_mode === 'UPI' || order.payment_mode === 'ONLINE' || byWallet;
   const paid = order.payment_status === 'PAID';
   const paidAmount = order.payments.reduce((n, p) => n + Number(p.amount || 0), 0) || order.total_amount;
+  // Wallet part of a split payment (wallet first, Razorpay the rest).
+  const walletPart = order.payments.filter(p => p.status === 'PAID').reduce((n, p) => n + Number(p.wallet_amount || 0), 0);
+  const split = !byWallet && walletPart > 0;
+  const paidHow = byWallet ? 'Paid from Vizito wallet' : split ? `Vizito wallet ${money(walletPart)} + online ${money(paidAmount - walletPart)} ·` : 'Paid online';
   const refund = order.refund;
   const refunded = order.payment_status === 'REFUNDED' || refund?.status === 'REFUNDED';
   const badgeText = cancelled
     ? refunded ? `Refunded ${money(refund?.amount || paidAmount)}` : paidOnline && paid ? 'Refund pending' : 'No payment taken'
     : paidOnline
-      ? `${paid ? (PAYMENTS_SIMULATED ? 'Paid online · test mode' : 'Paid online') : 'Online payment pending'}${paid ? ` ${money(paidAmount)}` : ''}`
+      ? `${paid ? (PAYMENTS_SIMULATED && !byWallet && !split ? 'Paid online · test mode' : paidHow) : 'Online payment pending'}${paid ? ` ${money(paidAmount)}` : ''}`
       : `Cash at visit (older booking) · ${money(order.total_amount)}`;
   const nextActionable = order.visits.some(v => !['COMPLETED', 'CANCELLED', 'FAILED', 'NO_SHOW'].includes(v.status));
 
@@ -1777,7 +1790,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
                 <small>Payment</small>
                 <div className="hc2-payment-block">
                   {paidOnline ? (
-                    paid ? <><b>Paid online {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{order.payments[0]?.payment_reference || order.payments[0]?.transaction_number || ''}</small></> :
+                    paid ? <><b>{paidHow} {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{order.payments[0]?.payment_reference || order.payments[0]?.transaction_number || ''}</small></> :
                       <><b>Online payment pending</b><small>The agency will share a payment link if needed.</small></>
                   ) : (
                     <><b>Cash at visit · {money(order.total_amount)}</b><span>Booked before online-only payment. Pay the agency at the visit.</span></>

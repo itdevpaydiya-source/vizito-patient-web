@@ -190,7 +190,7 @@ export interface PatientRentalOrder {
   paymentStatus: RentalPaymentStatus;
   paymentMethod?: string;
   /** Paid online at booking (Razorpay); refund is set once a cancellation refund has started. */
-  onlinePayment?: { method: string; reference: string; paidAt: string; refund: { status: 'REFUND_STARTED' | 'REFUND_FAILED'; amount: number; at: string } | null } | null;
+  onlinePayment?: { method: string; reference: string; paidAt: string; refund: { status: 'REFUND_STARTED' | 'REFUND_FAILED' | 'REFUNDED_TO_WALLET'; amount: number; at: string } | null } | null;
   createdAt: string;
   deliveryAddress: {
     recipientName: string;
