@@ -136,7 +136,7 @@ export default function BookingDetailsContent({ booking: b, hideActions, onResch
   const [instructions, setInstructions] = useState(false), [prep, setPrep] = useState<LabPublic | null>(null), [prepBusy, setPrepBusy] = useState(false), [prepError, setPrepError] = useState(''), [ordering, setOrdering] = useState(false), [documentBusy,setDocumentBusy] = useState(false);
   const provider = b.provider, place = provider?.place, payment = paymentOf(b), permissions = permissionsOf(b), hv = b.homeVisit ? homeVisitView(b.homeVisit) : null;
   const doctorName = formatDoctorName(provider?.doctor?.name || b.doctorName);
-  const name = doctor ? doctorName : hospital ? b.business?.name : pharmacy ? b.pharmacyProvider?.business_name : b.rental ? b.rental.product?.name : b.homeCare ? b.homeCare.service_name : b.labOrder?.lab_name;
+  const name = doctor ? doctorName : hospital ? b.business?.name : pharmacy ? b.pharmacyProvider?.business_name : b.rental ? b.rental.product?.name : b.homeCare ? (b.homeCare.agency_name || b.homeCare.service_name) : b.labOrder?.lab_name;
   const image = doctor ? provider?.doctor?.photo_url : pharmacy ? b.pharmacyProvider?.image_url : b.rental ? b.rental.product?.primary_image_url : provider?.image_url;
   const tests = provider?.items || b.lab?.items.filter(i => i.status !== 'CANCELLED').map(i => ({ name: i.test_name, price: i.price }));
   const items = b.pharmacy?.items;

@@ -14,7 +14,7 @@ import {
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
 import { getFamilyMembersApi, getMyUserId, type PatientFamilyMember } from '../../../services/familyHelper';
 import { useFamilyBookingSelection } from '../family/BookingForChip';
-import { useSearchArea } from '../../../services/location';
+import { useSearchArea, addressAt, locateOnce, locationWasDenied, type LatLng } from '../../../services/location';
 import { labError, myHomeVisitsApi, type MyHomeVisit } from '../../../services/labHelper';
 import { homeVisitView } from '../consultations/homeVisitStatus';
 import { PAYMENTS_SIMULATED, refundText, TestPaymentNote } from '../../../config/payments';
@@ -140,23 +140,51 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
     else setAreaPincode('');
   }, [area?.pincode]);
 
+  // Care address autofill (Ravi R3), first that gives a full address: the top-bar location, else the
+  // device GPS, else the default saved address, else the patient types it. Never overwrites a typed address.
+  const [addressSource, setAddressSource] = useState<'location' | 'saved' | null>(null);
   useEffect(() => {
-    getAddressesApi().then(list => {
+    let off = false;
+    // Street + area + city + PIN from the map point; the top-bar label/city/PIN fill what the lookup misses.
+    const fromPoint = async (p: LatLng, fallback?: { label?: string; city?: string; pincode?: string }) => {
+      const r = await addressAt(p).catch(() => null);
+      const out = {
+        line1: r?.line1 || '', area: r?.area || (fallback?.label && fallback.label !== 'Your current location' ? fallback.label.split(',')[0].trim() : ''),
+        city: r?.city || fallback?.city || '', pincode: PIN_RE.test(r?.pincode || '') ? r!.pincode : fallback?.pincode || '',
+      };
+      return out.city && PIN_RE.test(out.pincode) ? { r: out, p } : null;
+    };
+    void (async () => {
+      const list = await getAddressesApi().catch(() => [] as PatientAddress[]);
+      if (off) return;
       setSavedAddresses(list);
       const d = list.find(a => a.isDefault && PIN_RE.test(a.pincode || '')) || list.find(a => PIN_RE.test(a.pincode || ''));
-      if (d?.pincode) {
-        setSavedPin(d.pincode);
+      if (d?.pincode) setSavedPin(d.pincode);
+      let hit = area ? await fromPoint({ lat: area.lat, lng: area.lng }, area) : null;
+      if (!hit && !area && !locationWasDenied()) hit = await locateOnce().then(g => fromPoint({ lat: g.lat, lng: g.lng })).catch(() => null);
+      if (off) return;
+      if (hit) {
+        const { r, p } = hit;
+        setDraft(cur => cur.address.line ? cur : { ...cur, address: { line: r.line1, area: r.area, city: r.city, pincode: r.pincode, landmark: '' }, homePin: p, addressOpen: !r.line1 });
+        setAddressSource('location');
+      } else if (d) {
         setDraft(cur => cur.address.line ? cur : {
           ...cur,
-          address: {
-            line: d.addressLine1 || '', area: d.addressLine2 || '', city: d.city || '', pincode: d.pincode || '', landmark: d.landmark || '',
-          },
+          address: { line: d.addressLine1 || '', area: d.addressLine2 || '', city: d.city || '', pincode: d.pincode || '', landmark: d.landmark || '' },
           homePin: d.pin || null,
           addressOpen: !d.addressLine1 || !d.city,
         });
+        if (d.addressLine1 && d.city) setAddressSource('saved');
       }
-    }).catch(() => undefined);
-  }, []);
+    })();
+    return () => { off = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Coverage follows the care address: a new valid PIN re-runs the agency/service check for that PIN.
+  useEffect(() => {
+    const p = draft.address.pincode;
+    if (PIN_RE.test(p) && p !== pin) setPin(p);
+  }, [draft.address.pincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!pin && (areaPincode || savedPin)) setPin(areaPincode || savedPin); }, [areaPincode, savedPin, pin]);
   useEffect(() => { if (!draft.address.pincode && pin) setDraft(cur => ({ ...cur, address: { ...cur.address, pincode: pin } })); }, [pin, draft.address.pincode]);
@@ -395,6 +423,8 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
             family={family}
             familyError={familyError}
             savedAddresses={savedAddresses}
+            addressSource={addressSource}
+            onAddressEdited={() => setAddressSource(null)}
             isRebook={isRebook}
             slotNotice={slotNotice}
             onClearSlotNotice={() => setSlotNotice('')}
@@ -1098,11 +1128,11 @@ export function AgencyStep({
 type DetailSection = 'who' | 'reason' | 'when' | 'referral' | 'more';
 
 export function SchedulePage({
-  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, isRebook, slotNotice, onClearSlotNotice,
+  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, addressSource, onAddressEdited, isRebook, slotNotice, onClearSlotNotice,
   onBack, onChangeAgency, onChangePackage, onContinue,
 }: {
   tab: Tab; pkg: HcPackage; service: HcService; draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>;
-  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; isRebook?: boolean;
+  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; addressSource?: 'location' | 'saved' | null; onAddressEdited?: () => void; isRebook?: boolean;
   slotNotice?: string; onClearSlotNotice?: () => void;
   onBack: () => void; onChangeAgency: () => void; onChangePackage: () => void; onContinue: () => void;
 }) {
@@ -1190,7 +1220,7 @@ export function SchedulePage({
   const saveAddress = () => {
     const addr = addressProblem();
     setAddressError(addr);
-    if (!addr) { setAddressSheet(false); setError(''); }
+    if (!addr) { setAddressSheet(false); setError(''); onAddressEdited?.(); }
   };
 
   const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
@@ -1277,7 +1307,7 @@ export function SchedulePage({
               <AccordionContent>
                 <div className="hc2-address-row">
                   <MapPin />
-                  <div><b>{addressText || 'No care address yet'}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}</div>
+                  <div><b>{addressText || 'No care address yet'}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}{addressText && addressSource && <small className="hc2-address-source">{addressSource === 'location' ? 'Using your current location' : 'Using your saved address'} · {draft.address.line ? 'check the house number before you book' : 'add your house / flat number'}</small>}</div>
                   <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={() => { setAddressError(''); setAddressSheet(true); }}>{addressText ? 'Change' : 'Add address'}</button>
                 </div>
 

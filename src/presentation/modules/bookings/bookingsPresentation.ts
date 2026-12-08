@@ -47,8 +47,10 @@ export const titleOf = (b: Booking) =>
     ? `Lab Tests (${b.labOrder.tests.length})` : b.homeCare ? 'Home Care Visit'
     : b.business?.type === 'Hospital' ? 'Hospital Appointment' : 'Doctor Appointment';
 export const subtitleOf = (b: Booking): string[] => {
+  // Home care: who comes (agency, or the individual's own name) and what for.
+  if (b.homeCare) return [b.homeCare.agency_name, b.homeCare.service_name].filter((x): x is string => !!x);
   const value = b.pharmacy ? b.pharmacyProvider?.business_name : b.rental ? b.rental.provider?.name
-    : b.labOrder ? b.labOrder.lab_name : b.homeCare ? b.homeCare.service_name
+    : b.labOrder ? b.labOrder.lab_name
     : b.business?.type === 'Hospital' ? b.business.name
     : [formatDoctorName(b.provider?.doctor?.name || b.doctorName), b.provider?.doctor?.speciality || b.department].filter(Boolean).join(' • ');
   return value ? [value] : [];
