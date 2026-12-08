@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Ambulance, ArrowRight, Check, CheckCircle2, Clock3, Download, PhoneCall, Plus, Share2, Star, Users, X } from 'lucide-react';
 import MediaImage from '../../components/MediaImage';
@@ -417,8 +418,9 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
             <div className="amb2-cancel-preview amb2-cx-refund" role="status">
               <span>Refund</span>
               <b>{rupees(preview.refund)}</b>
-              <p>Back to your original payment method{PAYMENTS_SIMULATED ? ' (test mode, no real money moves)' : ''}.</p>
+              <p>To your Vizito wallet straight away. Use it on your next booking{PAYMENTS_SIMULATED ? ' (test mode, no real money moves)' : ''}.</p>
               {preview.charge > 0 && <p className="amb2-muted">{rupees(preview.charge)} cancellation charge: {preview.reason}</p>}
+              {(preview.fee_kept ?? 0) > 0 && <p className="amb2-muted">{rupees(preview.fee_kept)} Vizito platform fee is not refunded when you cancel.</p>}
             </div>
           ) : previewError ? <p className="amb2-muted" role="alert">{previewError}</p> : <p className="amb2-muted" role="status">Working out your refund…</p>)}
           <fieldset className="amb2-cx-reason" disabled={busy}>
@@ -487,7 +489,7 @@ function RefundCard({ trip }: { trip: MyTrip }) {
         <p className="amb2-muted">
           {trip.refunded_at && <>Refunded {dateText(trip.refunded_at)}</>}
           {trip.refunded_at && (trip.refund_reference || info.toWallet) && ' · '}
-          {info.toWallet ? <>Credited to your <Link className="amb2-link" to="/wallet">Vizito wallet</Link></> : trip.refund_reference && <>Reference <span className="amb2-refund-ref">{trip.refund_reference}</span></>}
+          {info.toWallet ? <>Credited to your Vizito wallet · <ViewWalletLink /></> : trip.refund_reference && <>Reference <span className="amb2-refund-ref">{trip.refund_reference}</span></>}
         </p>
       )}
       {info.state === 'NEEDS_SUPPORT' && <p className="amb2-muted">The automatic refund did not go through. Vizito support will complete it; you do not need to do anything. <Link className="amb2-link" to="/help">Contact support</Link></p>}

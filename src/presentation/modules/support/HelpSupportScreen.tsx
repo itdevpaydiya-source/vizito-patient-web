@@ -324,6 +324,7 @@ export default function HelpSupportScreen() {
               <p className="ph-sub">{topicData.description}</p>
             </header>
           )}
+          <p className="text-sm"><Link className="ph-link" to="/cancellation-policy">Cancellation &amp; refund policy for every service</Link></p>
           <label className="ph-search portal-help-search">
             <Search />
             <input

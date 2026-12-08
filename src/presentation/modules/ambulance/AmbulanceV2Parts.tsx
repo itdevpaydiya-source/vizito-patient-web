@@ -48,7 +48,7 @@ export function StatusPill({ status, label }: { status: string; label: string })
 }
 
 export function paymentText(status: string | null | undefined) {
-  return ({ UNPAID: 'Pay after the trip', CASH_RECORDED: 'Paid in cash', PAID_ONLINE: 'Paid online', PAID: 'Paid', REFUNDED: 'Refunded' } as Record<string, string>)[String(status || '')] || String(status || 'Payment status unavailable');
+  return ({ UNPAID: 'Payment due', CASH_RECORDED: 'Paid in cash', PAID_ONLINE: 'Paid online', PAID: 'Paid', REFUNDED: 'Refunded' } as Record<string, string>)[String(status || '')] || String(status || 'Payment status unavailable');
 }
 
 export function StateCard({ title, text, kind = 'ambulance', onRetry, action }: { title: string; text?: string | null; kind?: string; onRetry?: () => void; action?: ReactNode }) {

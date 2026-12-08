@@ -2103,3 +2103,9 @@ dialog.vizito-dialog.er-dialog .themed-select {
   color: #f59e0b;
   fill: currentColor;
 }
+
+/* The ⋮ menu opens over the rental-status card below it (the summary card is its own stacking layer). */
+.er-summary:has(.po-menu[open]) {
+  position: relative;
+  z-index: 60;
+}

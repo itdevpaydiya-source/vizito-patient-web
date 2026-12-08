@@ -195,7 +195,7 @@ export default function PharmacyV2() {
   const autoPickup = useRef(false);
   const [delivery, setDelivery] = useState<DeliveryOptions | null>(null);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
-  const [payMode, setPayMode] = useState<PayMode>('CASH');
+  const [payMode, setPayMode] = useState<PayMode>('ONLINE'); // no pay later (owner, 8 Dec 2026)
   // null = not known yet; the payment dialog still checks before charging.
   const [onlineAvailable, setOnlineAvailable] = useState<boolean | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -567,7 +567,6 @@ export default function PharmacyV2() {
         if (!active) return;
         const ready = config.provider === 'razorpay';
         setOnlineAvailable(ready);
-        if (!ready) setPayMode('CASH');
       })
       .catch(() => { if (active) setOnlineAvailable(null); });
     return () => { active = false; };
@@ -1570,10 +1569,6 @@ export default function PharmacyV2() {
             <section className="ph2-card">
               <h2>Choose payment option</h2>
               <div className="ph2-pay-options" style={{ marginTop: 12 }}>
-                <button type="button" aria-pressed={payMode === 'CASH'} onClick={() => setPayMode('CASH')}>
-                  <span /><span><ShieldCheck /></span>
-                  <span><b>{fulfilment === 'PICKUP' ? 'Pay at pharmacy (on pickup)' : 'Pay on delivery'}</b><small>{fulfilment === 'PICKUP' ? 'Pay in cash or UPI when you collect your order.' : 'Pay the pharmacy in cash or by UPI when you receive your order.'}</small></span>
-                </button>
                 <button type="button" aria-pressed={payMode === 'ONLINE'} disabled={onlineAvailable === false} onClick={() => setPayMode('ONLINE')}>
                   <span /><span><ShoppingCart /></span>
                   <span><b>Pay online now</b><small>{onlineAvailable === false ? 'Online payment is not available right now.' : 'UPI, card or net banking · secured by Razorpay.'}</small></span>
@@ -1585,7 +1580,7 @@ export default function PharmacyV2() {
                 type="button"
                 className="ph2-btn ph2-btn--primary ph2-btn--lg ph2-btn--block"
                 style={{ marginTop: 12 }}
-                disabled={placing || deliveryLoading || rxPending || overStock || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
+                disabled={placing || onlineAvailable === false || deliveryLoading || rxPending || overStock || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
                 onClick={() => void placeOrder()}
               >
                 {placing ? 'Placing order...' : quoteExpiredNow ? <>Quote expired</> : rxPending ? <>Awaiting pharmacist quote</> : <>Place order · {money(estimatedTotal)} <ArrowRight /></>}

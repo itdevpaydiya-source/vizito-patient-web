@@ -34,7 +34,7 @@ export interface MyTrip {
   cancellation_terms?: { summary: string }; charge_kind?: string; fee_status?: string | null; fee_amount?: number | null; fee_review_note?: string | null;
   timeline?: { status: string | null; label: string; at: string }[];
   /** Prepaid (paid online at booking). */
-  prepaid?: boolean; paid_amount?: number | null; wallet_paid?: number | null; refund_to?: 'WALLET' | 'BANK' | null; cancel_charge?: number | null; cancel_reason?: string | null; refund_amount?: number | null; refund_status?: RefundStatus;
+  prepaid?: boolean; paid_amount?: number | null; wallet_paid?: number | null; patient_fee?: number | null; refund_to?: 'WALLET' | 'BANK' | null; cancel_charge?: number | null; cancel_reason?: string | null; refund_amount?: number | null; refund_status?: RefundStatus;
   refunded_at?: string | null; refund_reference?: string | null;
 }
 export interface TripReceipt {
@@ -85,7 +85,7 @@ export interface UrgentRequest {
   operators_notified: number; dispatch_mode?: 'OPERATOR' | 'DRIVER'; expires_at: string; destination_hospital_name: string | null; trip_id: string | null; trip: MyTrip | null; can_cancel: boolean;
   /** What to show now, from the linked trip's current state (the stored status keeps the audit meaning). */
   outcome: 'SEARCHING' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'UNANSWERED'; status_reason?: string | null;
-  paid_amount?: number | null; wallet_paid?: number | null; refund_to?: 'WALLET' | 'BANK' | null; quoted_km?: number | null; drop_address?: string | null; refund_status?: RefundStatus; refund_amount?: number | null; cancel_charge?: number | null;
+  paid_amount?: number | null; wallet_paid?: number | null; patient_fee?: number | null; refund_to?: 'WALLET' | 'BANK' | null; quoted_km?: number | null; drop_address?: string | null; refund_status?: RefundStatus; refund_amount?: number | null; cancel_charge?: number | null;
 }
 export const urgentRequestApi = async (body: Record<string, unknown>, key: string): Promise<UrgentRequest> => (await apiClient.post('/ambulance/urgent', body, { headers: { 'Idempotency-Key': key } })).data;
 export const myUrgentApi = async (id: string): Promise<UrgentRequest> => (await apiClient.get(`/ambulance/urgent/mine/${encodeURIComponent(id)}`)).data;
@@ -153,9 +153,9 @@ export const validateAmbulanceFile = (file: File | null) => file && (!['applicat
 
 // ── Prepaid bookings (2026-11-23): fixed fare paid online before dispatch ──
 export type RefundStatus = null | 'PENDING' | 'REFUNDED' | 'NONE' | 'NEEDS_SUPPORT';
-export interface AmbulancePolicy { version: string; title: string; payment: string; rules: { when: string; charge: string; refund: string }[]; refunds: string; never_more: string }
-export interface PrepaidQuote { km: number; minutes: number | null; minutes_high?: number | null; approx?: boolean; fare: Rates; amount: number; policy_version: string; online_enabled?: boolean }
-export interface CancelPreview { charge: number; refund: number; paid: number; reason: string; rule: string }
+export interface AmbulancePolicy { version: string; title: string; payment: string; rules: { when: string; charge: string; refund: string }[]; platform_fee?: string; refunds: string; never_more: string }
+export interface PrepaidQuote { km: number; minutes: number | null; minutes_high?: number | null; approx?: boolean; fare: Rates; fare_amount?: number; patient_fee?: number; standard_fee?: number; fee_waived?: boolean; amount: number; policy_version: string; online_enabled?: boolean }
+export interface CancelPreview { charge: number; refund: number; paid: number; fee_kept?: number; reason: string; rule: string }
 export const ambulancePolicyApi = async (): Promise<AmbulancePolicy> => (await apiClient.get('/ambulance/policy')).data;
 export const prepaidQuoteApi = async (q: { vehicle_type: string; pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; at?: string }): Promise<PrepaidQuote> =>
   (await apiClient.get('/ambulance/quote', { params: q })).data;
@@ -173,9 +173,11 @@ export const refundText = (x: { refund_status?: RefundStatus; refund_amount?: nu
  */
 export type RefundState = 'REFUNDED' | 'PENDING' | 'NEEDS_SUPPORT' | 'NONE' | 'NOT_CHARGED';
 export interface RefundInfo { state: RefundState; paid: number; charge: number; amount: number; toWallet: boolean }
-export const refundInfo = (t: Pick<MyTrip, 'prepaid' | 'paid_amount' | 'cancel_charge' | 'refund_amount' | 'refund_status' | 'refund_to'>): RefundInfo => {
+export const refundInfo = (t: Pick<MyTrip, 'prepaid' | 'paid_amount' | 'cancel_charge' | 'refund_amount' | 'refund_status' | 'refund_to'> & { patient_fee?: number | null }): RefundInfo => {
   const paid = Number(t.paid_amount || 0);
-  const charge = Math.min(paid, Math.max(0, Number(t.cancel_charge || 0)));
+  // A patient cancel (cancel_charge set) also keeps the ₹10 Vizito fee (policy 8 Dec).
+  const fee = t.cancel_charge !== null && t.cancel_charge !== undefined ? Math.max(0, Number(t.patient_fee || 0)) : 0;
+  const charge = Math.min(paid, Math.max(0, Number(t.cancel_charge || 0)) + fee);
   const amount = t.refund_amount !== null && t.refund_amount !== undefined ? Number(t.refund_amount) : Math.max(0, paid - charge);
   if (!t.prepaid || paid <= 0) return { state: 'NOT_CHARGED', paid: 0, charge: 0, amount: 0, toWallet: false };
   // New refunds go to the Vizito wallet; only older ones (refund_to BANK) went back to the bank.

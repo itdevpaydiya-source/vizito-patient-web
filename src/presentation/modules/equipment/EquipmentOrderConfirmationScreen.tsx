@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import {
   AlertCircle,
   Calendar,
@@ -692,6 +693,7 @@ export const EquipmentOrderConfirmationScreen: React.FC = () => {
                     : order.onlinePayment.refund?.status === 'REFUND_FAILED'
                     ? `Your refund of ${formatInr(order.onlinePayment.refund.amount)} is being processed; we retry automatically.`
                     : `Paid by ${String(order.onlinePayment.method).replace('_', ' ').toLowerCase()} on ${formatRentalTimestamp(order.onlinePayment.paidAt)}.`}
+                  {order.onlinePayment.refund?.status === 'REFUNDED_TO_WALLET' && <> <ViewWalletLink /></>}
                 </p>
                 <p className="text-emerald-800 break-all">
                   {String(order.onlinePayment.reference).startsWith('wallet:') ? 'Paid from your Vizito wallet.' : `Payment ID: ${order.onlinePayment.reference}.`} Full refund to your Vizito wallet if cancelled before dispatch.

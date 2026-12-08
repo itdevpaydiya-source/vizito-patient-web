@@ -11,9 +11,9 @@ it('renders preparation exactly once and omits instructions when no data is supp
  const absent=renderToStaticMarkup(<LabReview {...props} preparationTests={[]}/>);expect(absent).not.toContain('5. Test preparation');
  const fallback=renderToStaticMarkup(<LabReview {...props} preparationTests={[{code:'T',name:'API test',fasting_hours:8,patient_instructions:null}]}/>);expect(fallback).toContain('Fasting 8 hours needed');
 });
-it('offers only secure online payment and the correct pay-later choice for each visit type',()=>{
- expect(reviewPaymentOptions('LAB_VISIT').map(p=>p.label)).toEqual(['Pay online','Pay at the centre']);expect(reviewPaymentOptions('HOME').map(p=>p.label)).toEqual(['Pay online','Pay the collector']);
- const html=renderToStaticMarkup(<LabReview {...props} visit="HOME" homeFee={25} total={148}/>);expect(html).toContain('Pay the collector');expect(html).not.toContain('Pay at the centre');expect(html).not.toContain('Net banking');expect(html).toContain('Home collection fee');
+it('offers only online payment (no pay later) for every visit type',()=>{
+ expect(reviewPaymentOptions('LAB_VISIT').map(p=>p.label)).toEqual(['Pay online']);expect(reviewPaymentOptions('HOME').map(p=>p.label)).toEqual(['Pay online']);
+ const html=renderToStaticMarkup(<LabReview {...props} visit="HOME" homeFee={25} total={148}/>);expect(html).not.toContain('Pay the collector');expect(html).not.toContain('Pay at the centre');expect(html).toContain('Home collection fee');
  expect(renderToStaticMarkup(<LabReview {...props} homeFee={25}/>)).not.toContain('Home collection fee');
 });
 it('cannot render a simulation note in production',()=>{

@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {buildLabIcs,calendarEscape,confirmationPayment,confirmationPerson,confirmationTimeline,googleCalendarUrl,receiptFilename,labDocumentLabel} from './labConfirmationDetails';
-import {ConfirmationVisitCode} from './LabBookingConfirmation';
+import {HomeVisitCode} from './LabHomeVisit';
 import {preparationText} from './labScheduleDetails';
 import type {LabConfirmationOrder} from '../../../services/labHelper';
 it('exports IST wall time correctly as UTC and escapes/folds iCalendar text safely',()=>{
@@ -17,12 +17,12 @@ it('does not fabricate a duration when calendar data is missing',()=>{
 });
 it('uses confirmed payment states and the real collection method',()=>{
  expect(confirmationPayment({payment_status:'PAID',payment_mode:'UPI',visit_type:'LAB_VISIT'})).toEqual({totalLabel:'Total paid',label:'Paid online'});
- expect(confirmationPayment({payment_status:'PENDING',payment_mode:'CASH',visit_type:'LAB_VISIT'}).label).toBe('To pay at the centre');expect(confirmationPayment({payment_status:'PENDING',payment_mode:'CASH',visit_type:'HOME'}).label).toBe('To pay the collector');
+ expect(confirmationPayment({payment_status:'PENDING',payment_mode:'CASH',visit_type:'LAB_VISIT'}).label).toBe('To pay at the centre');expect(confirmationPayment({payment_status:'PENDING',payment_mode:'CASH',visit_type:'HOME'}).label).toBe('To pay by UPI at collection');
  expect(confirmationPayment({payment_status:'PENDING',payment_mode:'UPI',visit_type:'LAB_VISIT'}).label).toBe('Payment pending');
  expect(confirmationPayment({payment_status:'REFUNDED',payment_mode:'UPI',visit_type:'LAB_VISIT'}).label).toBe('Refunded');expect(confirmationPayment({payment_status:'PAID',payment_mode:'CASH',visit_type:'LAB_VISIT'}).label).not.toBe('Paid online');
 });
 it('shows the supplied home visit code, never a fabricated one',()=>{
- const html=renderToStaticMarkup(<ConfirmationVisitCode code="184729"/>);expect(html).toContain('184729');expect(html).toContain('Give this code only to the collector when they arrive.');expect(renderToStaticMarkup(<ConfirmationVisitCode/>)).toBe('');
+ const html=renderToStaticMarkup(<HomeVisitCode code="184729"/>);expect(html).toContain('184729');expect(html).toContain('Share only with your collector, at your door.');expect(renderToStaticMarkup(<HomeVisitCode/>)).toBe('');
 });
 it('has one preparation line and a fasting reminder only when needed',()=>{
  expect(preparationText({patient_instructions:'Water is allowed; fast for 8 hours.',fasting_hours:8})).toBe('Water is allowed; fast for 8 hours.');expect(preparationText({fasting_hours:8})).toBe('Fasting 8 hours needed');

@@ -86,6 +86,7 @@ export interface MyBloodRequest {
   timeline?: { code: string; label: string; at: string }[];
   reserved_until?: string | null;
   paid_at?: string | null;
+  payment_breakdown?: { charge: number; platform_fee: number; total: number; wallet_amount: number; refunded: number | null; fee_kept: number | null } | null;
   payment_method?: "CASH" | "ONLINE" | null;
   payment_reference?: string | null;
   cancel_unavailable_reason?: string | null;

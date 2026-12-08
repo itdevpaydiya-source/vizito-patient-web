@@ -22,7 +22,7 @@ export interface HcVisit {
   professional: HcProfessional | null; on_the_way_at: string | null; arrived_at: string | null; started_at: string | null; completed_at: string | null;
   record: any; outcome_note: string | null; patient_rating: number | null; patient_feedback: string | null;
 }
-export interface HcPayment { amount: number; wallet_amount?: number; method: string | null; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUNDED' }
+export interface HcPayment { amount: number; price?: number; platform_fee?: number; fee_kept?: number; wallet_amount?: number; method: string | null; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUNDED' }
 export interface HcTimelineStep { code: 'REQUESTED' | 'CONFIRMED' | 'PROFESSIONAL_ASSIGNED' | 'VISITS_IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null }
 export interface HcOrder extends BookingActions {
   referral_document?: {id:string;file_name:string;mime_type:string;doc_type:string;doc_date:string|null}|null;

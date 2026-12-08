@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import {
   ArrowLeft, ArrowRight, CalendarDays, Check, Clock, FileText, Home, KeyRound, Loader2, LocateFixed, MapPin, Navigation, RotateCcw, ShieldCheck,
   Stethoscope, User,
 } from 'lucide-react';
 import BookingForChip, { useBookingFamily } from '../family/BookingForChip';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
-import { usePlatformFee } from '../../../services/walletPolicy';
+import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import { WalletPayPanel, useWalletBalance, walletSplit, paidViaLabel } from '../../../components/wallet/WalletPayPanel';
 import HomePinField from '../../components/location/HomePinField';
 import CancellationRefundPolicy from '../../components/CancellationRefundPolicy';
@@ -60,7 +61,9 @@ export default function HomeCareDoctor() {
   const [searching, setSearching] = useState(false);
   const [doc, setDoc] = useState<HomeVisitDoctor | null>(null);
   // Online payment = visit fee + Vizito platform fee; the wallet pays first, Razorpay the rest (same rule as the server).
-  const platformFee = usePlatformFee();
+  // APPOINTMENT quote: home visits share the doctor/hospital free rebook; the server charges the same amount.
+  const feeQuote = usePlatformFeeQuote('APPOINTMENT');
+  const platformFee = feeQuote?.fee ?? null;
   const walletBal = useWalletBalance();
   const [useWallet, setUseWallet] = useState(true);
   const payTotal = doc && platformFee != null ? Number(doc.fee) + platformFee : null;
@@ -528,7 +531,7 @@ export default function HomeCareDoctor() {
             <p className="hc2-sum-line"><CalendarDays />{dateLong(date)}</p>
             {time && <p className="hc2-sum-line"><Clock />{time12(time)}</p>}
           </div>
-          {step === 'review' && <div className="hc2-sum-total hc2-sum-sub"><span>Platform fee</span><b>{platformFee != null ? rupees(platformFee) : 'Checking…'}</b></div>}
+          {step === 'review' && <div className="hc2-sum-total hc2-sum-sub"><span>Platform fee{feeQuote?.waived && <small style={{ display: 'block', fontWeight: 400, color: '#047857' }}>Free rebook (waived)</small>}</span><b>{platformFee != null ? rupees(platformFee) : 'Checking…'}</b></div>}
           <div className="hc2-sum-total"><span>Total</span><b>{rupees(step === 'review' && payTotal != null ? payTotal : doc.fee)}</b></div>
 
           {step === 'who' && (
@@ -605,7 +608,7 @@ export function DoctorHomeVisits() {
     try {
       const r = await cancelHomeVisitApi(v.booking_id, 'Cancelled by patient');
       const refunded = r?.refund?.status === 'REFUNDED' || r?.data?.refund?.status === 'REFUNDED';
-      setMsg(refunded ? 'Cancelled. Your payment has been refunded.' : 'Home visit cancelled.');
+      setMsg(refunded ? 'Cancelled. Your refund is in your Vizito wallet.' : 'Home visit cancelled.');
       setCancelling(null);
       load();
     } catch (e) {
@@ -649,7 +652,7 @@ export function DoctorHomeVisits() {
                 </div>
                 <div className="hcd-visit-side">
                   <span className={`hc2-status ${s.cls}`}>{s.label}</span>
-                  <small>{v.payment_status === 'PAID' && !v.wallet_paid ? `${rupees(v.total_amount ?? v.fee)} · ` : v.payment_status !== 'PAID' ? `${rupees(v.fee)} · ` : ''}{paymentText(v)}</small>
+                  <small>{v.payment_status === 'PAID' && !v.wallet_paid ? `${rupees(v.total_amount ?? v.fee)} · ` : v.payment_status === 'REFUNDED' && (v.status !== 'CANCELLED' || v.cancelled_by !== 'PATIENT') ? `${rupees(v.total_amount ?? v.fee)} · ` /* doctor side: full refund incl. platform fee */ : v.payment_status !== 'PAID' ? `${rupees(v.fee)} · ` : ''}{paymentText(v)}</small>
                 </div>
               </div>
               {v.visit_code && (
@@ -660,7 +663,7 @@ export function DoctorHomeVisits() {
                 <p className="hc2-muted">Cancelled{v.cancelled_by && v.cancelled_by !== 'PATIENT' ? ' by the doctor' : ''}: {v.cancellation_reason}</p>
               )}
               {v.status === 'DECLINED' && v.cancellation_reason && <p className="hc2-muted">{doctorCancelledAfterConfirm(v) ? 'The doctor cancelled this visit' : 'The doctor couldn’t take this visit'}: {v.cancellation_reason}</p>}
-              {['DECLINED', 'EXPIRED'].includes(v.status) && v.payment_status === 'REFUNDED' && <p className="hc2-muted">Your payment has been refunded. You can book another doctor.</p>}
+              {['DECLINED', 'EXPIRED'].includes(v.status) && v.payment_status === 'REFUNDED' && <p className="hc2-muted">Your payment went back to your Vizito wallet. You can book another doctor. <ViewWalletLink /></p>}
               {v.status === 'COMPLETED' && <p className="hc2-muted">Your prescription is in Medical Records.</p>}
               {v.status === 'REQUESTED' && <p className="hc2-muted">Waiting for the doctor to confirm. Your visit code appears here once they do.</p>}
               {['REQUESTED', 'SCHEDULED', 'FAILED'].includes(v.status) && (cancelling === v.id ? (

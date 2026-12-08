@@ -1,6 +1,7 @@
 import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import {
   AlertTriangle, Check, CheckCircle2, Clock, Copy, CreditCard, Download,
   FileText, LifeBuoy, Lock, MapPin, Phone, RotateCcw, ShieldCheck, ShoppingBag, Store, Truck, User, XCircle,
@@ -70,7 +71,9 @@ const statusExplanation = (order: PatientOrderV2): string => {
       ? `Your medicines are on the way with ${order.delivery_person_name}. Share the delivery code only when you receive the order.`
       : "Your medicines are packed and billed. The pharmacy is arranging delivery; the delivery person's name and phone will show here. Share the delivery code only when you receive the order.";
     case 'COMPLETED': return delivery ? 'This order was delivered to you.' : 'This order was collected from the pharmacy.';
-    case 'CANCELLED': return order.cancelled_by === 'SYSTEM'
+    case 'CANCELLED': return order.refused
+      ? 'You refused this delivery. The medicines went back to the pharmacy. The delivery fee and the platform fee are not refunded.'
+      : order.cancelled_by === 'SYSTEM'
       ? 'The pharmacy did not respond in time, so this order was cancelled.'
       : order.cancelled_by && order.cancelled_by !== order.patient_id
         ? 'The pharmacy cancelled this order.'
@@ -289,6 +292,8 @@ export default function PharmacyOrderDetailV2() {
     ...(delivery ? [{ label: 'Delivery fee', value: money(order.delivery_fee) }] : []),
     ...(Number(order.discount_amount) > 0 ? [{ label: 'Discount', value: `− ${money(order.discount_amount)}` }] : []),
     ...(feeOf(order) > 0 ? [{ label: 'Platform fee', value: money(feeOf(order)) }] : []),
+    // Part-fill: items the pharmacy could not supply are not charged.
+    ...(Number(order.unavailable_amount) > 0 ? [{ label: order.payment_method === 'CASH' ? 'Not available (not charged)' : 'Not available (refunded to wallet)', value: `− ${money(order.unavailable_amount)}` }] : []),
   ];
 
   return (
@@ -452,7 +457,7 @@ export default function PharmacyOrderDetailV2() {
                       {sub && <small>Replaces {sub.prescribed_name}{sub.note ? ` · ${sub.note}` : ''}</small>}
                       {medicine?.requires_prescription && <span className="ph2-chip ph2-chip--rx" style={{ marginTop: 4 }}><FileText />Prescription required</span>}
                     </div>
-                    <span className="ph2-item-qty">Qty: {item.quantity}</span>
+                    <span className="ph2-item-qty">Qty: {item.quantity}{Number((item as any).unavailable_quantity) > 0 && <small style={{ display: 'block', color: '#b45309', fontWeight: 600 }}>{(item as any).unavailable_quantity} not available</small>}</span>
                     <span className="ph2-item-amount">{money(item.subtotal)}</span>
                   </div>
                 );
@@ -522,18 +527,23 @@ export default function PharmacyOrderDetailV2() {
               </span>
             </div>
 
+            {Number(order.unavailable_amount) > 0 && order.payment_method !== 'CASH' && (
+              <p className={order.unavailable_refunded ? 'ph2-ok' : 'ph2-warn'} style={{ marginTop: 10 }}>
+                Some items were not available. {money(order.unavailable_amount)} {order.unavailable_refunded ? 'was added to' : 'is going back to'} your Vizito wallet.
+              </p>
+            )}
             {order.payment_status === 'REFUND_PENDING' && (
               <p className="ph2-warn" style={{ marginTop: 10 }}>
-                Your refund is being processed to your Vizito wallet. It usually appears within a few minutes.
+                Your refund{order.refund_amount != null ? ` of ${money(order.refund_amount)}` : ''} is being processed to your Vizito wallet. It usually appears within a few minutes. <ViewWalletLink />
               </p>
             )}
             {order.payment_status === 'REFUNDED' && (
               <p className="ph2-ok" style={{ marginTop: 10 }}>
-                Refund sent to {refundTarget(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.
+                Refund{order.refund_amount != null ? ` of ${money(order.refund_amount)}` : ''} sent to {refundTarget(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.{refundTarget(order).toLowerCase().includes('wallet') && <> <ViewWalletLink /></>}
               </p>
             )}
             {order.payment_method === 'CASH' && order.payment_status === 'PENDING' && active && (
-              <p className="ph2-muted" style={{ marginTop: 8 }}>Pay {money(order.total_amount)} when you {delivery ? 'receive the order' : 'collect it'}.</p>
+              <p className="ph2-muted" style={{ marginTop: 8 }}>Pay {money(Number(order.total_amount) - Number(order.unavailable_amount || 0))} when you {delivery ? 'receive the order' : 'collect it'}.</p>
             )}
             {order.payment_status === 'PAID' && !order.invoice_number && (
               <p className="ph2-muted" style={{ marginTop: 8 }}>Invoice available after the pharmacy settles the sale.</p>

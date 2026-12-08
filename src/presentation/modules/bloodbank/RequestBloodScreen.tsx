@@ -315,10 +315,7 @@ export default function RequestBloodScreen() {
               : <>{created.bloodbank_name} will review the doctor’s requisition and contact you about matching.</>}
           </p>
           <p>
-            Payment is due only when blood is matched and ready.{" "}
-            {preference === "AT_BANK"
-              ? "You chose to pay at the blood bank."
-              : "You chose to pay online when ready."}
+            You pay the processing charge online in the app once the blood is matched and ready.
           </p>
           <Link
             className="bb-btn bb-primary"

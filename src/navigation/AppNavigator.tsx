@@ -39,6 +39,7 @@ import MyRecordsScreen from '../presentation/modules/records/MyRecordsScreen';
 import ProfileLayout from '../presentation/modules/profile/ProfileLayout';
 import NotificationsScreen from '../presentation/modules/notifications/NotificationsScreen';
 import HelpSupportScreen from '../presentation/modules/support/HelpSupportScreen';
+import CancellationPolicyScreen from '../presentation/modules/support/CancellationPolicyScreen';
 import SettingsScreen from '../presentation/modules/settings/SettingsScreen';
 import BookConsultationScreen from '../presentation/modules/consultations/BookConsultationScreen';
 import PharmacyOrdersScreen from '../presentation/modules/pharmacy/PharmacyOrdersScreen';
@@ -248,6 +249,7 @@ const AppNavigator = () => {
         <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
         <Route path="/help" element={<HelpSupportScreen />} />
+        <Route path="/cancellation-policy" element={<CancellationPolicyScreen />} />
       </Route>
       </Route>
 

@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
+import { payOnline, PaymentCancelled } from '../../../services/razorpayCheckout';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import {
   AlertCircle,
   ArrowLeft,
@@ -487,6 +490,11 @@ function ActionDialog({
   const [error, setError] = useState('');
   const [end, setEnd] = useState('');
   const [preview, setPreview] = useState<ExtensionPreview | null>(null);
+  // No pay later (owner, 8 Dec 2026): on a prepaid order the extension is paid when confirmed (wallet first, Razorpay the rest).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const extCharge = preview?.pay_now ? Number(preview.additional_total) : 0;
+  const extSplit = walletSplit(extCharge > 0 ? extCharge : null, walletBal, useWallet);
   const [date, setDate] = useState('');
   const [address, setAddress] = useState(rentalAddress(o));
   const [windowVal, setWindowVal] = useState('');
@@ -541,7 +549,13 @@ function ActionDialog({
     setBusy(true);
     setError('');
     try {
-      if (action.kind === 'extend') await rentalOrdersApi.extend(o.id, end);
+      if (action.kind === 'extend') {
+        const online = extCharge > 0 ? (extSplit.online ?? extCharge) : 0;
+        let payment: unknown;
+        try { payment = online > 0 ? await payOnline({ amount: online, purpose: 'equipment_rental', description: `Rental extension ${o.order_number}` }) : undefined; }
+        catch (e) { throw new Error(e instanceof PaymentCancelled ? e.message : 'Payment failed. Try again.'); }
+        await rentalOrdersApi.extend(o.id, end, { payment, use_wallet: extCharge > 0 && extSplit.wallet > 0 ? true : undefined });
+      }
       else if (action.kind === 'return')
         await rentalOrdersApi.scheduleReturn(o.id, {
           requested_date: date,
@@ -658,6 +672,7 @@ function ActionDialog({
                     </Row>
                   </dl>
                   <p>{preview.pay_when}</p>
+                  {extCharge > 0 && <WalletPayPanel balance={walletBal} total={extCharge} on={useWallet} onChange={setUseWallet} disabled={busy} />}
                 </section>
               )}
             </div>
@@ -799,7 +814,7 @@ function ActionDialog({
               {busy
                 ? 'Saving…'
                 : action.kind === 'extend'
-                ? 'Confirm extension'
+                ? (extCharge > 0 ? (extSplit.online === 0 ? 'Pay from wallet & extend' : `Pay ${money(extSplit.online ?? extCharge)} & extend`) : 'Confirm extension')
                 : action.kind === 'return'
                 ? 'Confirm return'
                 : action.kind === 'cancel'
@@ -1824,6 +1839,9 @@ export function EquipmentRentalDetails() {
                       {money(o.bill.rental_fee)}
                     </Row>
                     <Row label="Delivery fee">{money(o.bill.delivery_fee)}</Row>
+                    {(Number(o.bill.platform_fee || 0) > 0 || o.bill.fee_waived) && (
+                      <Row label={o.bill.fee_waived ? 'Vizito fee (free rebook)' : 'Vizito platform fee'}>{money(o.bill.platform_fee || 0)}</Row>
+                    )}
                     <Row label="Discount">{money(o.bill.discount_amount)}</Row>
                     <div className="er-fact er-bill-highlight">
                       <dt>Rental total</dt>
@@ -1844,7 +1862,9 @@ export function EquipmentRentalDetails() {
                   <div className="er-info-callout">
                     <Info aria-hidden="true" />
                     <p>
-                      The refundable deposit is collected separately and is not added to the rental total or Total paid.
+                      {o.bill.deposit_paid_online
+                        ? 'The refundable deposit was paid with this order and is not part of the rental total. It goes back to your Vizito wallet after the return inspection.'
+                        : 'The refundable deposit is collected separately and is not added to the rental total or Total paid.'}
                     </p>
                   </div>
                 </Panel>
@@ -1871,7 +1891,7 @@ export function EquipmentRentalDetails() {
                         {p.refund && (
                           <Row label="Refund">
                             {p.refund.status === 'REFUNDED_TO_WALLET'
-                              ? `${money(p.refund.amount)} refunded to your Vizito wallet`
+                              ? <>{money(p.refund.amount)} refunded to your Vizito wallet · <ViewWalletLink /></>
                               : p.refund.status === 'REFUND_STARTED'
                               ? `${money(p.refund.amount)} started on ${rentalStamp(p.refund.started_at)}; reaches your account in 5–7 working days`
                               : `${money(p.refund.amount)} is being processed; we retry automatically, then it takes 5–7 working days`}

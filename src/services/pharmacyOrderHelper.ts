@@ -425,6 +425,12 @@ export interface PatientOrderV2 extends PatientOrder {
   delivery_person_phone?: string | null;
   delivery_eta?: string | null;
   dispatched_at?: string | null;
+  // 8 Dec policy: price of items the pharmacy could not supply (back to the wallet / not charged).
+  unavailable_amount?: number;
+  unavailable_refunded?: boolean;
+  // Refused at the door: refund_amount = total - delivery fee.
+  refused?: boolean;
+  refund_amount?: number | null;
 }
 
 export const getMyOrdersGroupedPageApi = async (params: {

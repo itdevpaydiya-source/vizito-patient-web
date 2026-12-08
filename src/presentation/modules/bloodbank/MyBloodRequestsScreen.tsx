@@ -1,8 +1,10 @@
+import CancellationRefundPolicy from '../../components/CancellationRefundPolicy';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import { payOnline } from "../../../services/razorpayCheckout";
 import type {ReactNode} from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
+import ViewWalletLink from '../../components/ViewWalletLink';
 import { ChevronDown, ChevronRight, Droplets, Phone, RotateCcw, X } from "lucide-react";
 import {
   bloodError,
@@ -23,6 +25,7 @@ import {
 import { BankMark, useBloodBankLogos } from "./BloodVisuals";
 import { componentLabel } from "./FindBloodScreen";
 import "./bloodbank.css";
+import { usePlatformFeeQuote } from "../../../services/walletPolicy";
 import { WalletPayPanel, useWalletBalance, walletSplit } from "../../../components/wallet/WalletPayPanel";
 import VizitoPagination from "../../components/navigation/VizitoPagination";
 import { useLiveRefresh } from '../../../utils/useNotificationSocket';
@@ -356,7 +359,10 @@ export const RequestSheet = ({
   // Wallet pays first, Razorpay the rest (same rule as every booking).
   const walletBal = useWalletBalance();
   const [useWallet, setUseWallet] = useState(true);
-  const chargeTotal = r.processing_charge ? Number(r.processing_charge.total) : null;
+  // Vizito platform fee on top of the processing charge (0 on a free rebook); null while loading = no payment yet.
+  const feeQuote = usePlatformFeeQuote(r.can_pay ? "BLOODBANK" : null);
+  const chargeTotal = r.processing_charge && feeQuote ? Number(r.processing_charge.total) + feeQuote.fee : null;
+  const bd = r.payment_breakdown;
   const split = walletSplit(chargeTotal, walletBal, useWallet);
   const run = async (fn: () => Promise<unknown>, fallback: string) => {
     setBusy(true);
@@ -591,6 +597,13 @@ export const RequestSheet = ({
                 : r.payment_status === "REFUNDED"
                   ? "refunded to your Vizito wallet"
                   : "pay when ready"}
+            {r.payment_status === "REFUNDED" && <> · <ViewWalletLink /></>}
+          </p>
+        )}
+        {bd && bd.platform_fee > 0 && (
+          <p className="text-xs text-slate-500">
+            Paid {money(bd.total)} = {money(bd.charge)} processing charge + {money(bd.platform_fee)} Vizito platform fee
+            {bd.refunded != null && <> · {money(bd.refunded)} refunded to your wallet{bd.fee_kept ? ` (${money(bd.fee_kept)} platform fee not refunded)` : ""}</>}
           </p>
         )}
         {!r.processing_charge && !ended && !paid && (
@@ -610,12 +623,19 @@ export const RequestSheet = ({
               <p className="text-xs text-slate-500">
                 Pay securely with UPI, card, net banking or wallet in the Razorpay window.
               </p>
+              {feeQuote && (
+                <dl className="grid grid-cols-2 gap-y-1 text-xs">
+                  <dt className="text-slate-500">Processing charge</dt><dd className="text-right">{money(r.processing_charge.total)}</dd>
+                  <dt className="text-slate-500">Vizito platform fee</dt><dd className="text-right">{feeQuote.waived ? <>{money(0)} <span className="text-emerald-700">Free rebook (waived)</span></> : money(feeQuote.fee)}</dd>
+                  <dt className="font-bold">Total</dt><dd className="text-right font-bold">{money(chargeTotal ?? 0)}</dd>
+                </dl>
+              )}
               <WalletPayPanel balance={walletBal} total={chargeTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
               <button
-                disabled={busy}
+                disabled={busy || chargeTotal == null}
                 onClick={() =>
                   run(async () => {
-                    const online = split.online ?? Number(r.processing_charge!.total);
+                    const online = split.online ?? chargeTotal ?? 0;
                     const paid = online <= 0 ? {} : await payOnline({
                       amount: online,
                       purpose: "blood_request",
@@ -632,8 +652,10 @@ export const RequestSheet = ({
               >
                 {busy
                   ? "Paying…"
-                  : split.online === 0 ? "Pay from wallet" : `Pay processing charge ${money(split.online ?? r.processing_charge.total)}`}
+                  : chargeTotal == null ? "Loading total…"
+                  : split.online === 0 ? "Pay from wallet" : `Pay processing charge ${money(split.online ?? chargeTotal)}`}
               </button>
+              <CancellationRefundPolicy service="bloodbank" compact />
             </section>
           )}
         {r.can_attach_requisition && (
@@ -665,7 +687,7 @@ export const RequestSheet = ({
                 : ""}
               .
               {r.payment_status === "PAID"
-                ? " Your online payment will be refunded."
+                ? ` Your payment goes back to your Vizito wallet${bd?.platform_fee ? `, except the ${money(bd.platform_fee)} platform fee. Your next blood request within 7 days has no platform fee` : ""}.`
                 : ""}
             </p>
             <input

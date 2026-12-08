@@ -23,7 +23,7 @@ import './LabJourney.css';
 import {reviewDisabledReason} from './labReviewDetails';
 import {payOnline,PaymentCancelled} from '../../../services/razorpayCheckout';
 import {useWalletBalance,walletSplit} from '../../../components/wallet/WalletPayPanel';
-import {usePlatformFee} from '../../../services/walletPolicy';
+import {usePlatformFeeQuote} from '../../../services/walletPolicy';
 import {restoreAppointment,validHomePin} from './labScheduleDetails';
 import { hcOrderApi } from '../../../services/homecareHelper';
 import { getMyUserId, getFamilyMembersApi, type PatientFamilyMember } from '../../../services/familyHelper';
@@ -266,7 +266,7 @@ export default function LabBookingScreen() {
   const scheduleTestsTotal=lab?.locations.find(c=>c.id===centreId)?.total??lab?.total;
   const scheduleTotal=typeof scheduleTestsTotal==='number'&&Number.isFinite(scheduleTestsTotal)&&(mode!=='HOME'||typeof home?.fee==='number')?scheduleTestsTotal+fee:undefined;
   // Wallet W3c: paying online adds the Vizito platform fee; the wallet pays first, Razorpay only the rest.
-  const platformFee=usePlatformFee();const walletBal=useWalletBalance();const [useWallet,setUseWallet]=useState(true);
+  const feeQuote=usePlatformFeeQuote('LAB');const platformFee=feeQuote?.fee??null;const walletBal=useWalletBalance();const [useWallet,setUseWallet]=useState(true);
   const payTotal=pay==='UPI'?(scheduleTotal!=null&&platformFee!=null?scheduleTotal+platformFee:undefined):scheduleTotal;
   const split=walletSplit(pay==='UPI'?payTotal??null:null,walletBal,useWallet);const walletPart=pay==='UPI'?split.wallet:0;const amountDue=pay==='UPI'?(split.online??undefined):scheduleTotal;
   // Home collection with no usable address: open the address form so the PIN field is visible (it used to
@@ -402,7 +402,7 @@ export default function LabBookingScreen() {
         date={date} time={time} slotMinutes={availability?.slot_minutes} visit={mode} address={[addr.line,addr.area,addr.landmark,addr.city,addr.pincode].filter(Boolean).join(', ')}
         patient={patient}
         patientLoading={profileBusy} patientError={profileError} onRetryPatient={()=>setProfileTry(n=>n+1)} family={family} defaultPatientLabel={hcReq?.patient||undefined} forWho={forWho} onPatient={setForWho}
-        testsTotal={scheduleTestsTotal} homeFee={home?.fee} total={payTotal} platformFee={pay==='UPI'?platformFee:undefined} walletBalance={walletBal} useWallet={useWallet} onUseWallet={setUseWallet} walletPart={walletPart} amountDue={amountDue} pay={pay} onPay={setPay} upi={upi} onUpi={setUpi} onEdit={value=>setStep(value)} onBook={book} busy={busy} error={error}
+        testsTotal={scheduleTestsTotal} homeFee={home?.fee} total={payTotal} platformFee={pay==='UPI'?platformFee:undefined} feeWaived={!!feeQuote?.waived} walletBalance={walletBal} useWallet={useWallet} onUseWallet={setUseWallet} walletPart={walletPart} amountDue={amountDue} pay={pay} onPay={setPay} upi={upi} onUpi={setUpi} onEdit={value=>setStep(value)} onBook={book} busy={busy} error={error}
         disabledReason={reviewDisabledReason({busy,checking:availabilityBusy||profileBusy,availabilityError,slotValid:times.includes(time),addressReady:addrReady,pay,upi,hasTests:!!pkg||chosen.length>0,hasCentre:!!centreId,total:payTotal})}/ >}
       {!normalBrowse && error && !(step === 5 && lab) && <p role="alert" className="text-sm font-semibold text-rose-700">{error}</p>}
       {!normalBrowse && step === 1 && !labPage && (

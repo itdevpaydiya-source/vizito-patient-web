@@ -1,10 +1,11 @@
+import CancellationRefundPolicy from '../../components/CancellationRefundPolicy';
 import { useEffect, useState } from 'react';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import { payOrderApi, type PatientOrderV2 } from '../../../services/pharmacyOrderHelper';
 import { onlinePaymentConfig, payOnline, PaymentCancelled, type OnlinePaymentConfig } from '../../../services/razorpayCheckout';
 import type { ProcessPaymentInput } from '../../../services/bookingHelper';
 import { errorText, money } from './pharmacyV2Ui';
-import { usePlatformFee } from '../../../services/walletPolicy';
+import { useOrderFeeQuote } from '../../../services/walletPolicy';
 import { useWalletBalance, walletSplit, WalletPayPanel } from '../../../components/wallet/WalletPayPanel';
 
 export default function PharmacyPaymentDialog({ order, onClose, onPaid }: {
@@ -16,7 +17,8 @@ export default function PharmacyPaymentDialog({ order, onClose, onPaid }: {
   const [error, setError] = useState('');
   const [config, setConfig] = useState<OnlinePaymentConfig | null>(null);
   // Wallet W3c: online payment = order total + Vizito platform fee; the wallet pays first.
-  const platformFee = usePlatformFee();
+  const feeQuote = useOrderFeeQuote(order.id); // 0 with a free rebook (pharmacy order cancelled in time, last 7 days)
+  const platformFee = feeQuote?.fee ?? null;
   const walletBal = useWalletBalance();
   const [useWallet, setUseWallet] = useState(true);
   const payTotal = platformFee != null ? Math.round((Number(order.total_amount) + platformFee) * 100) / 100 : null;
@@ -67,9 +69,10 @@ export default function PharmacyPaymentDialog({ order, onClose, onPaid }: {
     >
       <dl className="ph2-pay-sum">
         <div><dt>Order total</dt><dd>{money(order.total_amount)}</dd></div>
-        <div><dt>Platform fee</dt><dd>{platformFee != null ? money(platformFee) : 'Checking…'}</dd></div>
+        <div><dt>Platform fee{feeQuote?.waived&&<small style={{display:'block',fontWeight:400,color:'#047857'}}>Free rebook (waived)</small>}</dt><dd>{platformFee != null ? money(platformFee) : 'Checking…'}</dd></div>
         <div><dt><b>Total</b></dt><dd><b>{payTotal != null ? money(payTotal) : '—'}</b></dd></div>
       </dl>
+      <CancellationRefundPolicy service="pharmacy" compact className="ph2-policy" />
       <WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
       {online > 0 && <p>Pay {money(online)} securely with UPI, card or net banking{config?.test_mode ? ' (test mode)' : ''}.</p>}
       <p className="ph2-muted">If you cancel, the order total goes back to your Vizito wallet (the platform fee is not refunded). If the pharmacy cancels, everything comes back.</p>

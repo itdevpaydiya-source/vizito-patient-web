@@ -1424,7 +1424,6 @@ export default function UniversalBookingScreen() {
                   { id: 'CARD', label: 'Credit / Debit Card', icon: CreditCard },
                   { id: 'NETBANKING', label: 'Net Banking', icon: Building },
                   { id: 'WALLET', label: 'Wallets', icon: Wallet },
-                  { id: 'CASH', label: 'Pay at Clinic', icon: DollarSign, badge: 'In-Person' },
                 ].map((m) => {
                   const Icon = m.icon;
                   const sel = paymentMode === m.id;

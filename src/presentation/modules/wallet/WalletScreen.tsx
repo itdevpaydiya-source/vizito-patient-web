@@ -47,6 +47,14 @@ export function walletTitle(r: Pick<Row, 'source' | 'business_type'>) {
   return `Payment – ${k}`;
 }
 
+/** Reference as the patient sees it on that service screen (old pharmacy rows were "#abcd1234"). */
+const refLabel = (r: { reference?: string | null; business_type?: string | null }) => {
+  const raw = String(r.reference || "").replace(/^#/, "");
+  const id = /^[0-9a-f]{8}$/i.test(raw) ? raw.toUpperCase() : raw;
+  const what = r.business_type === "pharmacy" || r.business_type === "rental" ? "Order" : r.business_type === "bloodbank" ? "Request" : r.business_type === "ambulance" ? "Trip" : "Booking";
+  return `${what} #${id}`;
+};
+
 export default function WalletScreen() {
   const navigate = useNavigate();
   const [data, setData] = useState<Ledger | null>(null);
@@ -102,7 +110,7 @@ export default function WalletScreen() {
       const rows = await allRows();
       renderDocWindow(w, `Vizito wallet statement - ${period()}`, walletStatementPages({
         patient: patientName(), period: period(), balance: data?.balance ?? 0,
-        rows: rows.map((r) => ({ date: when(r.created_at), title: walletTitle(r), business: r.business_name, reference: r.reference, credit: r.type === 'CREDIT', amount: r.amount, balance: r.balance_after })),
+        rows: rows.map((r) => ({ date: when(r.created_at), title: walletTitle(r), business: r.business_name, reference: r.reference ? refLabel(r) : null, credit: r.type === 'CREDIT', amount: r.amount, balance: r.balance_after })),
       }), print);
     } catch { w.close(); setNote('We could not prepare the statement. Please try again.'); }
   };
@@ -199,7 +207,7 @@ export default function WalletScreen() {
                               <div>
                                 <strong>{walletTitle(r)}</strong>
                                 {r.business_name && <span>{r.business_name}</span>}
-                                {r.reference && <span className="wlt-ref">Booking #{r.reference}</span>}
+                                {r.reference && <span className="wlt-ref">{refLabel(r)}</span>}
                                 {r.note && <span className="wlt-sub">{r.note}</span>}
                               </div>
                             </div>

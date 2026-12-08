@@ -56,6 +56,7 @@ export function PolicyDialog({ policy, error, onRetry, onClose }: { policy: Ambu
                 <tbody>{policy.rules.map((r) => <tr key={r.when}><td>{r.when}</td><td>{r.charge}</td><td>{r.refund}</td></tr>)}</tbody>
               </table>
             </div>
+            {policy.platform_fee && <p>{policy.platform_fee}</p>}
             <p>{policy.refunds}</p>
             <p><b>{policy.never_more}</b></p>
             <p className="sb-policy-ver">Policy version {policy.version}</p>
@@ -483,6 +484,9 @@ export default function ScheduledBookingForm({ info, transferType = 'DISCHARGE',
                     <dl className="sb-sum sb-price-rows">
                       <div><dt>Base fare</dt><dd>{rupees(shownQuote.fare.base_fare)}, covers the first {shownQuote.fare.included_km} km</dd></div>
                       <div><dt>After that</dt><dd>{rupees(shownQuote.fare.per_km)} per km</dd></div>
+                      {shownQuote.fare_amount != null && <div><dt>Trip fare</dt><dd>{rupees(shownQuote.fare_amount)}</dd></div>}
+                      {shownQuote.fee_waived ? <div><dt>Vizito platform fee</dt><dd><s>{rupees(shownQuote.standard_fee)}</s> {rupees(0)} · Free rebook (waived)</dd></div>
+                        : (shownQuote.patient_fee ?? 0) > 0 && <div><dt>Vizito platform fee</dt><dd>{rupees(shownQuote.patient_fee)} · not refunded if you cancel</dd></div>}
                     </dl>
                     <p className="sb-help">Fixed at booking. You pay this amount now; nothing more is charged later.</p>
                     <WalletPayPanel balance={walletBal} total={shownQuote.amount} on={useWallet} onChange={setUseWallet} disabled={!!busy} />

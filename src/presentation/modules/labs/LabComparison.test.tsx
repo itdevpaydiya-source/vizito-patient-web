@@ -1,4 +1,7 @@
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
+// Leaflet needs a browser window; map components are not under test here.
+vi.mock('leaflet',()=>{const L={divIcon:()=>({}),icon:()=>({}),latLng:(a:number,b:number)=>({lat:a,lng:b}),latLngBounds:()=>({})};return {default:L,...L};});
+vi.mock('react-leaflet',()=>({MapContainer:()=>null,TileLayer:()=>null,Marker:()=>null,Popup:()=>null,Circle:()=>null,useMap:()=>({}),useMapEvents:()=>({})}));
 import {renderToStaticMarkup} from 'react-dom/server';
 import LabChooser from './LabChooser';
 import LabComparison from './LabComparison';

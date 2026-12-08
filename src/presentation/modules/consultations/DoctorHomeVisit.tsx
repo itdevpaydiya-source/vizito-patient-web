@@ -5,7 +5,7 @@ import {ArrowLeft,ArrowRight,CalendarDays,Check,Clock,House,Info,MapPin,Moon,Plu
 import {bookHomeVisitApi,checkHomeVisitApi,homeVisitAreaSummary,homeVisitOfferApi,labError,rupees,type HomeVisitDoctor} from '../../../services/labHelper';
 import {getAddressesApi,getPatientProfileApi,type PatientAddress} from '../../../services/patientHelper';
 import {payOnline,PaymentCancelled,type PaidOnline} from '../../../services/razorpayCheckout';
-import {usePlatformFee} from '../../../services/walletPolicy';
+import {usePlatformFeeQuote} from '../../../services/walletPolicy';
 import {WalletPayPanel,useWalletBalance,walletSplit} from '../../../components/wallet/WalletPayPanel';
 import {paidLabel} from '../../../config/payments';
 import {formatDoctorName} from '../../../utils/doctorLabel';
@@ -84,9 +84,9 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const step2Ok=!errs.line&&!errs.city&&!errs.pincode&&!errs.pin&&!errs.reason;
 
  // ── Step 3: payment + send ──
- const [pay,setPay]=useState<'CASH'|'UPI'>('CASH'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[slotGone,setSlotGone]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null);
+ const [pay,setPay]=useState<'CASH'|'UPI'>('UPI'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[slotGone,setSlotGone]=useState(false),[receipt,setReceipt]=useState<Receipt|null>(null);
  // Online = visit fee + Vizito platform fee; the wallet pays first, Razorpay the rest. Paying the doctor at home has no fee.
- const platformFee=usePlatformFee(),walletBal=useWalletBalance(),[useWallet,setUseWallet]=useState(true);
+ const feeQuote=usePlatformFeeQuote('APPOINTMENT'),platformFee=feeQuote?.fee??null,walletBal=useWalletBalance(),[useWallet,setUseWallet]=useState(true);
  const payTotal=pay==='UPI'?(platformFee==null?null:Number(offer.fee)+platformFee):Number(offer.fee);
  const split=walletSplit(pay==='UPI'?payTotal:null,walletBal,useWallet),walletPart=pay==='UPI'?split.wallet:0,amountDue=pay==='UPI'?split.online:payTotal;
  const body=()=>({doctor_partner_id:doctor.id,visit_date:date,visit_time:time,reason:reason.trim(),family_member_id:who||undefined,
@@ -132,7 +132,7 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
     <section className="ds-summary hv-doc-row" aria-label="Doctor summary">
      <div className="ds-identity"><div className="hv-avatar" aria-hidden><Stethoscope/></div><div><h2>{doctorLabel}</h2><p>{[offer.qualification,offer.specialization,offer.experience?`${offer.experience} yrs exp`:null].filter(Boolean).join(' · ')}</p></div></div>
      <div className="ds-place"><p><House/>Home visit · about {offer.visit_minutes} min</p><p><MapPin/>Visits {areaText}</p></div>
-     <div className="ds-price"><small>Home visit fee</small><strong>{rupees(offer.fee)}</strong><small>Pay after the visit or online</small></div>
+     <div className="ds-price"><small>Home visit fee</small><strong>{rupees(offer.fee)}</strong><small>Paid online or from your wallet when you send the request</small></div>
     </section>
     <section className="ds-dates-panel"><h2>Select date</h2><p>Next {days.length} days · Only the times this doctor visits homes can be requested.</p>
      <div className="ds-date-strip" aria-label="Visit dates">{days.map(d=>{const n=d.times?.length??0;const cls=d.times===null?'':n?(n<=2?'few':'available'):'unavailable';const status=d.times===null?'Checking…':n?(n<=2?`${n} left`:`${n} times`):'No visits';
@@ -178,12 +178,12 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
     <section className="dj-final-card"><div className="dj-final-heading"><h3>Visit</h3><button onClick={()=>goStep(0)}>Edit</button></div><dl className="dj-review-facts"><div><dt>Doctor</dt><dd>{doctorLabel}</dd></div><div><dt>Date</dt><dd>{niceDay(date)}</dd></div><div><dt>Doctor arrives</dt><dd>{timeLabel(time)}</dd></div></dl></section>
     <section className="dj-final-card"><div className="dj-final-heading"><h3>Patient &amp; address</h3><button onClick={()=>goStep(1)}>Edit</button></div><dl className="dj-review-facts"><div><dt>Patient</dt><dd>{patientName}</dd></div><div><dt>Address</dt><dd>{[address.line,address.area,landmarkText(address.landmark),address.city].filter(Boolean).join(', ')} – {address.pincode}</dd></div><div><dt>Map pin</dt><dd>{pin?'Pinned for the doctor':'Not pinned'}</dd></div></dl><p><b>Reason:</b> {reason.trim()}</p></section>
     <section className="dj-final-card"><h3>How do you want to pay?</h3><fieldset className="dj-payment-options" disabled={busy}><div>
-     <label><input type="radio" name="home-visit-payment" value="CASH" checked={pay==='CASH'} onChange={()=>setPay('CASH')}/><span><strong>Pay the doctor after the visit</strong><small>Cash or UPI to the doctor at your home</small></span></label>
+     
      <label><input type="radio" name="home-visit-payment" value="UPI" checked={pay==='UPI'} onChange={()=>setPay('UPI')}/><span><strong>Pay online now</strong><small>UPI, cards or net banking. Refunded in full if the doctor can’t come.</small></span></label></div></fieldset>
     {pay==='UPI'&&<WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy}/>}
     </section>
     {error&&<div className="dj-error" role="alert">{error}{slotGone&&<button onClick={()=>{setTime('');reloadTimes();goStep(0);}}>Choose another time</button>}</div>}
-   </div><aside className="dj-review-side"><section><h2>Bill summary</h2><dl><div><dt>Home visit fee</dt><dd>{rupees(offer.fee)}</dd></div>{pay==='UPI'&&<div><dt>Platform fee</dt><dd>{platformFee!=null?rupees(platformFee):'Checking…'}</dd></div>}{walletPart>0&&<div><dt>Wallet deduction</dt><dd>−{rupees(walletPart)}</dd></div>}<div><dt>{pay==='UPI'?'Pay now':'Pay after the visit'}</dt><dd><strong>{amountDue!=null?rupees(amountDue):'Checking…'}</strong></dd></div></dl></section><section><h2>What happens next</h2><p>{HOME_VISIT_REQUEST_NOTE}</p></section><section><h2>Cancellation policy</h2><CancellationRefundPolicy service="doctor"/></section></aside></div>}
+   </div><aside className="dj-review-side"><section><h2>Bill summary</h2><dl><div><dt>Home visit fee</dt><dd>{rupees(offer.fee)}</dd></div>{pay==='UPI'&&<div><dt>Platform fee{feeQuote?.waived&&<small style={{display:'block',fontWeight:400,color:'#047857'}}>Free rebook (waived)</small>}</dt><dd>{platformFee!=null?rupees(platformFee):'Checking…'}</dd></div>}{walletPart>0&&<div><dt>Wallet deduction</dt><dd>−{rupees(walletPart)}</dd></div>}<div><dt>{pay==='UPI'?'Pay now':'Pay after the visit'}</dt><dd><strong>{amountDue!=null?rupees(amountDue):'Checking…'}</strong></dd></div></dl></section><section><h2>What happens next</h2><p>{HOME_VISIT_REQUEST_NOTE}</p></section><section><h2>Cancellation policy</h2><CancellationRefundPolicy service="doctor"/></section></aside></div>}
 
    {error&&step!==2&&<p className="dj-error" role="alert">{error}</p>}
    <footer className="dj-book-actions">

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
 import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
+import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
   type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
@@ -672,8 +673,9 @@ export function ServiceStep({
   const selectedDirect = directServices.find(s => s.id === serviceId) || directServices[0] || null;
 
   const activePkg = useMemo(
-    () => packages.find(p => p.key === packageKey) || packages[0] || null,
-    [packages, packageKey],
+    // Old links (category:v45, before the service name joined the key) still land on their service.
+    () => packages.find(p => p.key === packageKey) || (serviceId ? packages.find(p => p.services.some(s => s.id === serviceId)) : undefined) || packages[0] || null,
+    [packages, packageKey, serviceId],
   );
   const pkgAgencyCount = activePkg ? agencyCountOfPackage(activePkg) : 0;
   const totalCategoryAgencies = useMemo(() => new Set(inCategory.map(s => s.agency.id)).size, [inCategory]);
@@ -1502,8 +1504,12 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
   // Wallet pays first, Razorpay the rest (same rule as the server).
   const walletBal = useWalletBalance();
   const [useWallet, setUseWallet] = useState(true);
-  const split = walletSplit(total, walletBal, useWallet);
-  const onlineDue = split.online ?? total;
+  // Vizito platform fee on top of the price; ₹0 once after an in-time cancel of home care (free rebook).
+  const feeQuote = usePlatformFeeQuote('HOME_CARE');
+  const platformFee = feeQuote?.fee ?? null;
+  const payTotal = platformFee == null ? null : total + platformFee;
+  const split = walletSplit(payTotal, walletBal, useWallet);
+  const onlineDue = split.online ?? payTotal ?? total;
   const unit = service.kind === 'VISIT' ? 'visit' : 'shift';
   const member = draft.who ? family.find(f => String(f.memberUserId) === draft.who) : null;
   const person = member?.name || (draft.who ? 'Family member' : SELF_NAME);
@@ -1512,7 +1518,7 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
   const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
 
   const book = async () => {
-    if (busy) return;
+    if (busy || payTotal == null) return;
     setBusy(true); setError('');
     let payment: PaidOnline | undefined;
     if (onlineDue > 0) try {
@@ -1597,13 +1603,14 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           <section className="hc2-card hc2-price-card" aria-label="Price details">
             <h2>Price details</h2>
             <div className="hc2-price-line"><span>{pkg.name}{pkg.duration ? ` (${pkg.duration})` : ''}<small>{money(service.price)} × {draft.sessions} {unit}{draft.sessions === 1 ? '' : 's'}</small></span><b>{money(total)}</b></div>
-            <div className="hc2-price-total"><span>Total</span><b>{money(total)}</b></div>
+            <div className="hc2-price-line"><span>Platform fee{feeQuote?.waived ? <small style={{ color: '#047857' }}>Free rebook (waived)</small> : <small>Not refunded if you cancel</small>}</span><b>{platformFee != null ? money(platformFee) : 'Checking…'}</b></div>
+            <div className="hc2-price-total"><span>Total</span><b>{payTotal != null ? money(payTotal) : 'Checking…'}</b></div>
           </section>
 
           <section className="hc2-card hc2-pay-card" aria-label="Payment">
             <h2>Payment</h2>
             <p className="hc2-pay-agency-note">Booking with <b>{service.agency.name}</b></p>
-            <WalletPayPanel balance={walletBal} total={total} on={useWallet} onChange={setUseWallet} disabled={busy} />
+            <WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
             {onlineDue > 0 && <div className="hc2-pay-options">
               <p className="hc2-pay-online">
                 <ShieldCheck />
@@ -1615,7 +1622,7 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
             <button
               type="button"
               className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg"
-              disabled={busy}
+              disabled={busy || payTotal == null}
               aria-label={onlineDue > 0 ? `Confirm and pay ${money(onlineDue)} for ${service.agency.name}` : `Confirm and pay from wallet for ${service.agency.name}`}
               onClick={() => void book()}
             >
@@ -1628,9 +1635,12 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           <section className="hc2-card hc2-policy">
             <div className="hc2-review-head"><Info /><h2>Cancellation policy</h2></div>
             <ul>
-              <li>Full refund if you cancel before the professional sets out.</li>
-              <li>After they set out, half of one visit (max ₹300) is kept.</li>
-              <li>Cannot cancel once they arrive.</li>
+              <li>Cancel up to 2 hours before your next visit: the price of unused visits goes back to your Vizito wallet.</li>
+              <li>The platform fee is not refunded when you cancel. Your next home care booking within 7 days has no platform fee.</li>
+              <li>Within 2 hours of a visit, cancelling is not possible online. Call the agency or Vizito support.</li>
+              <li>If the professional has already set out, half of one visit (at most ₹300) is kept for the agency.</li>
+              <li>If the agency cannot serve you, you get everything back, platform fee included.</li>
+              <li><Link to="/cancellation-policy#homecare">Full cancellation policy</Link></li>
             </ul>
           </section>
 
@@ -1906,7 +1916,7 @@ function CancelDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () 
         <h2>Cancel this booking?</h2>
         <p>Booking <b>{order.order_number}</b> · {order.service_name}.</p>
         <div className="hc2-dialog-policy">
-          {onWay ? <p><b>The professional is already on the way.</b> Half of one visit (at most ₹300) is kept and the rest is refunded.</p> : <p>You will get a full refund if you cancel now, before the professional sets out.</p>}
+          {onWay ? <p><b>The professional is already on the way.</b> Half of one visit (at most ₹300) is kept and the rest of the unused visits goes back to your Vizito wallet. The platform fee is not refunded.</p> : <p>The price of every unused visit goes back to your Vizito wallet. The platform fee is not refunded.</p>}
         </div>
         <label className="hc2-field">Reason (optional)<textarea rows={2} maxLength={200} value={reason} onChange={e => setReason(e.target.value)} placeholder="Tell us why you are cancelling" /></label>
         {error && <p className="hc2-pay-error" role="alert">{error}</p>}

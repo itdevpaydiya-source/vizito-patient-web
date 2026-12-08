@@ -77,6 +77,7 @@ export type LabReviewProps = {
   total?: number;
   /** Wallet W3c (online only): Vizito platform fee, wallet switch and what is left to pay through Razorpay. */
   platformFee?: number | null;
+  feeWaived?: boolean;
   walletBalance?: number | null;
   useWallet?: boolean;
   onUseWallet?: (on: boolean) => void;
@@ -384,7 +385,7 @@ export default function LabReview(p: LabReviewProps) {
             )}
             {p.pay === 'UPI' && (
               <div className="flex justify-between text-slate-600">
-                <span>Platform fee</span>
+                <span>Platform fee{p.feeWaived && <small className="block font-normal text-emerald-700">Free rebook (waived)</small>}</span>
                 <strong className="font-bold text-slate-900">{p.platformFee != null ? rupees(p.platformFee) : 'Checking…'}</strong>
               </div>
             )}
@@ -486,8 +487,9 @@ export default function LabReview(p: LabReviewProps) {
             <Info className="w-3.5 h-3.5 text-amber-700" /> Cancellation & refund policy
           </h4>
           <p className="text-slate-600 leading-relaxed text-[11px]">
-            Cancel any time before your sample is collected. Online payments come back to your Vizito wallet (the platform fee is not refunded when you cancel; if the lab cancels, you get everything back). You can reschedule your booking up to 2 times.
+            Cancel any time before your sample is collected. Online payments come back to your Vizito wallet (the platform fee is not refunded when you cancel; if the lab cancels, you get everything back). You can reschedule your booking up to 2 times. After an in-time cancel, your next lab booking within 7 days has no platform fee.
           </p>
+          <a href="/cancellation-policy#lab" className="text-[11px] font-bold text-teal-700 hover:underline">Full policy</a>
         </section>
       </aside>
 

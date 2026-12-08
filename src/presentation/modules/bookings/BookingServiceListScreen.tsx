@@ -876,36 +876,38 @@ export default function BookingServiceListScreen() {
   );
 }
 function CancellationRule({ booking: b }: { booking: Booking }) {
-  if (b.pharmacy) return <p>{b.pharmacy.payment_status === 'PAID' ? b.pharmacy.payment_method === 'CASH' ? 'Payments made at the pharmacy are returned by the pharmacy. No online refund applies.' : 'Your online payment is refunded to the original payment method. Refund status is shown after cancellation.' : 'No online payment has been collected for this order.'}</p>;
-  if (b.rental) return <p>Cancellation is available before delivery starts. This pay-on-delivery order has no online charge to refund. You’ll see the rental provider’s cancellation confirmation after cancelling.</p>;
-  const paid =
-    b.care?.payment_status || b.lab?.payment_status || b.paymentStatus;
+  // Policy 8 Dec: refunds go to the Vizito wallet; the platform fee is kept on a patient cancel.
+  const FEE = ' The platform fee is not refunded.';
+  const link = <> <Link to={`/cancellation-policy#${b.pharmacy ? 'pharmacy' : b.rental ? 'rental' : b.care ? 'homecare' : b.lab ? 'lab' : 'doctor'}`}>Full policy</Link></>;
+  if (b.pharmacy) return <p>{b.pharmacy.payment_status === 'PAID' ? b.pharmacy.payment_method === 'CASH' ? 'Payments made at the pharmacy are returned by the pharmacy.' : 'Your medicine payment goes back to your Vizito wallet.' + FEE : 'No online payment has been collected for this order.'}{link}</p>;
+  if (b.rental) return <p>Cancellation is available until the equipment is dispatched. Any online payment, including the deposit, goes back to your Vizito wallet.{FEE}{link}</p>;
+  const paid = b.care?.payment_status || b.lab?.payment_status || b.paymentStatus;
   if (b.care)
     return (
       <p>
         {paid === 'PAID'
-          ? 'Payments for visits not yet given are refunded. Completed visits remain charged.'
+          ? 'The price of visits not yet given goes back to your Vizito wallet. Completed visits remain charged.' + FEE
           : 'No online payment is refunded for pay-at-visit bookings.'}
         {b.care.late_cancel_fee
           ? ` A late cancellation fee of ${rupees(b.care.late_cancel_fee)} applies because the professional is on the way.`
-          : ''}
+          : ''}{link}
       </p>
     );
   if (b.lab)
     return (
       <p>
         {paid === 'PAID' && ['UPI', 'ONLINE'].includes(b.lab.payment_mode || '')
-          ? refundWillText(rupees(b.lab.total_amount))
+          ? 'Your test charges go back to your Vizito wallet.' + FEE
           : 'Unpaid tests are cancelled without an online charge.'}{' '}
-        Payments made at the lab counter are returned by the lab.
+        Payments made at the lab counter are returned by the lab.{link}
       </p>
     );
   return (
     <p>
       {paid === 'PAID' && !/cash|clinic/i.test(b.paymentMode || '')
-        ? `The full amount is refunded according to the payment status. ${b.totalAmount != null && Number.isFinite(b.totalAmount) ? refundWillText(rupees(b.totalAmount)) : 'Any applicable online refund is returned to the original payment method.'}`
-        : 'You have not been charged online, so there is nothing to refund online.'}{' '}
-      The time slot is released and the doctor is informed.
+        ? 'Cancel 2 hours or more before your slot and the consultation fee goes back to your Vizito wallet. Within 2 hours nothing is refunded.' + FEE
+        : 'You have not been charged online, so there is nothing to refund.'}{' '}
+      The time slot is released and the doctor is informed.{link}
     </p>
   );
 }

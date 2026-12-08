@@ -34,7 +34,10 @@ export interface HcPackage {
   from: number;
 }
 
-export const packageKeyOf = (s: HcService) => `${s.category}:${s.kind === 'VISIT' ? `v${s.duration_minutes ?? 0}` : `s${s.shift_hours ?? 0}`}`;
+const serviceNameKey = (name: string | null | undefined) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** One card per distinct service (category + kind + duration + normalized name). The same service from several agencies shares a card; different services never merge. */
+export const packageKeyOf = (s: HcService) => `${s.category}:${s.kind === 'VISIT' ? `v${s.duration_minutes ?? 0}` : `s${s.shift_hours ?? 0}`}:${serviceNameKey(s.name)}`;
 
 /** Packages = the same kind of service across agencies (category + kind + duration), lowest real price wins. */
 export function buildPackages(services: HcService[], category?: HcCategory): HcPackage[] {
@@ -67,7 +70,7 @@ export function buildPackages(services: HcService[], category?: HcCategory): HcP
       from: Math.min(...list.map(s => s.price)),
     });
   }
-  return rows.sort((a, b) => a.category.localeCompare(b.category) || (a.kind === b.kind ? 0 : a.kind === 'VISIT' ? -1 : 1) || (a.minutes ?? (a.shiftHours ?? 0) * 60) - (b.minutes ?? (b.shiftHours ?? 0) * 60));
+  return rows.sort((a, b) => a.category.localeCompare(b.category) || (a.kind === b.kind ? 0 : a.kind === 'VISIT' ? -1 : 1) || (a.minutes ?? (a.shiftHours ?? 0) * 60) - (b.minutes ?? (b.shiftHours ?? 0) * 60) || a.name.localeCompare(b.name));
 }
 
 export const findPackage = (services: HcService[], key: string | null) => (key ? buildPackages(services).find(p => p.key === key) ?? null : null);
@@ -121,7 +124,9 @@ export function resolveExplicitSelection(
   serviceId: string | null,
 ): { pkg: HcPackage | null; service: HcService | null } {
   const scoped = category ? services.filter(s => s.category === category) : services;
-  const pkg = packageKey ? findPackage(scoped, packageKey) : null;
+  // Old links carry the pre-name key (category:v45); the service id still pins the exact package.
+  const pkg = (packageKey ? findPackage(scoped, packageKey) : null)
+    ?? (serviceId ? buildPackages(scoped).find(p => p.services.some(s => s.id === serviceId)) ?? null : null);
   if (!pkg || !agencyId) return { pkg, service: null };
   if (serviceId) {
     const exact = pkg.services.find(s => s.id === serviceId && s.agency.id === agencyId);

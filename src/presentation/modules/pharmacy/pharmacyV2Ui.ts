@@ -51,7 +51,7 @@ export const orderStatusLabel = (order: PatientOrder): string => ({
   // Billed delivery orders are OUT_FOR_DELIVERY at once; until a delivery person is named they are not on the way yet.
   OUT_FOR_DELIVERY: (order as PatientOrder & { delivery_person_name?: string | null }).delivery_person_name ? 'Out for delivery' : 'Packed, delivery being arranged',
   COMPLETED: order.fulfillment_type === 'PICKUP' ? 'Collected' : 'Delivered',
-  CANCELLED: 'Cancelled',
+  CANCELLED: (order as PatientOrder & { refused?: boolean }).refused ? 'Refused at delivery' : 'Cancelled',
   FULFILLMENT_FAILED: 'Could not be fulfilled',
 } as Record<string, string>)[order.status] || order.status;
 
