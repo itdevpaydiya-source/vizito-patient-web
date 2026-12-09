@@ -26,6 +26,7 @@ export interface PatientDevice {
   device: string;
   browser: string | null;
   os: string | null;
+  model?: string | null;
   ip_address: string | null;
   signed_in_at: string;
   last_active_at: string | null;
@@ -109,3 +110,20 @@ export const relatedSupportBookingsApi = async (): Promise<
   const d = (await api.get("/bookings/family-members/account/summary")).data;
   return d.items;
 };
+
+export type NotifyGroup = "appointments" | "lab" | "prescriptions" | "payments" | "support";
+export interface NotificationPrefs {
+  email_copies: Record<NotifyGroup, boolean>;
+  email: string | null;
+  email_verified: boolean;
+  email_ready: boolean;
+}
+export const notificationPrefsApi = async (): Promise<NotificationPrefs> =>
+  (await api.get("/patient/account/notification-preferences")).data;
+export const saveNotificationPrefsApi = async (
+  email_copies: Partial<Record<NotifyGroup, boolean>>,
+): Promise<NotificationPrefs> =>
+  (await api.put("/patient/account/notification-preferences", { email_copies })).data;
+/** The same export as the JSON download, read into the page so it can be shown as a readable summary. */
+export const patientDataApi = async (): Promise<Record<string, any>> =>
+  (await api.get("/patient/account/export", { responseType: "json" })).data;

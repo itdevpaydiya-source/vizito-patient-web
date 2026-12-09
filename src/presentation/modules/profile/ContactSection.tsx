@@ -55,16 +55,16 @@ export default function ContactSection({ phone, email, onChanged, toast }: {
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 space-y-4 transition-colors hover:border-brand-200">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5"><Icon className="w-3.5 h-3.5" /> {label}</p>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5"><Icon className="w-3.5 h-3.5" /> {label}</p>
           <p className="text-sm font-bold text-slate-900 mt-0.5 truncate">{current || 'Not added'}</p>
-          {current && <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5"><ShieldCheck className="w-3.5 h-3.5" /> Verified · used to log in</p>}
+          {current && <p className="text-xs text-emerald-700 font-semibold flex items-center gap-1 mt-0.5"><ShieldCheck className="w-3.5 h-3.5" /> Verified · used to log in</p>}
         </div>
         {editing !== w && <button onClick={() => start(w)} className="px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-xs font-bold text-brand-800 inline-flex items-center gap-1"><Pencil className="w-3.5 h-3.5" /> {current ? 'Change' : 'Add'}</button>}
       </div>
       {editing === w && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
           {!sentTo ? (<>
-            <label className="text-[11px] font-bold text-slate-600">New {w === 'phone' ? 'mobile number' : 'email'}</label>
+            <label className="text-xs font-bold text-slate-600">New {w === 'phone' ? 'mobile number' : 'email'}</label>
             <input autoFocus aria-label={`New ${w === 'phone' ? 'mobile number' : 'email'}`} value={value} onChange={(e) => setValue(w === 'phone' ? sanitizeMobileInput(e.target.value) : e.target.value)}
               onBlur={() => {
                 if (value.trim()) {
@@ -74,12 +74,12 @@ export default function ContactSection({ phone, email, onChanged, toast }: {
               }}
               inputMode={w === 'phone' ? 'tel' : 'email'} placeholder={w === 'phone' ? '10-digit mobile number' : 'name@example.com'}
               className="w-full p-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10" />
-            <p className="text-[11px] text-slate-500">We’ll send a 6-digit code to the new {w === 'phone' ? 'number' : 'email'} to confirm it’s yours.</p>
+            <p className="text-xs text-slate-500">We’ll send a 6-digit code to the new {w === 'phone' ? 'number' : 'email'} to confirm it’s yours.</p>
           </>) : (<>
             <p className="text-xs text-slate-700">Enter the 6-digit code sent to <b>{sentTo}</b>. <button onClick={() => setSentTo(null)} className="font-bold text-teal-700 underline">Change</button></p>
             <input autoFocus aria-label="Verification code" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="6-digit code"
               className="w-40 p-2.5 rounded-xl border border-slate-200 bg-white text-sm font-black tracking-[0.3em] outline-none focus:border-teal-500" />
-            {devOtp && <p className="text-[11px] text-slate-400">Test code (shown only on development): {devOtp}</p>}
+            {devOtp && <p className="text-xs text-slate-400">Test code (shown only on development): {devOtp}</p>}
           </>)}
           {err && <p role="alert" className="text-xs font-semibold text-rose-700">{err}</p>}
           <div className="flex gap-2 justify-end">

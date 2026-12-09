@@ -3,7 +3,7 @@ import apiClient from './index';
 
 // Lab tests (patient side): the test list, labs that offer the chosen tests, booking and my bookings.
 export interface LabTestDef { id: number; code: string; name: string; short_name: string | null; department: string; specimen_type: string; container_type?: string; fasting_hours: number; patient_instructions: string | null; tat_hours: number; about?: string | null; why_done?: string | null }
-export interface LabCentre { id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null; home_base?: boolean; distance_km?: number | null }
+export interface LabCentre { tests_offered?: number; from_price?: number | null; id: number; name: string; address: string; city: string | null; pincode: string | null; phone: string | null; next_slot?: string | null; total?: number; pin?: { lat: number; lng: number } | null; photo_url?: string | null; home_base?: boolean; distance_km?: number | null }
 export interface LabHours { open: string; close: string }
 export interface LabSettings { centre_hours: Record<string, (LabHours | null)[]>; home: { enabled: boolean; fee: number; pincodes: string[]; pins?: string[]; open: string; close: string } }
 export interface LabHit { id: string; name: string; locations: LabCentre[]; tests_offered: number; selected: { code: string; name: string; price: number; mrp?:number|null;tat_hours?: number }[]; total: number; prices_vary?: boolean; settings?: LabSettings; registration_number?: string | null; report_hours?: number; hospital_lab?: boolean; logo_url?: string | null;cover_url?:string|null;gallery?:{url:string;caption?:string|null}[]; rating?: {average:number;count:number}|null; nabl?: {current?:boolean;cert_no:string;valid_until:string;source:string;verification_status:"VERIFIED"|"DECLARED"}|null; next_available?:string|null; next_home_slot?:string|null;nearest_km?:number|null;home_collection?:{available:boolean;fee:number|null};bookings_30d?:number|null;most_booked?:boolean;popular_tests?:{code:string;name:string;price:number;mrp:number|null}[] }
@@ -22,9 +22,11 @@ export interface MyLabOrder extends BookingActions {
   report_status?: 'RELEASED' | 'PARTIAL' | null;
 }
 export interface MyLabSample { id: string; specimen_type: string; container_type: string; test_codes: string; status: 'EXPECTED' | 'COLLECTED' | 'RECEIVED' | 'REJECTED'; rejection_reason: string | null; recollection_of: string | null; collected_at: string | null }
-export interface LabPaymentRecord { amount: number; method: string; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUND_DUE' | 'REFUNDED' }
+export interface LabPaymentRecord { amount: number; method: string; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUND_DUE' | 'REFUND_PENDING' | 'REFUNDED' }
 export interface LabTimelineEntry { code: 'BOOKED' | 'RESCHEDULED' | 'PAYMENT' | 'SAMPLE_COLLECTED' | 'PROCESSING' | 'REPORT_READY' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null; scheduled_for?: string | null }
-export interface MyLabOrderDetail extends MyLabOrder { payments: LabPaymentRecord[]; timeline: LabTimelineEntry[]; lab_partner_id?: string; location_id?: number; home_pincode?: string | null; specimens: MyLabSample[] }
+/** Wallet W3c: online payment split for the booking itself (null for pay-at-lab). */
+export interface LabOrderMoney { price: number; platform_fee: number; paid: number; paid_via: { wallet: number; gateway: number; gateway_method: string | null }; refund_kept: number | null }
+export interface MyLabOrderDetail extends MyLabOrder { money?: LabOrderMoney | null; payments: LabPaymentRecord[]; timeline: LabTimelineEntry[]; lab_partner_id?: string; location_id?: number; home_pincode?: string | null; specimens: MyLabSample[] }
 export interface LabConfirmationOrder extends MyLabOrderDetail {
  lab_partner_id?:string;location_id?:number;patient_profile_id?:string;booked_by_user_id?:string;
  patient_phone?:string|null;patient_gender?:string|null;patient_dob?:string|null;patient_email?:string|null;home_pincode?:string|null;
@@ -44,7 +46,7 @@ export const labAvailabilityApi = async (input: {lab_partner_id:string;location_
   (await apiClient.get('/lab-orders/availability', {params: input})).data;
 export const bookLabTestsApi = async (input: {
   lab_partner_id: string; location_id: number; test_codes: string[]; visit_date: string; visit_time: string;
-  payment_mode: 'UPI' | 'CASH'; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?:string;razorpay_payment_id?:string;razorpay_signature?:string };
+  payment_mode: 'UPI' | 'CASH' | 'WALLET'; use_wallet?: boolean; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?:string;razorpay_payment_id?:string;razorpay_signature?:string };
   visit_type?: 'LAB_VISIT' | 'HOME'; home_address?: { line: string; area?: string; landmark?: string; city: string; pincode: string; pin?: { lat: number; lng: number } }; prescription_id?: string; family_member_id?: string;
   package_codes?: string[];
   hc_lab_request_id?: string;
@@ -100,6 +102,7 @@ export interface PrescriptionCheck { valid: boolean; status: 'ISSUED' | 'NOT_ISS
 export const verifyPrescriptionApi = async (number: string, code: string): Promise<PrescriptionCheck> => (await apiClient.get(`/prescriptions/verify/${encodeURIComponent(number)}/${encodeURIComponent(code)}`)).data;
 
 export interface SharedLabReportCheck {
+  shared_by?: "doctor" | "lab";
   valid: boolean;
   lab_name: string;
   report_number: string;
@@ -119,7 +122,7 @@ export const openSharedLabReportPdf = async (token: string) => {
 
 // ── Home Care H1: doctor home visits ──
 export interface HomeVisitArea { name: string; pincode: string }
-export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes?: string[]; areas?: HomeVisitArea[]; distance_km?: number | null; radius_km?: number | null; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
+export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes?: string[]; nearest_area?: { name: string; pincode: string }; areas?: HomeVisitArea[]; distance_km?: number | null; radius_km?: number | null; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
 /** "Kondapur · 500084" when the doctor named the area, else just the PIN code. */
 export const homeVisitAreaLabels = (d: Pick<HomeVisitDoctor, 'pincodes' | 'areas'>): string[] =>
   d.areas?.length ? d.areas.map(a => (a.name?.trim() ? `${a.name.trim()} · ${a.pincode}` : a.pincode)) : d.pincodes || [];
@@ -133,7 +136,7 @@ export const homeVisitAreaSummary = (d: Pick<HomeVisitDoctor, 'pincodes' | 'area
 };
 export interface MyHomeVisit {
   id: string; booking_id: string; booking_number: string | null; doctor_partner_id: string; visit_date: string; visit_time: string; visit_minutes: number;
-  address: string; pincode: string; reason: string | null; fee: number; payment_status: string | null; status: string; field_status: string;
+  address: string; pincode: string; reason: string | null; fee: number; total_amount?: number; wallet_paid?: number; payment_status: string | null; status: string; field_status: string;
   failed_reason: string | null; visit_code: string | null; cancellation_reason: string | null; cancelled_by: string | null;
   expires_at?: string | null; confirmed_at?: string | null; patient_name?: string | null; landmark?: string | null; doctor_name?: string | null; on_the_way_at?: string | null; arrived_at?: string | null;
   payment_mode?: string | null; paid_at_visit?: boolean;
@@ -144,7 +147,7 @@ export const homeVisitOfferApi = async (doctorId: string, date: string): Promise
 export const bookHomeVisitApi = async (body: {
   doctor_partner_id: string; visit_date: string; visit_time: string; reason: string; family_member_id?: string;
   address: { line: string; area?: string; landmark?: string; city: string; pincode?: string; pin?: { lat: number; lng: number } };
-  payment_mode: 'UPI' | 'CASH'; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
+  payment_mode: 'UPI' | 'CASH' | 'WALLET'; use_wallet?: boolean; payment?: { payment_method: 'UPI'; upi_id?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
 }) => (await apiClient.post('/home-visits', body)).data as { patient: {name:string;relationship:string|null;family_member_id:string|null}; home_visit_id: string; booking_id: string; booking_number?: string | null; doctor_name: string; visit_date: string; visit_time: string; address: string; pincode?: string; fee: number; payment_status: string; status?: string; expires_at?: string | null; visit_code: string | null };
 /** Checks a request before paying (area covered, time still free, address, reason). Nothing is saved or charged. */
 export const checkHomeVisitApi = async (body: Omit<Parameters<typeof bookHomeVisitApi>[0], 'payment_mode' | 'payment'>) =>
@@ -172,7 +175,8 @@ export interface PublicPackage {
 export const healthPackagesApi = async (city?: string): Promise<PublicPackage[]> => (await apiClient.get('/lab-tests/packages', { params: { city: city || undefined } })).data;
 export interface LabPublicTest { instructions?:string|null; id: number; code: string; name: string; department: string | null;specimen_type?:string|null; fasting_hours: number; tat_hours: number; price: number;mrp?:number|null;conditions?:string[];home_collection_allowed: boolean; parameters: number;about?:string|null;why_done?:string|null }
 export interface LabPublic { logo_url?:string|null;cover_url?:string|null;gallery?:{url:string;caption?:string|null}[]; nabl?:LabHit["nabl"]; rating?:LabHit["rating"];bookings_30d?:number|null;popular_tests?:LabHit["popular_tests"]; id: string; name: string; registration_number: string | null; locations: LabCentre[]; settings: LabSettings; packages: PublicPackage[]; tests?: LabPublicTest[] }
-export const labPublicApi = async (labId: string): Promise<LabPublic> => (await apiClient.get(`/lab-tests/labs/${encodeURIComponent(labId)}`)).data;
+// centre: that centre's tests and prices (branch-first flow); without it, the whole lab with per-centre summaries.
+export const labPublicApi = async (labId: string, centre?: number | string | null): Promise<LabPublic> => (await apiClient.get(`/lab-tests/labs/${encodeURIComponent(labId)}`, { params: centre ? { centre } : undefined })).data;
 
 export const rescheduleMyLabOrderApi = async (id: string, visit_date: string, visit_time: string): Promise<MyLabOrderDetail> =>
   (await apiClient.post(`/lab-orders/${encodeURIComponent(id)}/reschedule`, { visit_date, visit_time })).data;

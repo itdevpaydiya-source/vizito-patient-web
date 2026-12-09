@@ -149,7 +149,7 @@ export default function HealthProfileSection() {
             {allergies.map((a, i) => (
               <li key={a.allergen} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">
                 {a.allergen}{a.reaction ? ` · ${a.reaction}` : ''}{a.severity ? ` (${a.severity})` : ''}
-                <button type="button" aria-label={`Remove ${a.allergen}`} onClick={() => { setAllergies(allergies.filter((_, j) => j !== i)); dirty(); }}><X className="w-3.5 h-3.5" /></button>
+                <button type="button" data-tooltip={`Remove ${a.allergen}`} aria-label={`Remove ${a.allergen}`} onClick={() => { setAllergies(allergies.filter((_, j) => j !== i)); dirty(); }}><X className="w-3.5 h-3.5" /></button>
               </li>
             ))}
           </ul>
@@ -202,7 +202,7 @@ export default function HealthProfileSection() {
             {meds.map((m, i) => (
               <li key={`${m.name}-${i}`} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 text-xs">
                 <span><b className="text-slate-800">{m.name}</b>{m.dose ? <span className="text-slate-500"> · {m.dose}</span> : null}</span>
-                <button type="button" aria-label={`Remove ${m.name}`} onClick={() => { setMeds(meds.filter((_, j) => j !== i)); dirty(); }} className="text-slate-400 hover:text-rose-600"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" data-tooltip={`Remove ${m.name}`} aria-label={`Remove ${m.name}`} onClick={() => { setMeds(meds.filter((_, j) => j !== i)); dirty(); }} className="text-slate-400 hover:text-rose-600"><X className="w-3.5 h-3.5" /></button>
               </li>
             ))}
           </ul>
@@ -229,7 +229,8 @@ export default function HealthProfileSection() {
       {error && <p role="alert" className="flex items-center gap-2 text-xs font-bold text-rose-700"><AlertCircle className="w-4 h-4" /> {error}</p>}
       <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-slate-100">
         {saved ? <span role="status" className="flex items-center gap-1.5 text-xs font-bold text-emerald-700"><CheckCircle2 className="w-4 h-4" /> Saved — your doctor will see this at your next visit.</span> : <span className="text-xs text-slate-500">Changes are saved to your patient-reported health profile.</span>}
-        <button type="button" onClick={save} disabled={saving} className="px-5 py-3 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white font-bold text-sm shadow-sm transition-colors">
+        <button type="button" onClick={save} aria-busy={saving} disabled={saving} className="px-5 py-3 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:opacity-60 text-white font-bold text-sm shadow-sm transition-colors inline-flex items-center justify-center gap-2">
+          {saving && <span className="vz-btn__spinner" aria-hidden="true" />}
           {saving ? 'Saving…' : 'Save health profile'}
         </button>
       </div>

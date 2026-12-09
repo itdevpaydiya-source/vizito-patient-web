@@ -6,8 +6,8 @@ import {StateLoading,StateEmpty,StateError,StateFilteredEmpty,StateNotFound} fro
 import BookingFilters,{emptyBookingFilters,type BookingFiltersValue} from './BookingFilters';
 import BookingDialog from './BookingDialog';
 import BookingGroupHeading from './BookingGroupHeading';
-import {dateOf,statusClass,statusText,refOf,type BookingStatus} from './bookingsPresentation';
-import {useDoctorAppointments,doctorName,clinicName,type DoctorBooking} from './doctorAppointmentsData';
+import {dateOf,refOf,type BookingStatus} from './bookingsPresentation';
+import {useDoctorAppointments,doctorName,clinicName,statusText,statusClass,type DoctorBooking} from './doctorAppointmentsData';
 import DoctorAppointmentDetails from './DoctorAppointmentDetails';
 import {printBookingDocument} from './BookingDetailsContent';
 import RateBox from '../../components/RateBox';

@@ -3,7 +3,7 @@ import {getDashboardApi,type DashboardBooking} from '../../../services/dashboard
 import {getPrescriptionsApi,type PatientPrescription} from '../../../services/patientHelper';
 import {getMyReviewsApi,type PatientReview} from '../../../services/reviewHelper';
 import {dashboardBookings} from './bookingOverviewData';
-import {typeOf,withHomeVisits,type Booking} from './bookingsPresentation';
+import {typeOf,withHomeVisits,statusText as bookingStatusText,statusClass as bookingStatusClass,type Booking} from './bookingsPresentation';
 import {myHomeVisitsApi} from '../../../services/labHelper';
 import {formatDoctorName} from '../../../utils/doctorLabel';
 export type DoctorBooking=Booking & DashboardBooking;
@@ -23,3 +23,8 @@ export function clinicPin(b:DoctorBooking){const p=b.provider?.place;return p?.p
 export const directionsFor=(b:DoctorBooking)=>`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(clinicPin(b)||'')}`;
 
 export function issuedToken(b:DoctorBooking){const token=b.visit?.token_number?.trim();return token&&!/^(?:n\/?a|not issued)$/i.test(token)?token:null;}
+
+/** A no-show sits in the past-visits group but must never read "Completed": the patient did not attend. */
+export const isNoShow=(b:DoctorBooking)=>/NO_SHOW/i.test(String(b.appointmentStatus||b.status||''));
+export const statusText=(b:DoctorBooking)=>isNoShow(b)?'Missed (no-show)':bookingStatusText(b);
+export const statusClass=(b:DoctorBooking)=>isNoShow(b)?'cancelled':bookingStatusClass(b);

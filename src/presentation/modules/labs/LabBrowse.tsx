@@ -18,6 +18,7 @@ import {findLabsApi, labError, labPublicApi, rupees, type LabHit, type LabPublic
 import LocationBar from '../../components/location/LocationBar';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import VizitoPagination from '../../components/navigation/VizitoPagination';
+import {businessFallback, pickBusinessImage} from '../../../services/businessImage';
 
 const conditions = [
   ['', 'All'],
@@ -31,7 +32,15 @@ const conditions = [
   ['infection', 'Infection'],
 ] as const;
 
-const fallback = '/images/healthcare/placeholders/clinic-front.webp';
+// Business image rule: nearest centre's photo > lab's uploaded cover/logo > lab illustration.
+const fallback = businessFallback('lab');
+
+// Lowest real test price we know for a lab; null when the lab has published none (never invent one).
+const fromPrice = (l: {popular_tests?: {price: number}[]; total?: number}): number | null => {
+  const prices = (l.popular_tests || []).map(t => Number(t.price)).filter(n => n > 0);
+  if (prices.length) return Math.min(...prices);
+  return Number(l.total) > 0 ? Number(l.total) : null;
+};
 
 export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
   const area = useSearchArea();
@@ -49,7 +58,7 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
   const [sort, setSort] = useState('nearest');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState<10 | 20>(10);
 
   useEffect(() => {
     let active = true;
@@ -97,11 +106,11 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
       .filter(l => !home || !!l.home_collection?.available)
       .filter(l => !nabl || l.nabl?.verification_status === 'VERIFIED')
       .filter(l => !report || Number(l.report_hours || Infinity) <= Number(report))
-      .filter(l => !price || Number(l.total) <= Number(price))
+      .filter(l => !price || (fromPrice(l) ?? Infinity) <= Number(price))
       .filter(l => !condition || details[l.id]?.tests?.some(t => t.conditions?.includes(condition)))
       .sort((a, b) =>
         sort === 'price'
-          ? a.total - b.total
+          ? (fromPrice(a) ?? Infinity) - (fromPrice(b) ?? Infinity)
           : sort === 'rating'
           ? (b.rating?.average || 0) - (a.rating?.average || 0)
           : (a.nearest_km ?? Infinity) - (b.nearest_km ?? Infinity),
@@ -112,8 +121,11 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
 
   const visible = rows.slice((page - 1) * pageSize, page * pageSize);
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = [home, nabl, !!price, !!report].filter(Boolean).length;
+
   return (
-    <main className="lab-v2-browse">
+    <div className="lab-v2-browse">
       {/* Modern Top Hero & Search Section */}
       <section className="lab-v2-hero">
         <div className="lab-v2-hero-header">
@@ -149,7 +161,7 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
 
       {/* Health Conditions Pill Bar */}
       <nav className="lab-v2-conditions" aria-label="Health conditions">
-        <span className="conditions-label">Popular packages:</span>
+        <span className="conditions-label">Browse by condition:</span>
         <div className="conditions-scroll">
           {conditions.map(([key, label]) => (
             <button
@@ -165,8 +177,19 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
         </div>
       </nav>
 
-      {/* Modern Filter Toolbar (with variant="menu" dropdowns) */}
-      <section className="lab-v2-filters" aria-label="Lab filters">
+      {/* Modern Filter Toolbar (collapsible on phone, inline on tablet/desktop) */}
+      <div className="lab-v2-mobile-filter-bar md:hidden mb-3">
+        <button
+          type="button"
+          className="vz-btn vz-btn--secondary w-full justify-between"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+        >
+          <span>Filter labs{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+          <span className="text-xs text-teal-700 font-semibold">{filtersOpen ? 'Hide' : 'Show'}</span>
+        </button>
+      </div>
+      <section className={`lab-v2-filters ${filtersOpen ? 'is-mobile-open' : ''}`} aria-label="Lab filters">
         <div className="filter-group">
           <span className="filter-group-label">Sample collection:</span>
           <ThemedSelect
@@ -289,16 +312,14 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
       ) : (
         <div className={`lab-v2-cards ${view}`}>
           {visible.map(l => {
-            const minPrice = l.popular_tests?.length
-              ? Math.min(...l.popular_tests.map(t => t.price))
-              : (l.total || 150);
+            const minPrice = fromPrice(l);
 
             return (
               <article key={l.id} className="lab-v2-card motion-hover-card">
                 {/* Photo Banner with Top Floating Tags */}
                 <div className="lab-v2-card-banner">
                   <img
-                    src={l.cover_url || l.logo_url || fallback}
+                    src={pickBusinessImage({branch: l.locations?.[0]?.photo_url, cover: l.cover_url, logo: l.logo_url}) || fallback}
                     onError={e => {
                       e.currentTarget.src = fallback;
                     }}
@@ -322,36 +343,41 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
                 <div className="lab-v2-card-body">
                   <div className="lab-v2-main-info">
                     <h3 title={l.name}>{l.name}</h3>
-                    <p className="lab-v2-subtitle">Diagnostic laboratory · NABL Accredited</p>
+                    <p className="lab-v2-subtitle">Diagnostic laboratory{l.nabl?.verification_status === 'VERIFIED' ? ' · NABL accredited' : ''}</p>
 
                     {/* Metrics: Rating + Location/Distance */}
                     <div className="lab-v2-metrics">
                       <span className="lab-v2-metric-rating">
                         <Star className="lab-v2-star-gold" />
-                        <strong>{l.rating && l.rating.count > 0 ? l.rating.average.toFixed(1) : '4.8'}</strong>
-                        <span className="lab-v2-review-count">
-                          ({l.rating && l.rating.count > 0 ? l.rating.count : 95} reviews)
-                        </span>
+                        {l.rating && l.rating.count > 0 ? (<>
+                        <strong>{l.rating.average.toFixed(1)}</strong>
+                        <span className="lab-v2-review-count">({l.rating.count} {l.rating.count === 1 ? 'review' : 'reviews'})</span>
+                        </>) : <span className="lab-v2-review-count">New on Vizito</span>}
                       </span>
 
+                      {/* Only a place the lab gave us; no invented city when a centre has no name/address. */}
+                      {(l.locations[0]?.name || l.locations[0]?.address || l.locations[0]?.city) && (
                       <span className="lab-v2-metric-location">
                         <MapPin />
                         <span>
-                          {l.locations[0]?.name || l.locations[0]?.address || 'Hyderabad'}
+                          {l.locations[0]?.name || l.locations[0]?.address || l.locations[0]?.city}
                           {l.nearest_km != null ? ` · ${l.nearest_km} km` : ''}
+                          {/* A lab with several centres must not look like a single-centre lab. */}
+                          {l.locations.length > 1 ? ` · +${l.locations.length - 1} more centre${l.locations.length > 2 ? 's' : ''}` : ''}
                         </span>
                       </span>
+                      )}
                     </div>
                   </div>
 
                   {/* Service Mode Chips */}
                   <div className="lab-v2-service-chips">
-                    <span className="lab-v2-chip chip-green">
-                      <Home />{' '}
-                      {l.home_collection?.available
-                        ? `Home collection${l.home_collection.fee ? ` · ${rupees(l.home_collection.fee)}` : ' (Free)'}`
-                        : 'Home sample collection'}
-                    </span>
+                    {l.home_collection?.available && (
+                      <span className="lab-v2-chip chip-green">
+                        <Home />{' '}
+                        {`Home collection${l.home_collection.fee ? ` · ${rupees(l.home_collection.fee)}` : ' (Free)'}`}
+                      </span>
+                    )}
                     <span className="lab-v2-chip chip-blue">
                       <FlaskConical /> Lab visit
                     </span>
@@ -379,9 +405,9 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
                           </div>
                         ))}
                       </div>
-                      {l.popular_tests.length > 2 && (
+                      {Math.max(l.tests_offered || 0, l.popular_tests.length) > 2 && (
                         <div className="lab-v2-more-tests-link">
-                          +{l.popular_tests.length - 2} more tests available
+                          +{Math.max(l.tests_offered || 0, l.popular_tests.length) - 2} more tests available
                         </div>
                       )}
                     </div>
@@ -390,8 +416,8 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
                   {/* Pricing and Single Call-To-Action */}
                   <div className="lab-v2-card-footer">
                     <div className="lab-v2-pricing">
-                      <strong className="lab-v2-price-val">{rupees(minPrice)}</strong>
-                      <span className="lab-v2-price-sub">Tests start from</span>
+                      <strong className="lab-v2-price-val">{minPrice != null ? rupees(minPrice) : 'See tests'}</strong>
+                      <span className="lab-v2-price-sub">{minPrice != null ? 'Tests start from' : 'Prices per test'}</span>
                     </div>
 
                     <button
@@ -410,7 +436,9 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
                     <span>
                       {l.report_hours
                         ? `Reports in ${l.report_hours} hours · Online reports available`
-                        : 'Home collection: Tomorrow, 8:00 AM'}
+                        : l.home_collection?.available
+                          ? 'Centre visit or home collection · pick a time when you book'
+                          : 'Centre visit · pick a time when you book'}
                     </span>
                   </div>
                 </div>
@@ -427,10 +455,10 @@ export default function LabBrowse({onOpen}: {onOpen: (id: string) => void}) {
           pageSize={pageSize}
           total={rows.length}
           onPageChange={setPage}
-          onPageSizeChange={() => {}}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
           label="labs"
         />
       )}
-    </main>
+    </div>
   );
 }

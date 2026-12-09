@@ -75,21 +75,21 @@ export function TrendCard({ p }: { p: TrendParam }) {
           })}
         </svg>
       </div>
-      {lo !== null && hi !== null && <p className="text-[11px] text-slate-500">Shaded band: normal range {lo} – {hi} {p.unit} (from the latest report).</p>}
-      <table className="w-full text-sm" aria-label={`${p.name} values`}>
-        <thead><tr className="text-left text-[10px] uppercase tracking-wider text-slate-500"><th className="py-1">Date</th><th>Result</th><th>Normal range</th><th>Lab</th></tr></thead>
+      {lo !== null && hi !== null && <p className="text-xs text-slate-500">Shaded band: normal range {lo} – {hi} {p.unit} (from the latest report).</p>}
+      <table className="vz-data-table w-full text-sm" aria-label={`${p.name} values`}>
+        <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-600"><th className="py-2">Date</th><th>Result</th><th>Normal range</th><th>Lab</th></tr></thead>
         <tbody>
           {[...p.points].reverse().map((pt) => (
             <tr key={pt.order_id + pt.date} className="border-t border-slate-100">
-              <td className="py-1.5">{day(pt.date)}</td>
+              <td className="py-2">{day(pt.date)}</td>
               <td className={`tabular-nums font-semibold ${pt.flag && pt.flag !== 'N' ? 'text-amber-800' : 'text-slate-900'}`}>{pt.value}{pt.flag && FLAG[pt.flag] ? ` · ${FLAG[pt.flag]}` : ''}</td>
-              <td className="text-xs text-slate-600">{pt.low ?? '–'} – {pt.high ?? '–'}</td>
+              <td className="text-xs text-slate-600">{pt.low != null && pt.high != null ? `${pt.low} – ${pt.high}` : (pt.low ?? pt.high ?? '–')}</td>
               <td className="text-xs text-slate-600">{pt.lab}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="text-[11px] text-slate-500">Different labs can use slightly different methods. Discuss changes with your doctor.</p>
+      <p className="text-xs text-slate-500">Different labs can use slightly different methods. Discuss changes with your doctor.</p>
     </section>
   );
 }

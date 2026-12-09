@@ -1,6 +1,6 @@
 import type {ElementType} from 'react';
 import {Link as NavLink,useLocation,useNavigate} from 'react-router-dom';
-import {Ambulance,Building2,CalendarDays,Droplet,FlaskConical,HeartPulse,Home,LogOut,PackageCheck,Pill,SearchCheck,Settings,Stethoscope,Users,ClipboardList,CircleHelp,X} from 'lucide-react';
+import {Ambulance,Building2,CalendarDays,Droplet,FlaskConical,HeartPulse,Home,LogOut,PackageCheck,Pill,SearchCheck,Settings,Stethoscope,Users,ClipboardList,Wallet,CircleHelp,X} from 'lucide-react';
 import logoImg from '../../assets/vizito_logo.png';
 import {useBookingActivity} from '../../services/BookingActivityContext';
 import './Sidebar.css';
@@ -31,7 +31,7 @@ export default function Sidebar({isOpen=false,onClose}:SidebarProps){
  <nav className="sidebar-navigation">{item('/dashboard','Dashboard',Home)}
  <section><h2>BOOK CARE</h2>{care.map(([to,label,Icon])=>item(to,label,Icon))}</section>
  <section><h2>MY ACTIVITY</h2>{item('/bookings','Bookings',CalendarDays,true)}</section>
- <section><h2>MY HEALTH</h2>{item('/my-records','Medical Records',ClipboardList)}{item('/family-profiles','Family Members',Users)}</section>
+ <section><h2>MY HEALTH</h2>{item('/my-records','Medical Records',ClipboardList)}{item('/wallet','Wallet',Wallet)}{item('/family-profiles','Family Members',Users)}</section>
  <section className="sidebar-account"><h2>ACCOUNT</h2>{item('/profile','Profile & Settings',Settings)}{item('/help','Help & Support',CircleHelp)}<button className="sidebar-link sidebar-logout" onClick={()=>{localStorage.removeItem('vizito_user');localStorage.removeItem('vizito_token');onClose?.();navigate('/auth/login');}}><LogOut aria-hidden="true"/><span>Logout</span></button></section>
  </nav></aside>;
 }

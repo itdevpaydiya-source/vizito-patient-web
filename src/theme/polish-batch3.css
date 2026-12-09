@@ -1,0 +1,743 @@
+/* ============================================================================
+   BATCH 3 POLISH — Labs, Pharmacy, Medical Records, Video Consultation
+   Rules: Patient Design Standard tokens (6-step scale, 4/8 spacing, AA contrast,
+   >=44px phone targets, >=12px label floor, stacked mobile tables, live pulse).
+   Note: Scoped under `main.vz-main` where needed so route-level lazy CSS chunks
+   never override responsive overrides or accessibility floors.
+   ============================================================================ */
+
+/* --------------------------------------------------------------------------
+   1. LABS (Browse, Catalogue/Tests, Chooser, Schedule, Review, Confirm, Bookings)
+   -------------------------------------------------------------------------- */
+main.vz-main :is(
+  .lab-v2-page,
+  .lab-v2-browse,
+  .lab-v2-detail,
+  .lab-selection-layout,
+  .lab-comparison-layout,
+  .lab-schedule,
+  .lab-review,
+  .lab-confirm-page,
+  .lab-bookings-page,
+  .lj
+) {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+main.vz-main :is(
+  .lab-v2-card,
+  .lab-v2-hero,
+  .lab-v2-detail-hero,
+  .lab-selection-card,
+  .lab-comparison-selected,
+  .lab-comparison-results,
+  .lab-comparison-summary,
+  .lab-schedule-card,
+  .lab-review-card,
+  .lab-confirm-card
+) {
+  border-radius: var(--vz-radius-card);
+  border-color: var(--vz-border);
+}
+
+/* Primary CTAs: AA copper standard across every Labs step */
+main.vz-main :is(
+  .lab-v2-cta-btn,
+  .lab-selection-continue,
+  .lab-comparison-next,
+  .lab-schedule-continue,
+  .lab-review-primary,
+  .lab-confirm-primary,
+  .lab-comparison-mobile-bar button,
+  .lab-selection-mobile-bar .lab-selection-continue,
+  .lj-primary
+) {
+  background: var(--vz-cta) !important;
+  border: 1px solid var(--vz-cta) !important;
+  color: var(--vz-on-brand) !important;
+  border-radius: var(--vz-radius-control);
+  min-height: 44px;
+  font-size: var(--vz-text-body);
+  font-weight: 600;
+  transition: background var(--vz-motion-fast) var(--vz-ease-out),
+              transform var(--vz-motion-fast) var(--vz-ease-out);
+}
+
+main.vz-main :is(
+  .lab-v2-cta-btn,
+  .lab-selection-continue,
+  .lab-comparison-next,
+  .lab-schedule-continue,
+  .lab-review-primary,
+  .lab-confirm-primary,
+  .lab-comparison-mobile-bar button,
+  .lj-primary
+):hover:not(:disabled) {
+  background: var(--vz-cta-hover) !important;
+  border-color: var(--vz-cta-hover) !important;
+}
+
+/* Links and secondary highlights */
+main.vz-main :is(
+  .lab-schedule-lab button,
+  .lab-schedule a,
+  .lab-schedule-recovery button,
+  .lab-review-card > header button,
+  .lab-review-centre a,
+  .lab-confirm-centre a,
+  .lab-confirm-help a,
+  .lab-selection-summary header button,
+  .lab-selection-details,
+  .lab-comparison-selected button,
+  .lab-comparison-recovery button
+) {
+  color: var(--vz-cta);
+  font-size: var(--vz-text-label);
+}
+
+/* Selected states (AA copper tint + dark copper ink) */
+main.vz-main :is(
+  .lab-schedule-tabs [aria-selected="true"],
+  .lab-selection-categories button[aria-pressed="true"],
+  .lab-catalogue-tabs button[aria-pressed="true"],
+  .lab-schedule-slot-group [aria-pressed="true"],
+  .lab-comparison-filters [aria-pressed="true"]
+) {
+  background: var(--vz-cta-soft);
+  border-color: var(--vz-cta);
+  color: var(--vz-cta-hover);
+}
+
+main.vz-main :is(
+  .lab-v2-detail-tabs button[aria-pressed="true"],
+  .lab-v2-detail-tabs button[aria-selected="true"],
+  .lab-v2-conditions button[aria-pressed="true"]
+) {
+  background: var(--vz-cta);
+  border-color: var(--vz-cta);
+  color: var(--vz-on-brand);
+}
+
+main.vz-main :is(
+  .lab-schedule-dates [aria-pressed="true"],
+  .lab-booking-progress li[aria-current="step"] > span
+) {
+  background: var(--vz-cta);
+  color: var(--vz-on-brand);
+}
+
+/* Typography floor >=12px (0.75rem) across Labs */
+main.vz-main :is(
+  .lab-v2-browse,
+  .lab-v2-detail,
+  .lab-v2-page,
+  .lj
+) :is(small, .filter-group-label, .lab-v2-type-tag, .lab-v2-badge-featured, .lab-v2-subtitle, .lab-v2-chip, .lab-v2-test-pill, .lab-v2-test-pill span, .lab-v2-tests-header *, .lab-v2-price-sub, .lab-v2-availability, .lab-v2-metric-location, .lab-v2-review-count, .lab-v2-meta, .lab-v2-tag, .lab-v2-badges *, .lab-v2-breadcrumb, .lj-muted) {
+  font-size: var(--vz-text-small) !important;
+  line-height: 1.45;
+}
+
+main.vz-main .lab-v2-banner-top {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+main.vz-main .lab-v2-type-tag,
+main.vz-main .lab-v2-badge-featured {
+  white-space: nowrap;
+}
+
+main.vz-main :is(
+  .lab-schedule-muted,
+  .lab-schedule-weekdays,
+  .lab-schedule-dates button,
+  .lab-schedule-legend,
+  .lab-schedule-slots header span,
+  .lab-schedule-slot-group h4,
+  .lab-schedule-slot-group button,
+  .lab-schedule-slot-group button small,
+  .lab-schedule-preparation > div,
+  .lab-schedule-mobile-bar > span,
+  .lab-selection-categories button,
+  .lab-selection-test-copy > span,
+  .lab-selection-test-copy small,
+  .lab-selection-details,
+  .lab-selection-summary header button,
+  .lab-selection-guidance p,
+  .lab-selection-support p,
+  .lab-selection-tags span,
+  .lab-booking-progress small,
+  .lab-selection-sort,
+  .lab-comparison-selected li,
+  .lab-location-caption,
+  .lab-registration,
+  .lab-missing,
+  .lab-comparison-filters,
+  .lab-comparison-hidden,
+  .lab-comparison-note,
+  .lab-choice-main,
+  .lab-selected-pill,
+  .lab-best-pill,
+  .lab-review-day-tag,
+  .lab-review-patient-select,
+  .lab-review-preparation > div,
+  .lab-review-validation,
+  .lab-review-error,
+  .lab-review-policy p,
+  .lab-confirm-hero-copy > p:last-child,
+  .lab-confirm-reference > span,
+  .lab-confirm-detail-row p,
+  .lab-confirm-tag,
+  .lab-confirm-timeline li,
+  .lab-confirm-action-pair > button,
+  .lab-confirm-action-pair > details,
+  .lab-confirm-important ul,
+  .lab-confirm-code p,
+  .lab-confirm-error,
+  .lj p,
+  .lj-hero aside p,
+  .lj-departments button,
+  .lj-filters header button,
+  .lj-filters label,
+  .lj-filters select,
+  .lj-results-heading label,
+  .lj-test-card p,
+  .lj-card-actions .lj-primary,
+  .lj-text,
+  .lj-collection-step .lab-schedule-tabs small,
+  .lj-cart p
+) {
+  font-size: var(--vz-text-small);
+  line-height: 1.45;
+}
+
+main.vz-main :is(
+  .lab-selection-test-copy,
+  .lab-selection-summary li,
+  .lab-review-items li,
+  .lab-review-prices li,
+  .lab-confirm-tests li,
+  .lab-confirm-price-list li,
+  .lab-confirm-subtitle
+) {
+  font-size: var(--vz-text-body);
+}
+
+/* Touch targets >=44px across Labs */
+main.vz-main :is(
+  .lab-v2-mobile-filter-bar button,
+  .lab-v2-conditions button,
+  .lab-v2-detail-tabs button,
+  .lab-v2-back,
+  .lab-v2-view button,
+  .lab-v2-test-list button,
+  .lab-v2-browse button,
+  .lab-v2-detail button,
+  .lab-selection-categories button,
+  .lab-selection-summary header button,
+  .lab-selection-summary li > button,
+  .lab-catalogue-tabs button,
+  .lab-schedule-tabs button,
+  .lab-schedule-dates button,
+  .lab-schedule-slot-group button,
+  .lab-comparison-filters > button,
+  .lab-location-control button,
+  .lab-review-card > header button,
+  .lab-review-payments label,
+  .lab-confirm-reference button,
+  .lab-confirm-action-pair > button,
+  .lab-confirm-action-pair summary,
+  .lab-bookings-tabs > button,
+  .lab-status-tabs .booking-tabs > button
+) {
+  min-height: 44px;
+}
+
+main.vz-main .lab-v2-conditions button {
+  min-width: 48px;
+  padding-inline: 14px;
+}
+
+main.vz-main .lab-schedule-dates button {
+  min-width: 38px;
+}
+
+main.vz-main :is(.lab-review-upi input, .lab-review-patient-select select, .lab-schedule select) {
+  min-height: 44px;
+  font-size: 1rem;
+  border-radius: var(--vz-radius-control);
+}
+
+/* Mobile collapsible filters in LabBrowse so cards appear above fold on 390px */
+@media (max-width: 767px) {
+  main.vz-main .lab-v2-filters:not(.is-mobile-open) {
+    display: none !important;
+  }
+
+  main.vz-main .lab-v2-filters.is-mobile-open {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px;
+    margin-bottom: 14px;
+    border-radius: var(--vz-radius-card);
+  }
+
+  main.vz-main .lab-schedule-slot-group > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. PHARMACY (Home, Search, Cart/Fulfillment, Orders, Order Detail, Invoice)
+   -------------------------------------------------------------------------- */
+main.vz-main :is(.ph2-page, .po-page, .pj-page, .pinv-page) {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+/* Primary CTA contrast (prevents dark ink on bright orange banner CTA) */
+main.vz-main :is(.ph2-btn--primary, a.ph2-btn--primary, .pj-primary, .po-page .booking-button.primary) {
+  background: var(--vz-cta) !important;
+  border-color: var(--vz-cta) !important;
+  color: var(--vz-on-brand) !important;
+  border-radius: var(--vz-radius-control);
+  min-height: 44px;
+  transition: background var(--vz-motion-fast) var(--vz-ease-out),
+              transform var(--vz-motion-fast) var(--vz-ease-out);
+}
+
+main.vz-main :is(.ph2-btn--primary, a.ph2-btn--primary, .pj-primary, .po-page .booking-button.primary):hover:not(:disabled) {
+  background: var(--vz-cta-hover) !important;
+  border-color: var(--vz-cta-hover) !important;
+  color: var(--vz-on-brand) !important;
+}
+
+main.vz-main :is(.ph2-btn--primary, a.ph2-btn--primary) svg {
+  color: var(--vz-on-brand) !important;
+}
+
+/* Touch targets >=44px across Pharmacy */
+main.vz-main :is(
+  .ph2-btn,
+  .ph2-btn--sm,
+  .ph2-tab,
+  .ph2-tabs button,
+  .ph2-copy,
+  .ph2-date-filter select,
+  .po-tabs > button,
+  .po-page .booking-button,
+  .pj-secondary,
+  .pj-categories button,
+  .pj-filter-toggle,
+  .pinv-actions button
+) {
+  min-height: 44px;
+  border-radius: var(--vz-radius-control);
+}
+
+main.vz-main .ph2-toolbar select,
+main.vz-main .ph2-search input {
+  min-height: 44px;
+}
+
+main.vz-main :is(.po-tabs, .ph2-tabs) {
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+
+main.vz-main :is(.po-tabs > button[aria-pressed="true"], .ph2-tab[aria-selected="true"]) {
+  color: var(--vz-cta);
+  border-bottom-color: var(--vz-cta);
+}
+
+/* Typography floor >=12px across ALL Pharmacy & Invoice tables/chips/timestamps */
+main.vz-main :is(.ph2-page, .pinv-page, .po-page, .pj-page) :is(small, th, time, .ph2-chip, .ph2-chip *, .ph2-timeline b, .ph2-timeline time, .ph2-item-qty, .ph2-bill-tax, .ph2-info-rows dt, .ph2-copy, .ph2-mono, .ph2-placed p, .ph2-partner-block small, .ph2-substitution, .ph2-rx-strip small, .ph2-request-line em, .po-chip, .po-substitution, .pj-rx, .pj-stock, .pj-progress li, .pinv-head *, .pinv-sub, .pinv-total-label, .pinv-badge, .pinv-note) {
+  font-size: var(--vz-text-small) !important;
+}
+
+main.vz-main :is(.ph2-hero-card p, .po-provider-text p, .po-items table, .pj-page p, .pj-medicine-name) {
+  font-size: var(--vz-text-body);
+}
+
+/* Fix Invoice action bar wrapping / clipping on 390px phone */
+main.vz-main .pinv-actions button {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  main.vz-main .pinv-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px;
+    width: 100%;
+  }
+
+  main.vz-main .pinv-actions button {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 140px;
+    padding: 0 12px;
+    font-size: var(--vz-text-label);
+    justify-content: center;
+  }
+
+  main.vz-main .pinv-actions button:last-child:nth-child(odd) {
+    flex-basis: 100%;
+  }
+}
+
+/* Fix PharmacyOrderDetailV2 horizontal timeline clipping on 390px -> crisp left-aligned vertical stepper */
+@media (max-width: 639px) {
+  main.vz-main .ph2-timeline-card {
+    overflow-x: visible;
+    padding: 16px;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+    padding-bottom: 0;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline li {
+    display: grid !important;
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: start !important;
+    text-align: left !important;
+    padding: 0 0 18px 0 !important;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline li:last-child {
+    padding-bottom: 0 !important;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline li::before {
+    top: 28px;
+    bottom: 0;
+    left: 13px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline-dot {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline b {
+    grid-column: 2;
+    font-size: var(--vz-text-label) !important;
+    line-height: 1.35;
+    padding-top: 3px;
+  }
+
+  main.vz-main .ph2-timeline-card .ph2-timeline time {
+    grid-column: 2;
+    font-size: var(--vz-text-small) !important;
+    color: var(--vz-ink-muted);
+  }
+}
+
+@media (max-width: 1023px) {
+  main.vz-main .pj-basket-bar {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    border-radius: var(--vz-radius-card);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. MEDICAL RECORDS (List, Tabs, Filters, Prescription Detail, Lab Report)
+   -------------------------------------------------------------------------- */
+main.vz-main .mr-page {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+main.vz-main .mr-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  gap: 6px;
+  padding: 0 16px 4px 0;
+}
+
+main.vz-main .mr-tabs button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: var(--vz-text-label) !important;
+  padding: 10px 14px;
+  border-radius: var(--vz-radius-control) var(--vz-radius-control) 0 0;
+}
+
+main.vz-main .mr-tabs [aria-selected="true"] {
+  color: var(--vz-cta);
+  border-color: var(--vz-cta);
+  background: var(--vz-cta-soft);
+}
+
+main.vz-main .mr-page :is(.booking-button, .mr-actions .booking-button, .mr-test-row .booking-button, .mr-family > button, .mr-summary > a, .mr-summary > button) {
+  min-height: 44px;
+  font-size: var(--vz-text-label) !important;
+  border-radius: var(--vz-radius-control);
+}
+
+main.vz-main :is(.mr-record, .mr-sheet) {
+  border-radius: var(--vz-radius-card);
+  border-color: var(--vz-border);
+}
+
+main.vz-main .mr-page :is(small, .mr-chip, .mr-breadcrumb, .mr-breadcrumb *, label, .mr-record-info p, .mr-record-aside > p, .mr-flag, .mr-report p, .mr-report-times, .mr-vitals, .mr-drop, .mr-existing-share, .mr-summary small, .mr-family small) {
+  font-size: var(--vz-text-small) !important;
+}
+
+main.vz-main .mr-page :is(p, .mr-record-info h3, .mr-test-row) {
+  font-size: var(--vz-text-body);
+}
+
+@media (max-width: 1024px) {
+  main.vz-main .mr-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  main.vz-main .mr-search {
+    grid-column: 1 / -1;
+  }
+
+  main.vz-main .mr-filters :is(input, select) {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+}
+
+/* Stack Prescription Medicines table cleanly on phone 390px (readable >=14px dose/frequency) */
+@media (max-width: 600px) {
+  main.vz-main .mr-page .booking-button {
+    font-size: var(--vz-text-label) !important;
+    padding: 8px 12px;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap {
+    overflow-x: visible;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results),
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody,
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tr,
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) td {
+    display: block;
+    width: 100%;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) thead {
+    display: none;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody tr {
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-control);
+    background: var(--vz-surface);
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px 12px;
+    padding: 4px 0;
+    border: 0;
+    font-size: 0.9375rem !important;
+    line-height: 1.45;
+    text-align: right;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody td::before {
+    content: attr(data-label);
+    color: var(--vz-ink-muted);
+    font-size: var(--vz-text-label);
+    font-weight: 600;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody td:first-child {
+    display: block;
+    text-align: left;
+    font-size: 1rem !important;
+    font-weight: 700;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--vz-border-soft);
+  }
+
+  main.vz-main .mr-sheet .mr-table-wrap table:not(.mr-results) tbody td:first-child::before {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. VIDEO CONSULTATION (Waiting Room & In-Call Stage)
+   -------------------------------------------------------------------------- */
+main.vz-main .video-consult-page {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+main.vz-main .video-wr-title-area h1 {
+  font-size: var(--vz-text-title);
+  font-weight: 600;
+  color: var(--vz-ink);
+}
+
+main.vz-main .video-wr-title-area p {
+  font-size: var(--vz-text-body);
+  color: var(--vz-ink-muted);
+  line-height: 1.5;
+}
+
+main.vz-main :is(.video-card, .video-starts-in-card, .video-stage-container, .video-sidebar-panel) {
+  border-radius: var(--vz-radius-card);
+}
+
+/* Soft live pulse only for open video room / live doctor ready badge */
+main.vz-main .video-starts-in-card.is-live {
+  border-color: var(--vz-brand);
+  background: var(--vz-brand-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main.vz-main .video-starts-in-card.is-live .video-starts-in-icon {
+    animation: vz-live-pulse 2.2s ease-in-out infinite;
+  }
+}
+
+/* Prevent word-by-word vertical stacking of "Can you hear the sound?" on 390px */
+main.vz-main .video-check-row {
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 14px;
+}
+
+main.vz-main .video-check-info {
+  flex: 1 1 150px;
+  min-width: 150px;
+}
+
+main.vz-main .video-check-info .name {
+  font-size: var(--vz-text-body) !important;
+  font-weight: 600;
+}
+
+main.vz-main .video-check-info .status-text {
+  font-size: var(--vz-text-label) !important;
+  line-height: 1.4;
+}
+
+main.vz-main .video-btn-test-speaker {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: var(--vz-text-label) !important;
+  border-radius: var(--vz-radius-control);
+}
+
+main.vz-main .video-join-cta-btn {
+  min-height: 48px;
+  border-radius: var(--vz-radius-control);
+  background: var(--vz-cta);
+  box-shadow: var(--vz-shadow-sm);
+  font-size: var(--vz-text-body);
+  font-weight: 600;
+}
+
+main.vz-main .video-join-cta-btn:hover:not(:disabled) {
+  background: var(--vz-cta-hover);
+}
+
+main.vz-main :is(.video-btn-outline, .video-sidebar-tab) {
+  min-height: 44px;
+  font-size: var(--vz-text-label);
+}
+
+main.vz-main .video-consult-page :is(
+  .video-starts-in-text .label,
+  .video-starts-in-text .scheduled-time,
+  .video-detail-item .label,
+  .video-camera-status-pill,
+  .video-reports-subtitle,
+  .video-callout-share-report .desc,
+  .video-emergency-text .desc,
+  .video-doctor-meta .quals,
+  .video-pip-label,
+  .video-reports-card p
+) {
+  font-size: var(--vz-text-small) !important;
+}
+
+/* Mobile & tablet In-Call stage + bottom bar layout */
+@media (max-width: 992px) {
+  main.vz-main .video-stage-container {
+    min-height: min(56dvh, 460px);
+  }
+}
+
+@media (max-width: 600px) {
+  main.vz-main .video-consult-page {
+    padding: 12px 12px 32px;
+  }
+
+  main.vz-main .video-card {
+    padding: 16px;
+  }
+
+  main.vz-main .video-overlay-top {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  main.vz-main .video-pip-preview {
+    width: 108px;
+    bottom: 84px;
+    right: 10px;
+  }
+
+  main.vz-main .video-bottom-controls-bar {
+    max-width: calc(100% - 20px);
+    padding: 6px 10px;
+    gap: 6px;
+    bottom: 12px;
+  }
+
+  main.vz-main .video-ctrl-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: var(--vz-text-small);
+  }
+
+  main.vz-main .video-ctrl-btn.end {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
+
+/* Bookings overview micro-label floor (<12px links) */
+main.vz-main .booking-reference-page :is(small, .bko-chip, .bko-quick-link span) {
+  font-size: var(--vz-text-small);
+}

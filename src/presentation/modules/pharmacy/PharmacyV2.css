@@ -520,6 +520,20 @@
   .ph2-near-row .ph2-btn { grid-column: 4; }
   .ph2-order-pharmacy small { display: none; }
 }
+/* The orders table needs ~1000px of content width; below a 1180px viewport (sidebar included) it becomes stacked cards. */
+@media (max-width: 1180px) {
+  .ph2-orders-table thead { display: none; }
+  .ph2-orders-table, .ph2-orders-table tbody, .ph2-orders-table tr, .ph2-orders-table td { display: block; width: 100%; }
+  .ph2-orders-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 13px 14px; }
+  .ph2-orders-table td { padding: 0; }
+  .ph2-orders-table td:nth-child(1) { grid-column: 1; }
+  .ph2-orders-table td:nth-child(2) { grid-column: 1; color: #64748b; }
+  .ph2-orders-table td:nth-child(3) { grid-column: 1; }
+  .ph2-orders-table td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+  .ph2-orders-table td:nth-child(5), .ph2-orders-table td:nth-child(6) { grid-column: 1; }
+  .ph2-orders-table td:nth-child(7) { grid-column: 1; }
+  .ph2-orders-table td:nth-child(8) { grid-column: 2; grid-row: 4 / span 3; align-self: end; justify-self: end; }
+}
 @media (max-width: 900px) {
   .ph2-landing-grid, .ph2-cart-grid, .ph2-detail-grid, .ph2-med-top { grid-template-columns: 1fr; }
   .ph2-cart-mini, .ph2-summary, .ph2-detail-side { position: static; }
@@ -534,17 +548,6 @@
   .ph2-partner-block { border-left: 0; padding-left: 0; grid-column: span 1; }
   .ph2-partner-block:nth-of-type(2) { grid-column: 2 / 4; }
   .ph2-partner-block:nth-of-type(3) { grid-column: 2 / 4; }
-  .ph2-orders-table thead { display: none; }
-  .ph2-orders-table, .ph2-orders-table tbody, .ph2-orders-table tr, .ph2-orders-table td { display: block; width: 100%; }
-  .ph2-orders-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 13px 14px; }
-  .ph2-orders-table td { padding: 0; }
-  .ph2-orders-table td:nth-child(1) { grid-column: 1; }
-  .ph2-orders-table td:nth-child(2) { grid-column: 1; color: #64748b; }
-  .ph2-orders-table td:nth-child(3) { grid-column: 1; }
-  .ph2-orders-table td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
-  .ph2-orders-table td:nth-child(5), .ph2-orders-table td:nth-child(6) { grid-column: 1; }
-  .ph2-orders-table td:nth-child(7) { grid-column: 1; }
-  .ph2-orders-table td:nth-child(8) { grid-column: 2; grid-row: 4 / span 3; align-self: end; justify-self: end; }
   .ph2-request-row { grid-template-columns: 38px minmax(0, 1fr) auto; }
   .ph2-request-row > div:nth-child(3), .ph2-request-row > div:nth-child(4) { grid-column: 2; }
   .ph2-request-row > div:last-child { grid-column: 2 / 4; justify-content: flex-start; }
@@ -585,9 +588,11 @@
   .ph2-partner { grid-template-columns: 48px minmax(0, 1fr); }
   .ph2-partner-block { grid-column: 1 / -1 !important; }
   .ph2-partner-block:nth-of-type(2), .ph2-partner-block:nth-of-type(3) { grid-column: 1 / -1 !important; }
-  .ph2-timeline { grid-template-columns: repeat(5, minmax(64px, 1fr)); overflow-x: auto; padding-bottom: 4px; }
-  .ph2-timeline b { font-size: 10px; }
-  .ph2-timeline time { font-size: 9px; }
+  /* Each step keeps >=88px (set inline from the step count); the card scrolls sideways instead of squeezing labels. */
+  .ph2-timeline { padding-bottom: 4px; }
+  .ph2-timeline li { padding: 0 4px; }
+  .ph2-timeline b { font-size: 11px; }
+  .ph2-timeline time { font-size: 10.5px; }
   .ph2-detail-head h1 { font-size: 23px; }
   .ph2-orders-head h1 { font-size: 26px; }
   .ph2-orders-search { min-width: 0; width: 100%; }
@@ -606,7 +611,6 @@
   .ph2-orders-foot { align-items: stretch; }
   .ph2-help { min-width: 0; }
   .ph2-orders-foot > .ph2-btn { width: 100%; }
-  .ph2-timeline { min-width: 580px; }
   .ph2-partner-avatar { width: 48px; height: 48px; }
 }
 
@@ -772,3 +776,9 @@
 .ph2-request-only .ph2-link { justify-self: start; }
 .ph3-one-pharmacy { grid-template-columns: minmax(0, 1fr); }
 .ph2-policy { margin-top: 12px; }
+
+/* Wallet W3c: pay dialog bill summary */
+.ph2-pay-sum { margin: 0 0 12px; display: grid; gap: 6px; }
+.ph2-pay-sum div { display: flex; justify-content: space-between; gap: 12px; }
+.ph2-pay-sum dt, .ph2-pay-sum dd { margin: 0; font-size: 14px; }
+.ph2-pay-sum div:last-child { border-top: 1px solid var(--ph-line, #e5e7eb); padding-top: 6px; }

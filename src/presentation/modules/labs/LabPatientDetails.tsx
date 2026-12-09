@@ -1,3 +1,4 @@
+import { formatDoctorName } from '../../../utils/doctorLabel';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import { useEffect, useState } from 'react';
 import {
@@ -31,6 +32,7 @@ export default function LabPatientDetails({
   error,
   onRetry,
   onContinue,
+  onBack,
 }: {
   family: PatientFamilyMember[];
   patient: ReviewPatient | null;
@@ -44,6 +46,7 @@ export default function LabPatientDetails({
   error: string | null;
   onRetry: () => void;
   onContinue: () => void;
+  onBack?: () => void;
 }) {
   const [prescriptions, setPrescriptions] = useState<PatientPrescription[]>([]);
   const [rxError, setRxError] = useState('');
@@ -97,7 +100,7 @@ export default function LabPatientDetails({
   ];
 
   return (
-    <section className="w-full max-w-4xl space-y-5" aria-label="Patient details">
+    <section className="w-full space-y-5" aria-label="Patient details">
       {/* 1. Main Card: Who is this test for? */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xs space-y-6">
         <div>
@@ -234,7 +237,7 @@ export default function LabPatientDetails({
             <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900 flex items-center gap-2">
               <FileText className="w-4 h-4 text-teal-700 shrink-0" />
               <span>
-                Prescription from <strong>{rx.doctor_name}</strong>
+                Prescription from <strong>{formatDoctorName(rx.doctor_name)}</strong>
                 {rx.patient_name ? ` for ${rx.patient_name}` : ''}
               </span>
             </div>
@@ -257,9 +260,11 @@ export default function LabPatientDetails({
 
         {/* 4. Action Footer */}
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-slate-500">
             Step 4 of 5 · Next: Review order summary & payment
           </span>
+          <div className="flex flex-col-reverse sm:flex-row gap-2">
+          {onBack && <button type="button" onClick={onBack} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700">Back to schedule</button>}
           <button
             type="button"
             className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow-sm hover:shadow transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -269,6 +274,7 @@ export default function LabPatientDetails({
             <span>Continue to review & pay</span>
             <ChevronRight className="w-4 h-4" />
           </button>
+          </div>
         </div>
       </div>
     </section>

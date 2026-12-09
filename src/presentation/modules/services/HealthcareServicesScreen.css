@@ -34,17 +34,18 @@
 }
 
 .explore-heading h1 {
-  font-size: 30px;
-  line-height: 1.2;
-  margin: 0 0 7px;
-  font-weight: 800;
-  letter-spacing: -0.6px;
+  font-size: var(--vz-text-title, 1.5rem);
+  line-height: 1.25;
+  margin: 0 0 8px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .explore-heading > p {
-  font-size: 14px;
-  color: #506b92;
+  font-size: var(--vz-text-body, 0.9375rem);
+  color: var(--vz-ink-muted, #475569);
   margin: 0;
+  line-height: 1.55;
 }
 
 .explore-trust {
@@ -107,26 +108,29 @@
 }
 
 .explore-primary {
-  background: var(--nav-active-bg, #c44c0c);
+  background: var(--vz-cta, #b45f28);
   color: white;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: var(--vz-target, 44px);
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 9px 14px;
+  border-radius: var(--vz-radius-control, 10px);
+  padding: 10px 16px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.3;
   text-decoration: none;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter 0.15s ease, transform 0.15s ease;
+  transition: background-color var(--vz-dur-fast, 120ms) var(--vz-ease-out), transform var(--vz-dur-fast, 120ms) var(--vz-ease-out);
 }
 
-.explore-primary:hover {
-  filter: brightness(0.94);
-  transform: translateY(-1px);
+.explore-primary:hover:not(:disabled) {
+  background: var(--vz-cta-hover, #93491d);
+}
+.explore-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .explore-primary:disabled {
@@ -175,8 +179,9 @@
   border-radius: 12px;
   transition: transform 0.18s ease;
   flex: 1 1 0;
-  min-width: 76px;
-  max-width: 110px;
+  min-width: 92px;
+  max-width: 120px;
+  min-height: 44px;
   text-align: center;
 }
 
@@ -226,7 +231,9 @@
   color: #334155;
   line-height: 1.25;
   text-align: center;
-  word-break: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   transition: color 0.15s ease;
 }
 
@@ -558,14 +565,14 @@
 }
 
 .explore-sort-wrapper .themed-select {
-  width: 145px;
-  min-height: 38px;
-  padding: 8px 10px;
-  font-size: 12px;
+  width: 150px;
+  min-height: var(--vz-target, 44px);
+  padding: 8px 12px;
+  font-size: 13px;
   font-weight: 600;
   background: white;
-  border: 1px solid #dce7f7;
-  border-radius: 8px;
+  border: 1px solid var(--vz-border-strong, #cbd5e1);
+  border-radius: var(--vz-radius-control, 10px);
 }
 
 .explore-view {
@@ -574,11 +581,13 @@
 }
 
 .explore-view button {
-  border: 1px solid #dce7f7;
+  min-width: var(--vz-target, 44px);
+  min-height: var(--vz-target, 44px);
+  border: 1px solid var(--vz-border-strong, #cbd5e1);
   background: white;
-  border-radius: 8px;
+  border-radius: var(--vz-radius-control, 10px);
   padding: 8px 10px;
-  color: #456baf;
+  color: #334155;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -586,8 +595,8 @@
 }
 
 .explore-view button[aria-pressed=true] {
-  background: var(--nav-active-bg, #c44c0c);
-  border-color: var(--nav-active-bg, #c44c0c);
+  background: var(--vz-cta, #b45f28);
+  border-color: var(--vz-cta, #b45f28);
   color: white;
 }
 
@@ -618,11 +627,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid #dce6f4;
+  min-height: var(--vz-target, 44px);
+  border: 1px solid var(--vz-border-strong, #cbd5e1);
   background: white;
-  border-radius: 20px;
-  padding: 6px 13px;
-  font-size: 12px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #27446b;
   cursor: pointer;
@@ -903,17 +913,17 @@
 }
 
 .explore-review-count {
-  color: #6b7280;
+  color: #475569;
   font-weight: 400;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .explore-metric-location {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #6b7280;
-  font-size: 11.5px;
+  color: #475569;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -923,7 +933,7 @@
 .explore-metric-location svg {
   width: 12px;
   height: 12px;
-  color: #9ca3af;
+  color: #64748b;
   flex-shrink: 0;
 }
 
@@ -931,7 +941,7 @@
 .explore-service-chips {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
@@ -940,9 +950,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 3px 7px;
+  padding: 3px 8px;
   border-radius: 6px;
   line-height: 1.3;
 }
@@ -1001,10 +1011,10 @@
 }
 
 .explore-price-description {
-  font-size: 10.5px;
-  color: #6b7280;
+  font-size: 12px;
+  color: #475569;
   display: block;
-  margin-top: 1px;
+  margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1015,39 +1025,42 @@
 }
 
 .explore-cta-btn {
-  background: var(--nav-active-bg, #c44c0c);
+  background: var(--vz-cta, #b45f28);
   color: #ffffff;
-  font-size: 12px;
-  font-weight: 650;
-  padding: 7px 12px;
-  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: var(--vz-target, 44px);
+  padding: 8px 14px;
+  border-radius: var(--vz-radius-control, 10px);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: background-color 120ms ease, transform 120ms ease;
   white-space: nowrap;
 }
 
 .explore-cta-btn:hover {
-  filter: brightness(0.92);
-  transform: translateY(-1px);
+  background: var(--vz-cta-hover, #93491d);
+}
+.explore-cta-btn:active {
+  transform: scale(0.98);
 }
 
 .explore-cta-btn svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 /* Availability / Next Slot Footer */
 .explore-availability-row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #4b5563;
-  margin-top: 7px;
-  padding-top: 7px;
+  gap: 6px;
+  font-size: 12px;
+  color: #475569;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px dashed #e2e8f0;
 }
 
@@ -1165,14 +1178,15 @@
     display: none;
   }
   .explore-mobile-filters {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    border: 1px solid #dce6f4;
+    min-height: var(--vz-target, 44px);
+    border: 1px solid var(--vz-border-strong, #cbd5e1);
     background: white;
-    color: #2b4870;
-    border-radius: 8px;
-    padding: 8px 12px;
+    color: #0f172a;
+    border-radius: var(--vz-radius-control, 10px);
+    padding: 8px 14px;
     font: inherit;
     font-size: 13px;
     cursor: pointer;
@@ -1190,8 +1204,8 @@
     padding-bottom: 6px;
   }
   .explore-category-pill {
-    flex: 0 0 72px;
-    min-width: 72px;
+    flex: 0 0 92px;
+    min-width: 92px;
   }
   .explore-provider-grid:not(.explore-list-view) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

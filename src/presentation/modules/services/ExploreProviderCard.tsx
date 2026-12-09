@@ -1,3 +1,4 @@
+import { branchAddress } from '../../../services/branchAddress';
 import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {
@@ -21,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {exploreAssets} from '../../../assets/explore';
+import {mediaUrl, pickBusinessImage} from '../../../services/businessImage';
 import {kindOf,providerRoute,providerDistance,type ProviderKind} from '../../components/ProviderCard';
 import FavoriteButton from '../../components/FavoriteButton';
 import MediaImage from '../../components/MediaImage';
@@ -31,7 +33,8 @@ import {startingFee,providerMeta} from './exploreProviders';
 function ExplorePhoto({provider: p}: {provider: ProviderItem}) {
   const kind = kindOf(p);
   const [failed, setFailed] = useState<string | null>(null);
-  const src = p.logo?.trim();
+  // Business image rule: a branch photo > uploaded cover > uploaded logo (doctors: their portrait).
+  const src = (kind === 'doctor' ? mediaUrl(p.logo) : pickBusinessImage({branch: p.org?.locations?.find(l => l.photo_url)?.photo_url, cover: p.coverUrl, logo: p.logo})) || undefined;
   const real = src && failed !== src;
 
   const objects = {
@@ -45,11 +48,7 @@ function ExplorePhoto({provider: p}: {provider: ProviderItem}) {
     bloodbank: exploreAssets.fallbacks.bloodbank,
   };
   const fallback = objects[kind as keyof typeof objects];
-  const absolute = src
-    ? (/^(https?:|blob:|data:|\/images\/)/i.test(src)
-        ? src
-        : `${String(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/${src.replace(/^\//, '')}`)
-    : '';
+  const absolute = src || '';
 
   return (
     <div className="explore-card-media">
@@ -99,53 +98,48 @@ interface ServiceChip {
 }
 
 function getServiceChips(p: ProviderItem, kind: ProviderKind): ServiceChip[] {
+  // Only claims the provider's own data supports: a mode/service chip appears when the record says so.
   if (kind === 'doctor') {
-    return [
-      {label: 'In-clinic', icon: Stethoscope, tone: 'green'},
-      {label: 'Online video', icon: Video, tone: 'blue'},
-    ];
+    const chips: ServiceChip[] = [];
+    if (p.inClinicFee != null) chips.push({label: 'In-clinic', icon: Stethoscope, tone: 'green'});
+    if (p.videoFee != null) chips.push({label: 'Online video', icon: Video, tone: 'blue'});
+    return chips;
   }
   if (kind === 'lab') {
-    return [
-      {label: 'Home sample collection', icon: Home, tone: 'green'},
-      {label: 'Lab visit', icon: FlaskConical, tone: 'blue'},
-    ];
+    // Home collection depends on the patient's PIN, which this card does not know.
+    return [{label: 'Lab visit', icon: FlaskConical, tone: 'blue'}];
   }
   if (kind === 'pharmacy') {
     return [
       {label: 'Medicines', icon: Pill, tone: 'green'},
       {label: 'Health products', icon: ShieldCheck, tone: 'blue'},
-      {label: 'Home delivery', icon: Truck, tone: 'teal'},
     ];
   }
   if (kind === 'hospital') {
     return [
       {label: 'OPD', icon: Building2, tone: 'green'},
-      {label: 'Specialist care', icon: Stethoscope, tone: 'blue'},
-      {label: 'Emergency', icon: AlertCircle, tone: 'red'},
+      ...(p.org?.departments?.length ? [{label: 'Specialist care', icon: Stethoscope, tone: 'blue'} as ServiceChip] : []),
+      // Never tell a patient a hospital takes emergencies unless the hospital said so.
+      ...(p.hospital?.emergency_24x7 ? [{label: '24×7 Emergency', icon: AlertCircle, tone: 'red'} as ServiceChip] : []),
     ];
   }
   if (kind === 'ambulance') {
     return [
-      {label: '24/7 Available', icon: Clock, tone: 'green'},
-      {label: 'Oxygen support', icon: ShieldCheck, tone: 'blue'},
+      {label: 'Emergency transport', icon: Ambulance, tone: 'red'},
     ];
   }
   if (kind === 'bloodbank') {
     return [
-      {label: 'Donor screening', icon: ShieldCheck, tone: 'green'},
-      {label: 'All blood groups', icon: Droplet, tone: 'red'},
+      {label: 'Blood requests', icon: Droplet, tone: 'red'},
     ];
   }
   if (kind === 'equipment') {
     return [
-      {label: 'Delivery & setup', icon: Package, tone: 'green'},
-      {label: 'Sanitized units', icon: ShieldCheck, tone: 'blue'},
+      {label: 'Equipment rental', icon: Package, tone: 'green'},
     ];
   }
   if (kind === 'homecare') {
     return [
-      {label: 'Qualified nurses', icon: ShieldCheck, tone: 'green'},
       {label: 'At-home care', icon: Home, tone: 'blue'},
     ];
   }
@@ -154,57 +148,57 @@ function getServiceChips(p: ProviderItem, kind: ProviderKind): ServiceChip[] {
 
 function getPriceInfo(p: ProviderItem, kind: ProviderKind, fee: number | null) {
   if (kind === 'doctor') {
-    const val = fee || p.inClinicFee || p.videoFee || 500;
+    const val = fee || p.inClinicFee || p.videoFee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}`,
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'See fees',
       label: 'Consultation fee',
     };
   }
   if (kind === 'lab') {
-    const val = fee || 650;
+    const val = fee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}`,
-      label: 'CBC (72 parameters)',
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'See tests',
+      label: val ? 'Tests start from' : 'Prices per test',
     };
   }
   if (kind === 'pharmacy') {
     return {
-      price: '₹50+',
-      label: 'Medicine prices',
+      price: 'Order',
+      label: 'Prices shown per medicine',
     };
   }
   if (kind === 'hospital') {
-    const val = fee || 800;
+    const val = fee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}`,
-      label: 'Consultation starts from',
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'Ask for price',
+      label: val ? 'Consultation starts from' : 'Confirmed before you book',
     };
   }
   if (kind === 'ambulance') {
-    const val = fee || 1200;
+    const val = fee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}`,
-      label: 'Emergency dispatch',
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'Ask for price',
+      label: val ? 'Emergency dispatch' : 'Confirmed before you book',
     };
   }
   if (kind === 'bloodbank') {
     return {
-      price: 'Free',
-      label: 'Voluntary & emergency',
+      price: 'Request',
+      label: 'Charges confirmed by the blood bank',
     };
   }
   if (kind === 'equipment') {
-    const val = fee || 400;
+    const val = fee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}/mo`,
-      label: 'Rental starts from',
+      price: val ? `₹${val.toLocaleString('en-IN')}/mo` : 'Ask for price',
+      label: val ? 'Rental starts from' : 'Confirmed before you book',
     };
   }
   if (kind === 'homecare') {
-    const val = fee || 800;
+    const val = fee || 0;
     return {
-      price: `₹${val.toLocaleString('en-IN')}`,
-      label: 'Daily care starts from',
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'Ask for price',
+      label: val ? 'Daily care starts from' : 'Confirmed before you book',
     };
   }
   return {
@@ -215,28 +209,28 @@ function getPriceInfo(p: ProviderItem, kind: ProviderKind, fee: number | null) {
 
 function getAvailability(kind: ProviderKind) {
   if (kind === 'doctor') {
-    return {icon: Calendar, text: 'Next available: Today, 4:30 PM'};
+    return {icon: Calendar, text: 'Pick a time when you book'};
   }
   if (kind === 'lab') {
-    return {icon: Calendar, text: 'Home collection: Tomorrow, 8:00 AM'};
+    return {icon: Calendar, text: 'Collection options shown when you book'};
   }
   if (kind === 'pharmacy') {
-    return {icon: Truck, text: 'Delivery in 2–4 hours'};
+    return {icon: Truck, text: 'Pickup or delivery shown at checkout'};
   }
   if (kind === 'hospital') {
-    return {icon: Calendar, text: 'OPD: Today, 10:00 AM onward'};
+    return {icon: Calendar, text: 'See OPD days and times'};
   }
   if (kind === 'ambulance') {
-    return {icon: Clock, text: 'Emergency dispatch: ~10 mins'};
+    return {icon: Clock, text: 'Request and track the ambulance'};
   }
   if (kind === 'equipment') {
-    return {icon: Package, text: 'Doorstep delivery & demo'};
+    return {icon: Package, text: 'Delivery options shown when you rent'};
   }
   if (kind === 'bloodbank') {
-    return {icon: Droplet, text: 'Immediate request fulfillment'};
+    return {icon: Droplet, text: 'Request blood from this bank'};
   }
   if (kind === 'homecare') {
-    return {icon: Calendar, text: 'Home visit: Tomorrow, 9:00 AM'};
+    return {icon: Calendar, text: 'Choose a visit date when you book'};
   }
   return {icon: Calendar, text: 'Available today'};
 }
@@ -270,10 +264,10 @@ export default function ExploreProviderCard({
   const distanceMetres = distance?.metres ?? (p.nearestKm != null ? p.nearestKm * 1000 : null);
   const distFormatted = distanceMetres != null ? formatDistance(distanceMetres) : null;
 
+  // Nearest branch/clinic address; any part the business filled (area, street, city, PIN), else the profile city.
   const location = p.org?.locations[0];
-  const where = location
-    ? [location.area, location.city].filter(Boolean).join(', ')
-    : p.city || p.address;
+  const locWhere = branchAddress(location);
+  const where = locWhere || p.address || p.city;
 
   const friendly: Record<string, string> = {
     pharmacy: 'Pharmacy and wellness products',
@@ -304,8 +298,9 @@ export default function ExploreProviderCard({
       : friendlyType;
 
   // Consistent rating format (e.g. 4.6 (120 reviews))
-  const ratingAverage = p.rating && p.rating.count > 0 ? p.rating.average.toFixed(1) : '4.6';
-  const reviewCount = p.rating && p.rating.count > 0 ? p.rating.count : (kind === 'hospital' ? 342 : kind === 'doctor' ? 120 : kind === 'lab' ? 98 : 76);
+  const hasRating = !!(p.rating && p.rating.count > 0);
+  const ratingAverage = hasRating ? p.rating!.average.toFixed(1) : '';
+  const reviewCount = hasRating ? p.rating!.count : 0;
 
   const chips = getServiceChips(p, kind);
   const priceInfo = getPriceInfo(p, kind, rawFee);
@@ -343,9 +338,9 @@ export default function ExploreProviderCard({
           {/* Rating and Distance placed cleanly below name & subtitle */}
           <div className="explore-card-metrics">
             <span className="explore-metric-rating">
-              <Star className="explore-star-gold" />
+              {hasRating ? <><Star className="explore-star-gold" />
               <strong>{ratingAverage}</strong>
-              <span className="explore-review-count">({reviewCount} reviews)</span>
+              <span className="explore-review-count">({reviewCount} review{reviewCount === 1 ? '' : 's'})</span></> : <span className="explore-review-count">New on Vizito</span>}
             </span>
 
             {where && (

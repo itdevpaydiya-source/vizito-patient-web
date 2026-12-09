@@ -32,6 +32,7 @@ import {
   validHomePin,
 } from './labScheduleDetails';
 import './LabSchedule.css';
+import {mediaUrl, pickBusinessImage} from '../../../services/businessImage';
 
 type Props = {
   collectionOnly?: boolean;
@@ -99,6 +100,8 @@ export default function LabSchedule(p: Props) {
     ? 'Retry availability before continuing.'
     : mode === 'HOME' && !validHomePin(p.pincode)
     ? 'Enter a 6-digit PIN to check home collection.'
+    : mode === 'HOME' && !homeCovers(lab, p.pincode)
+    ? 'This lab does not collect at this PIN. Choose a centre visit or another lab.'
     : !availability?.bookable
     ? 'Choose a supported collection option.'
     : !time
@@ -131,7 +134,7 @@ export default function LabSchedule(p: Props) {
     </button>
   );
 
-  const heroLogo = lab.logo_url || lab.cover_url || lab.gallery?.[0]?.url;
+  const heroLogo = mediaUrl(lab.logo_url) || pickBusinessImage({cover: lab.cover_url || lab.gallery?.[0]?.url});
 
   return (
     <section className={`w-full grid lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start ${p.collectionOnly ? 'lj-collection-step' : ''}`} aria-label="Centre and time">
@@ -142,7 +145,7 @@ export default function LabSchedule(p: Props) {
           <div className="flex items-center gap-3.5">
             <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
               {heroLogo ? (
-                <img src={heroLogo} alt="" className="w-full h-full object-contain p-1" />
+                <img src={heroLogo} alt="" onError={(e)=>{e.currentTarget.style.display='none'}} className="w-full h-full object-contain p-1" />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-teal-50 to-blue-50 flex items-center justify-center text-teal-600">
                   <FlaskConical className="w-6 h-6" />
@@ -237,7 +240,7 @@ export default function LabSchedule(p: Props) {
               </button>
 
               {/* Home Collection Tab */}
-              {homeCovers(lab, p.pincode) && (
+              {!!lab.settings?.home?.enabled && (
                 <button
                   type="button"
                   role="tab"
@@ -436,11 +439,26 @@ export default function LabSchedule(p: Props) {
 
               <LabTimeSlotOptions slots={day?.slots || []} time={time} onTime={p.onTime} />
 
-              {day && !day.slots.some((s) => s.available) && (
-                <p className="text-xs font-semibold text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200">
-                  No available times on this day. Please choose another date.
-                </p>
-              )}
+              {day && !day.slots.some((s) => s.available) && (() => {
+                const nextOpen = days.find((d) => d.date !== date && dayAvailable(d));
+                return (
+                  <div className="text-xs font-semibold text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <span>No available slots on {appointmentLabel(day.date)}.</span>
+                    <div className="flex flex-wrap gap-2">
+                      {nextOpen && (
+                        <button type="button" onClick={() => p.onDate(nextOpen.date)} className="rounded-lg bg-teal-700 text-white px-3 py-1.5 text-[11px] font-bold hover:bg-teal-800 cursor-pointer">
+                          Jump to {appointmentLabel(nextOpen.date)}
+                        </button>
+                      )}
+                      {mode === "HOME" && (
+                        <button type="button" onClick={() => p.onMode("LAB_VISIT")} className="rounded-lg border border-slate-300 bg-white text-slate-800 px-3 py-1.5 text-[11px] font-bold hover:bg-slate-50 cursor-pointer">
+                          Switch to centre visit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

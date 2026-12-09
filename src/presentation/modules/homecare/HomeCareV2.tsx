@@ -6,6 +6,8 @@ import {
   Stethoscope, Syringe, Trash2, Upload, User, UserCheck, Wallet, X, Building2,
 } from 'lucide-react';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
+import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
   type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
@@ -13,7 +15,7 @@ import {
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
 import { getFamilyMembersApi, getMyUserId, type PatientFamilyMember } from '../../../services/familyHelper';
 import { useFamilyBookingSelection } from '../family/BookingForChip';
-import { useSearchArea } from '../../../services/location';
+import { useSearchArea, addressAt, locateOnce, locationWasDenied, type LatLng } from '../../../services/location';
 import { labError, myHomeVisitsApi, type MyHomeVisit } from '../../../services/labHelper';
 import { homeVisitView } from '../consultations/homeVisitStatus';
 import { PAYMENTS_SIMULATED, refundText, TestPaymentNote } from '../../../config/payments';
@@ -36,6 +38,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '..
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../components/ui/tabs';
 import { Sheet, SheetContent } from '../../../components/ui/sheet';
 import { providerLabel } from './homeCareProviderLabel';
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 
 const TABS = ['nursing', 'physio', 'caregiver'] as const;
 export type Tab = typeof TABS[number];
@@ -138,23 +141,51 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
     else setAreaPincode('');
   }, [area?.pincode]);
 
+  // Care address autofill (Ravi R3), first that gives a full address: the top-bar location, else the
+  // device GPS, else the default saved address, else the patient types it. Never overwrites a typed address.
+  const [addressSource, setAddressSource] = useState<'location' | 'saved' | null>(null);
   useEffect(() => {
-    getAddressesApi().then(list => {
+    let off = false;
+    // Street + area + city + PIN from the map point; the top-bar label/city/PIN fill what the lookup misses.
+    const fromPoint = async (p: LatLng, fallback?: { label?: string; city?: string; pincode?: string }) => {
+      const r = await addressAt(p).catch(() => null);
+      const out = {
+        line1: r?.line1 || '', area: r?.area || (fallback?.label && fallback.label !== 'Your current location' ? fallback.label.split(',')[0].trim() : ''),
+        city: r?.city || fallback?.city || '', pincode: PIN_RE.test(r?.pincode || '') ? r!.pincode : fallback?.pincode || '',
+      };
+      return out.city && PIN_RE.test(out.pincode) ? { r: out, p } : null;
+    };
+    void (async () => {
+      const list = await getAddressesApi().catch(() => [] as PatientAddress[]);
+      if (off) return;
       setSavedAddresses(list);
       const d = list.find(a => a.isDefault && PIN_RE.test(a.pincode || '')) || list.find(a => PIN_RE.test(a.pincode || ''));
-      if (d?.pincode) {
-        setSavedPin(d.pincode);
+      if (d?.pincode) setSavedPin(d.pincode);
+      let hit = area ? await fromPoint({ lat: area.lat, lng: area.lng }, area) : null;
+      if (!hit && !area && !locationWasDenied()) hit = await locateOnce().then(g => fromPoint({ lat: g.lat, lng: g.lng })).catch(() => null);
+      if (off) return;
+      if (hit) {
+        const { r, p } = hit;
+        setDraft(cur => cur.address.line ? cur : { ...cur, address: { line: r.line1, area: r.area, city: r.city, pincode: r.pincode, landmark: '' }, homePin: p, addressOpen: !r.line1 });
+        setAddressSource('location');
+      } else if (d) {
         setDraft(cur => cur.address.line ? cur : {
           ...cur,
-          address: {
-            line: d.addressLine1 || '', area: d.addressLine2 || '', city: d.city || '', pincode: d.pincode || '', landmark: d.landmark || '',
-          },
+          address: { line: d.addressLine1 || '', area: d.addressLine2 || '', city: d.city || '', pincode: d.pincode || '', landmark: d.landmark || '' },
           homePin: d.pin || null,
           addressOpen: !d.addressLine1 || !d.city,
         });
+        if (d.addressLine1 && d.city) setAddressSource('saved');
       }
-    }).catch(() => undefined);
-  }, []);
+    })();
+    return () => { off = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Coverage follows the care address: a new valid PIN re-runs the agency/service check for that PIN.
+  useEffect(() => {
+    const p = draft.address.pincode;
+    if (PIN_RE.test(p) && p !== pin) setPin(p);
+  }, [draft.address.pincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!pin && (areaPincode || savedPin)) setPin(areaPincode || savedPin); }, [areaPincode, savedPin, pin]);
   useEffect(() => { if (!draft.address.pincode && pin) setDraft(cur => ({ ...cur, address: { ...cur.address, pincode: pin } })); }, [pin, draft.address.pincode]);
@@ -393,6 +424,8 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
             family={family}
             familyError={familyError}
             savedAddresses={savedAddresses}
+            addressSource={addressSource}
+            onAddressEdited={() => setAddressSource(null)}
             isRebook={isRebook}
             slotNotice={slotNotice}
             onClearSlotNotice={() => setSlotNotice('')}
@@ -640,8 +673,9 @@ export function ServiceStep({
   const selectedDirect = directServices.find(s => s.id === serviceId) || directServices[0] || null;
 
   const activePkg = useMemo(
-    () => packages.find(p => p.key === packageKey) || packages[0] || null,
-    [packages, packageKey],
+    // Old links (category:v45, before the service name joined the key) still land on their service.
+    () => packages.find(p => p.key === packageKey) || (serviceId ? packages.find(p => p.services.some(s => s.id === serviceId)) : undefined) || packages[0] || null,
+    [packages, packageKey, serviceId],
   );
   const pkgAgencyCount = activePkg ? agencyCountOfPackage(activePkg) : 0;
   const totalCategoryAgencies = useMemo(() => new Set(inCategory.map(s => s.agency.id)).size, [inCategory]);
@@ -1096,11 +1130,11 @@ export function AgencyStep({
 type DetailSection = 'who' | 'reason' | 'when' | 'referral' | 'more';
 
 export function SchedulePage({
-  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, isRebook, slotNotice, onClearSlotNotice,
+  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, addressSource, onAddressEdited, isRebook, slotNotice, onClearSlotNotice,
   onBack, onChangeAgency, onChangePackage, onContinue,
 }: {
   tab: Tab; pkg: HcPackage; service: HcService; draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>;
-  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; isRebook?: boolean;
+  family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; addressSource?: 'location' | 'saved' | null; onAddressEdited?: () => void; isRebook?: boolean;
   slotNotice?: string; onClearSlotNotice?: () => void;
   onBack: () => void; onChangeAgency: () => void; onChangePackage: () => void; onContinue: () => void;
 }) {
@@ -1188,7 +1222,7 @@ export function SchedulePage({
   const saveAddress = () => {
     const addr = addressProblem();
     setAddressError(addr);
-    if (!addr) { setAddressSheet(false); setError(''); }
+    if (!addr) { setAddressSheet(false); setError(''); onAddressEdited?.(); }
   };
 
   const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
@@ -1275,7 +1309,7 @@ export function SchedulePage({
               <AccordionContent>
                 <div className="hc2-address-row">
                   <MapPin />
-                  <div><b>{addressText || 'No care address yet'}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}</div>
+                  <div><b>{addressText || 'No care address yet'}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}{addressText && addressSource && <small className="hc2-address-source">{addressSource === 'location' ? 'Using your current location' : 'Using your saved address'} · {draft.address.line ? 'check the house number before you book' : 'add your house / flat number'}</small>}</div>
                   <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={() => { setAddressError(''); setAddressSheet(true); }}>{addressText ? 'Change' : 'Add address'}</button>
                 </div>
 
@@ -1467,6 +1501,15 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Wallet pays first, Razorpay the rest (same rule as the server).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  // Vizito platform fee on top of the price; ₹0 once after an in-time cancel of home care (free rebook).
+  const feeQuote = usePlatformFeeQuote('HOME_CARE');
+  const platformFee = feeQuote?.fee ?? null;
+  const payTotal = platformFee == null ? null : total + platformFee;
+  const split = walletSplit(payTotal, walletBal, useWallet);
+  const onlineDue = split.online ?? payTotal ?? total;
   const unit = service.kind === 'VISIT' ? 'visit' : 'shift';
   const member = draft.who ? family.find(f => String(f.memberUserId) === draft.who) : null;
   const person = member?.name || (draft.who ? 'Family member' : SELF_NAME);
@@ -1475,11 +1518,11 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
   const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
 
   const book = async () => {
-    if (busy) return;
+    if (busy || payTotal == null) return;
     setBusy(true); setError('');
     let payment: PaidOnline | undefined;
-    try {
-      payment = await payOnline({ amount: total, purpose: 'home_care', description: `${pkg.name} · ${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}` });
+    if (onlineDue > 0) try {
+      payment = await payOnline({ amount: onlineDue, purpose: 'home_care', description: `${pkg.name} · ${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}` });
     } catch (e) {
       setError(e instanceof PaymentCancelled ? e.message : 'Payment failed. Please try again.');
       setBusy(false); return;
@@ -1498,14 +1541,15 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
         care_needs: [draft.reason, draft.condition.trim(), `Mobility: ${draft.mobility}`, draft.notes.trim()].filter(Boolean).join('. ').slice(0, 500),
         preferred_gender: draft.gender,
         family_member_id: draft.who || undefined,
-        payment_mode: 'UPI',
+        payment_mode: payment ? 'UPI' : 'WALLET',
         payment,
+        use_wallet: split.wallet > 0 || undefined,
         referral_id: referralId,
         referral_document_id: draft.referralDoc?.id,
       });
       onBooked(order);
     } catch (e) {
-      setError(`${labError(e, 'Unable to book home care. Please try again.')}${payment ? ' Your payment is being refunded (5–7 working days).' : ''}`);
+      setError(`${labError(e, 'Unable to book home care. Please try again.')}${payment ? ' Your payment is being refunded (5–7 working days).' : split.wallet > 0 ? ' Nothing was taken from your wallet.' : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -1559,28 +1603,30 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           <section className="hc2-card hc2-price-card" aria-label="Price details">
             <h2>Price details</h2>
             <div className="hc2-price-line"><span>{pkg.name}{pkg.duration ? ` (${pkg.duration})` : ''}<small>{money(service.price)} × {draft.sessions} {unit}{draft.sessions === 1 ? '' : 's'}</small></span><b>{money(total)}</b></div>
-            <div className="hc2-price-total"><span>Total</span><b>{money(total)}</b></div>
+            <div className="hc2-price-line"><span>Platform fee{feeQuote?.waived ? <small style={{ color: '#047857' }}>Free rebook (waived)</small> : <small>Not refunded if you cancel</small>}</span><b>{platformFee != null ? money(platformFee) : 'Checking…'}</b></div>
+            <div className="hc2-price-total"><span>Total</span><b>{payTotal != null ? money(payTotal) : 'Checking…'}</b></div>
           </section>
 
           <section className="hc2-card hc2-pay-card" aria-label="Payment">
             <h2>Payment</h2>
             <p className="hc2-pay-agency-note">Booking with <b>{service.agency.name}</b></p>
-            <div className="hc2-pay-options">
+            <WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
+            {onlineDue > 0 && <div className="hc2-pay-options">
               <p className="hc2-pay-online">
                 <ShieldCheck />
                 <span><b>Pay online now</b><small>UPI, card or net banking. Secured by Razorpay.</small></span>
               </p>
-            </div>
-            <TestPaymentNote />
+            </div>}
+            {onlineDue > 0 && <TestPaymentNote />}
             {error && <p className="hc2-pay-error" role="alert">{error}</p>}
             <button
               type="button"
               className="hc2-btn hc2-btn--primary hc2-btn--block hc2-btn--lg"
-              disabled={busy}
-              aria-label={`Confirm and pay ${money(total)} for ${service.agency.name}`}
+              disabled={busy || payTotal == null}
+              aria-label={onlineDue > 0 ? `Confirm and pay ${money(onlineDue)} for ${service.agency.name}` : `Confirm and pay from wallet for ${service.agency.name}`}
               onClick={() => void book()}
             >
-              {busy ? 'Opening payment…' : `Confirm & pay ${money(total)}`} {!busy && <ArrowRight />}
+              {busy ? (onlineDue > 0 ? 'Opening payment…' : 'Booking…') : onlineDue > 0 ? `Confirm & pay ${money(onlineDue)}` : 'Confirm & pay from wallet'} {!busy && <ArrowRight />}
             </button>
             <p className="hc2-secure"><ShieldCheck />Your payment is secure and encrypted.</p>
           </section>
@@ -1589,9 +1635,12 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           <section className="hc2-card hc2-policy">
             <div className="hc2-review-head"><Info /><h2>Cancellation policy</h2></div>
             <ul>
-              <li>Full refund if you cancel before the professional sets out.</li>
-              <li>After they set out, half of one visit (max ₹300) is kept.</li>
-              <li>Cannot cancel once they arrive.</li>
+              <li>Cancel up to 2 hours before your next visit: the price of unused visits goes back to your Vizito wallet.</li>
+              <li>The platform fee is not refunded when you cancel. Your next home care booking within 7 days has no platform fee.</li>
+              <li>Within 2 hours of a visit, cancelling is not possible online. Call the agency or Vizito support.</li>
+              <li>If the professional has already set out, half of one visit (at most ₹300) is kept for the agency.</li>
+              <li>If the agency cannot serve you, you get everything back, platform fee included.</li>
+              <li><Link to="/cancellation-policy#homecare">Full cancellation policy</Link></li>
             </ul>
           </section>
 
@@ -1621,11 +1670,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
   }, [orderId]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    if (!order || ['CANCELLED', 'COMPLETED'].includes(order.status)) return;
-    const timer = window.setInterval(() => load(true), 20000);
-    return () => window.clearInterval(timer);
-  }, [order, load]);
+  useLiveRefresh(() => load(true), { enabled: !!order && !['CANCELLED', 'COMPLETED'].includes(order.status) });
 
   const copy = async (text: string, key: string) => {
     try { await navigator.clipboard.writeText(text); } catch { /* clipboard can be blocked in some browsers */ }
@@ -1645,15 +1690,20 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
   const visit = order.visits?.[0];
   const proVisit = order.visits.find(v => v.professional) || visit;
   const pro = proVisit?.professional || null;
-  const paidOnline = order.payment_mode === 'UPI' || order.payment_mode === 'ONLINE';
+  const byWallet = order.payment_mode === 'WALLET';
+  const paidOnline = order.payment_mode === 'UPI' || order.payment_mode === 'ONLINE' || byWallet;
   const paid = order.payment_status === 'PAID';
   const paidAmount = order.payments.reduce((n, p) => n + Number(p.amount || 0), 0) || order.total_amount;
+  // Wallet part of a split payment (wallet first, Razorpay the rest).
+  const walletPart = order.payments.filter(p => p.status === 'PAID').reduce((n, p) => n + Number(p.wallet_amount || 0), 0);
+  const split = !byWallet && walletPart > 0;
+  const paidHow = byWallet ? 'Paid from Vizito wallet' : split ? `Vizito wallet ${money(walletPart)} + online ${money(paidAmount - walletPart)} ·` : 'Paid online';
   const refund = order.refund;
   const refunded = order.payment_status === 'REFUNDED' || refund?.status === 'REFUNDED';
   const badgeText = cancelled
     ? refunded ? `Refunded ${money(refund?.amount || paidAmount)}` : paidOnline && paid ? 'Refund pending' : 'No payment taken'
     : paidOnline
-      ? `${paid ? (PAYMENTS_SIMULATED ? 'Paid online · test mode' : 'Paid online') : 'Online payment pending'}${paid ? ` ${money(paidAmount)}` : ''}`
+      ? `${paid ? (PAYMENTS_SIMULATED && !byWallet && !split ? 'Paid online · test mode' : paidHow) : 'Online payment pending'}${paid ? ` ${money(paidAmount)}` : ''}`
       : `Cash at visit (older booking) · ${money(order.total_amount)}`;
   const nextActionable = order.visits.some(v => !['COMPLETED', 'CANCELLED', 'FAILED', 'NO_SHOW'].includes(v.status));
 
@@ -1780,7 +1830,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
                 <small>Payment</small>
                 <div className="hc2-payment-block">
                   {paidOnline ? (
-                    paid ? <><b>Paid online {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{order.payments[0]?.payment_reference || order.payments[0]?.transaction_number || ''}</small></> :
+                    paid ? <><b>{paidHow} {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{order.payments[0]?.payment_reference || order.payments[0]?.transaction_number || ''}</small></> :
                       <><b>Online payment pending</b><small>The agency will share a payment link if needed.</small></>
                   ) : (
                     <><b>Cash at visit · {money(order.total_amount)}</b><span>Booked before online-only payment. Pay the agency at the visit.</span></>
@@ -1866,7 +1916,7 @@ function CancelDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () 
         <h2>Cancel this booking?</h2>
         <p>Booking <b>{order.order_number}</b> · {order.service_name}.</p>
         <div className="hc2-dialog-policy">
-          {onWay ? <p><b>The professional is already on the way.</b> Half of one visit (at most ₹300) is kept and the rest is refunded.</p> : <p>You will get a full refund if you cancel now, before the professional sets out.</p>}
+          {onWay ? <p><b>The professional is already on the way.</b> Half of one visit (at most ₹300) is kept and the rest of the unused visits goes back to your Vizito wallet. The platform fee is not refunded.</p> : <p>The price of every unused visit goes back to your Vizito wallet. The platform fee is not refunded.</p>}
         </div>
         <label className="hc2-field">Reason (optional)<textarea rows={2} maxLength={200} value={reason} onChange={e => setReason(e.target.value)} placeholder="Tell us why you are cancelling" /></label>
         {error && <p className="hc2-pay-error" role="alert">{error}</p>}

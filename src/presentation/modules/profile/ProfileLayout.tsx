@@ -44,6 +44,7 @@ import AddressBook from "./AddressBook";
 import ProfilePhoto from "./ProfilePhoto";
 import { PhDialog, showValue } from "./ProfileUi";
 import "./profileHelp.css";
+import TermsPoliciesList from "../../components/legal/TermsPoliciesList";
 export default function ProfileLayout() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -168,15 +169,63 @@ export default function ProfileLayout() {
       )}
       {profile && health && (
         <>
+          {(() => {
+            // What is still missing, each item opening the editor that fixes it. Hidden once complete.
+            const items: [string, string, string, boolean][] = [
+              ["Profile photo", "Helps doctors and staff recognise you", "photo", !!profile.profilePicture],
+              ["Date of birth", "Needed for correct medicine doses", "personal", !!profile.dateOfBirth],
+              ["Gender", "Used for lab reference ranges", "personal", !!profile.gender],
+              ["Email address", "For receipts and email copies", "email", !!profile.email],
+              ["Blood group", "Shown to doctors in an emergency", "medical", !!health.blood_group],
+              ["Height and weight", "Used for dose and BMI checks", "medical", !!(health.height_cm && health.weight_kg)],
+              ["Allergies", "Add them, or confirm you have none", "medical:allergies", health.allergies.length > 0 || !!health.no_known_allergies],
+              ["Emergency contact", "Someone we can call for you", "emergency", !!(health.emergency_contact?.name && health.emergency_contact?.phone)],
+              ["Home address", "For home visits and medicine delivery", "address", addresses.length > 0],
+            ];
+            const missing = items.filter((i) => !i[3]);
+            if (!missing.length) return null;
+            const pct = Math.round(((items.length - missing.length) / items.length) * 100);
+            return (
+              <section className="ph-card ph-missing" aria-label="Complete your profile">
+                <div className="ph-row">
+                  <div className="ph-title"><ShieldCheck /><h2>Complete your profile</h2></div>
+                  <b>{pct}% done</b>
+                </div>
+                <div className="ph-meter" role="meter" aria-label="Profile completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                  <span style={{ width: `${pct}%` }} />
+                </div>
+                <p className="ph-muted" style={{ marginTop: 8 }}>
+                  {missing.length} {missing.length === 1 ? "item is" : "items are"} missing. Doctors, labs and pharmacies see these details when you book.
+                </p>
+                <ul>
+                  {missing.map(([label, why, target]) => (
+                    <li key={label}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (target === "photo") document.querySelector<HTMLElement>(".ph-card[aria-label='Personal details']")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          else if (target === "address") document.getElementById("ph-addresses")?.scrollIntoView({ behavior: "smooth" });
+                          else edit(target);
+                        }}
+                      >
+                        <span><b>{label}</b><small>{why}</small></span>
+                        <span aria-hidden="true">Add ›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
           <section className="ph-card" aria-label="Personal details">
             {header("Personal details", ShieldCheck, "personal")}
-            <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
+            <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
               <ProfilePhoto
                 name={profile.fullName || ""}
                 current={profile.profilePicture}
                 onSaved={load}
               />
-              <dl className="ph-facts" style={{ flex: 1 }}>
+              <dl className="ph-facts" style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <div>
                   <dt>Full name</dt>
                   <dd>{showValue(profile.fullName)}</dd>
@@ -320,7 +369,7 @@ export default function ProfileLayout() {
             />
           </div>
           <div id="ph-notifications">
-            <NotificationCard />
+            <NotificationCard onAddEmail={() => edit("email")} />
           </div>
           <div className="ph-grid">
             <section className="ph-card">
@@ -348,7 +397,7 @@ export default function ProfileLayout() {
                 </button>
                 <button
                   className="ph-link"
-                  style={{ color: "#e32a43" }}
+                  style={{ color: "var(--vz-status-danger-text)" }}
                   onClick={() => edit("delete")}
                 >
                   Delete account <span style={{ float: "right" }}>›</span>
@@ -356,6 +405,15 @@ export default function ProfileLayout() {
               </div>
             </section>
           </div>
+          <section className="ph-card" aria-label="Terms and policies">
+            <div className="ph-card-header ph-title">
+              <ShieldCheck />
+              <h2>Terms & policies</h2>
+            </div>
+            <div className="ph-security">
+              <TermsPoliciesList />
+            </div>
+          </section>
           <div className="ph-row">
             <Link className="ph-link" to="/family-profiles">
               Manage family members

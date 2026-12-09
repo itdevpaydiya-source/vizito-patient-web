@@ -1,3 +1,4 @@
+import CancellationRefundPolicy from '../../components/CancellationRefundPolicy';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -15,8 +16,10 @@ import {
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import type { PatientEquipmentItem, RentalQuote } from './types';
 import { equipmentService } from './equipmentService';
+import apiClient from '../../../services';
 import { getPatientProfileApi } from '../../../services/patientHelper';
 import { useSearchArea } from '../../../services/location';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import { onlinePaymentConfig, payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
 import { RentalPageHeader } from './components/RentalPageHeader';
 import { EquipmentMediaBox } from './components/EquipmentMediaBox';
@@ -165,6 +168,14 @@ export const EquipmentCheckoutScreen: React.FC = () => {
     };
   }, [searchArea]);
 
+  const [feeQuote, setFeeQuote] = useState<{ platform_fee: number; standard_fee: number; waived: boolean } | null>(null);
+  const [feeError, setFeeError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    apiClient.get('/rental/patient/orders/payment/fee').then((r) => { if (live) setFeeQuote(r.data); }).catch(() => { if (live) setFeeError(true); });
+    return () => { live = false; };
+  }, []);
+
   if (!item || !provider || !state?.quote?.startDate || !state?.quote?.endDate) {
     return (
       <div className="max-w-lg mx-auto py-10">
@@ -190,8 +201,15 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   const deliveryFee = item.deliveryFee ?? 250;
   const total = rentalFee + deliveryFee;
   const deposit = provider.deposit * quantity;
-  // Online only: one payment for rent + delivery + the refundable deposit (Ravi 2026-12-04). Server checks the same sum.
-  const payNow = total + deposit;
+  // Policy 8 Dec: ₹10 Vizito platform fee (0 with a free rebook). The server charges the same; pay waits until it loads.
+  const platformFee = Number(feeQuote?.platform_fee ?? 0);
+  // Online only: one payment for rent + delivery + the refundable deposit + Vizito fee. Server checks the same sum.
+  const payNow = total + deposit + platformFee;
+  // Vizito wallet pays first, Razorpay the rest (same rule as every booking).
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
+  const split = walletSplit(payNow, walletBal, useWallet);
+  const onlineNow = split.online ?? payNow;
 
   const validAddress =
     Boolean(address.recipientName.trim()) &&
@@ -253,10 +271,10 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         return;
       }
       let payment: PaidOnline | undefined;
-      if (payChoice === 'online') {
+      if (payChoice === 'online' && onlineNow > 0) {
         try {
           payment = await payOnline({
-            amount: payNow,
+            amount: onlineNow,
             purpose: 'equipment_rental',
             description: `${item.name} rental, ${pluralize(duration, 'day')}`,
             prefill: {
@@ -281,6 +299,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         quantity,
         deliveryAddress,
         paymentMethod: payChoice === 'online' ? 'ONLINE' : 'PAY_ON_DELIVERY',
+        useWallet: split.wallet > 0,
       });
       if (!result.success || !result.data) throw new Error(result.message);
       navigate(`/equipment-rental/orders/${encodeURIComponent(result.data.id)}/confirmation`, {
@@ -579,7 +598,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
                 <div className="min-w-0">
                   <strong className="block font-bold text-amber-950">Refundable deposit</strong>
                   <p className="text-amber-900 mt-0.5 leading-relaxed">
-                    Paid online with this order and refunded to the same account after the return inspection.
+                    Paid with this order and refunded to your Vizito wallet after the return inspection.
                   </p>
                 </div>
               </div>
@@ -588,10 +607,25 @@ export const EquipmentCheckoutScreen: React.FC = () => {
               </strong>
             </div>
 
+            <p className="flex justify-between gap-3 text-sm text-slate-700 px-0.5">
+              <span>
+                Vizito platform fee
+                <span className="block text-xs text-slate-500">
+                  {feeQuote?.waived ? 'Free rebook (waived)' : 'Not refunded if you cancel'}
+                </span>
+              </span>
+              <strong className="text-slate-900 tabular-nums shrink-0">
+                {feeQuote?.waived && <s className="mr-1.5 font-normal text-slate-400">{formatInr(feeQuote.standard_fee)}</s>}
+                {feeQuote ? formatInr(platformFee) : feeError ? 'Unavailable' : '…'}
+              </strong>
+            </p>
+            {feeError && <p role="alert" className="text-xs font-semibold text-rose-800">Could not load the Vizito fee. Refresh the page to try again; nothing has been charged.</p>}
+            <CancellationRefundPolicy service="rental" compact />
             <p className="flex justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base font-extrabold text-slate-900">
               <span>Pay now (incl. refundable deposit)</span>
               <span className="tabular-nums shrink-0">{formatInr(payNow)}</span>
             </p>
+            <WalletPayPanel balance={walletBal} total={payNow} on={useWallet} onChange={setUseWallet} disabled={busy} />
 
             {invalid && (
               <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
@@ -628,14 +662,14 @@ export const EquipmentCheckoutScreen: React.FC = () => {
 
             <button
               type="button"
-              disabled={busy || invalid || !validAddress || notServed || (payChoice === 'online' && !online)}
+              disabled={busy || invalid || !validAddress || notServed || !feeQuote || (payChoice === 'online' && !online)}
               onClick={submit}
               className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#B45F28] px-4 py-3 text-base font-bold text-white hover:bg-[#93491D] disabled:bg-slate-200 disabled:text-slate-600 transition-colors cursor-pointer"
             >
               {busy
                 ? 'Placing rental order…'
                 : payChoice === 'online'
-                ? `Pay ${formatInr(payNow)} and place order`
+                ? (onlineNow === 0 ? 'Pay from wallet and place order' : `Pay ${formatInr(onlineNow)} and place order`)
                 : `Place rental order · ${formatInr(payNow)}`}
             </button>
           </section>
@@ -651,7 +685,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
               </li>
               <li className="flex items-start gap-2">
                 <Clock className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Free cancellation anytime before the order leaves for delivery.</span>
+                <span>Cancel anytime before the order leaves for delivery: rent, delivery and deposit back to your Vizito wallet (the ₹10 Vizito fee is kept).</span>
               </li>
               <li className="flex items-start gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />

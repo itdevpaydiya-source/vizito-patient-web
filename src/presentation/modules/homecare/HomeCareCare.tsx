@@ -347,15 +347,15 @@ function Progress({ o }: { o: HcOrder }) {
             ))}
           </svg>
         </div>
-        <p className="text-[11px] text-slate-500 flex gap-3"><span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-rose-400 mr-1" />Before</span><span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-400 mr-1" />After the session</span></p>
+        <p className="text-xs text-slate-600 flex gap-3"><span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-rose-400 mr-1" />Before</span><span><span className="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-400 mr-1" />After the session</span></p>
       </div>
     );
   }
   return (
     <div className="rounded-xl border border-slate-200 p-3 overflow-x-auto">
       <p className="text-xs font-bold text-slate-800 mb-1">Readings across visits</p>
-      <table className="w-full text-xs tabular-nums" aria-label="Readings across visits">
-        <thead><tr className="text-left text-[10px] uppercase tracking-wider text-slate-500"><th className="py-1 pr-2">Visit</th><th className="pr-2">BP</th><th className="pr-2">Pulse</th><th className="pr-2">SpO2</th><th>Sugar</th></tr></thead>
+      <table className="vz-data-table w-full text-xs tabular-nums" aria-label="Readings across visits">
+        <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-600"><th className="py-2 pr-2">Visit</th><th className="pr-2">BP</th><th className="pr-2">Pulse</th><th className="pr-2">SpO2</th><th>Sugar</th></tr></thead>
         <tbody>{p.points.map((x: any) => (
           <tr key={x.seq} className="border-t border-slate-100"><td className="py-1 pr-2 text-slate-600">{x.seq} · {short(`${x.date}T00:00:00`)}</td><td className="pr-2">{x.bp_sys}/{x.bp_dia}</td><td className="pr-2">{x.pulse}</td><td className="pr-2">{x.spo2 ?? '—'}</td><td>{x.sugar ?? '—'}</td></tr>
         ))}</tbody>

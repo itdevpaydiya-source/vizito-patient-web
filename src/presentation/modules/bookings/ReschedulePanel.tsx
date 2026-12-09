@@ -69,7 +69,8 @@ const ReschedulePanel: React.FC<{
       {error && <p role="alert" className="text-xs font-bold text-rose-700">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs">Keep current time</button>
-        <button type="button" onClick={confirm} disabled={!picked || busy} className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs">
+        <button type="button" onClick={confirm} aria-busy={busy} disabled={!picked || busy} className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-xs inline-flex items-center gap-2">
+          {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
           {busy ? 'Moving…' : picked ? `Move to ${formatDayDate(day)}, ${formatTime(picked.start_time)}` : 'Pick a time'}
         </button>
       </div>

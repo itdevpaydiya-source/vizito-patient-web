@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Star, MessageSquare, AlertCircle, RotateCcw, ShieldCheck, Stethoscope, Building2, FlaskConical, Pill, HeartHandshake, Clock, Package, Ambulance } from 'lucide-react';
 import { myTripsApi, rateTripApi } from '../../../services/ambulanceHelper';
@@ -151,7 +152,8 @@ export default function ReviewsScreen() {
     } finally { if (!quiet) setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); }, [load]);
+  useLiveRefresh(() => load(true)); // business replies / finished visits notify the patient (socket); no polling
 
   const replies = mine.filter((r) => r.partner_response).length;
   const avg = mine.length ? mine.reduce((n, r) => n + r.rating, 0) / mine.length : 0;
@@ -177,7 +179,7 @@ export default function ReviewsScreen() {
           { l: 'Your average rating', v: loading || !mine.length ? '–' : `${avg.toFixed(1)} ★` },
         ].map((t) => (
           <div key={t.l} className={`rounded-2xl border p-4 ${t.warn ? 'border-amber-200 bg-amber-50/60' : 'border-slate-200 bg-white'}`}>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t.l}</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{t.l}</p>
             <p className="text-2xl font-black text-slate-900 tabular-nums mt-1">{t.v}</p>
           </div>
         ))}
@@ -188,7 +190,7 @@ export default function ReviewsScreen() {
           {([['rate', 'To rate', toRate.length], ['mine', 'My reviews', mine.length]] as const).map(([id, l, n]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); pagination.resetPage(); }}
               className={`px-4 py-2 rounded-lg text-sm font-bold inline-flex items-center gap-1.5 ${tab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>
-              {l}<span className={`min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-black inline-flex items-center justify-center ${id === 'rate' && n > 0 ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-600'}`}>{n}</span>
+              {l}<span className={`min-w-[1.25rem] h-5 px-1.5 rounded-full text-xs font-black inline-flex items-center justify-center ${id === 'rate' && n > 0 ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-600'}`}>{n}</span>
             </button>
           ))}
         </div>
@@ -239,10 +241,10 @@ export default function ReviewsScreen() {
                       <span className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0"><Icon className="w-5 h-5" /></span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">{KIND_LABEL[it.kind]}</p>
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-teal-700">{KIND_LABEL[it.kind]}</p>
                       <h3 className="font-extrabold text-slate-900">{name}</h3>
                       <p className="text-xs text-slate-600">{it.what}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{[dateText(it.when), it.where, it.forWhom ? `for ${it.forWhom}` : null].filter(Boolean).join(' · ')}{it.when ? ` · completed ${ago(it.when)}` : ''}</p>
+                      <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{[dateText(it.when), it.where, it.forWhom ? `for ${it.forWhom}` : null].filter(Boolean).join(' · ')}{it.when ? ` · completed ${ago(it.when)}` : ''}</p>
                     </div>
                   </div>
                   <RateBox kind={it.kind} what={name} onSubmit={async (r, t, g) => { await it.submit(r, t, g); setTimeout(() => load(true), 1200); }} />
@@ -274,17 +276,17 @@ export default function ReviewsScreen() {
                       <Stars n={r.rating} />
                     </div>
                     <p className="text-xs text-slate-600">{[r.consultation_type, r.location].filter(Boolean).join(' · ')}</p>
-                    <p className="text-[11px] text-slate-400 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Verified visit · reviewed {ago(r.created_at)}</p>
+                    <p className="text-xs text-slate-400 flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Verified visit · reviewed {ago(r.created_at)}</p>
                   </div>
                 </div>
-                {!!r.tags?.length && <div className="flex flex-wrap gap-1.5">{r.tags.map((t) => <span key={t} className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-bold text-slate-700">{t}</span>)}</div>}
+                {!!r.tags?.length && <div className="flex flex-wrap gap-1.5">{r.tags.map((t) => <span key={t} className="px-2 py-0.5 rounded-full bg-slate-100 text-xs font-bold text-slate-700">{t}</span>)}</div>}
                 {r.review && <p className="text-sm text-slate-700">“{r.review}”</p>}
                 {r.partner_response ? (
                   <div className="p-3 rounded-xl bg-teal-50/60 border border-teal-100">
-                    <p className="text-[11px] font-bold text-teal-800 flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" /> Reply from {name}{r.responded_at ? ` · ${ago(r.responded_at)}` : ''}</p>
+                    <p className="text-xs font-bold text-teal-800 flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" /> Reply from {name}{r.responded_at ? ` · ${ago(r.responded_at)}` : ''}</p>
                     <p className="text-sm text-slate-700 mt-1">{r.partner_response}</p>
                   </div>
-                ) : <p className="text-[11px] text-slate-400">No reply yet. You’ll be notified when {name} replies.</p>}
+                ) : <p className="text-xs text-slate-400">No reply yet. You’ll be notified when {name} replies.</p>}
               </li>
             );
           })}

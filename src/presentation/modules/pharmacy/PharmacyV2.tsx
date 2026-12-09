@@ -1,3 +1,4 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import { toast } from 'sonner';
 import { linkPendingCareMedicine } from '../../../services/homecareHelper';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -194,7 +195,7 @@ export default function PharmacyV2() {
   const autoPickup = useRef(false);
   const [delivery, setDelivery] = useState<DeliveryOptions | null>(null);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
-  const [payMode, setPayMode] = useState<PayMode>('CASH');
+  const [payMode, setPayMode] = useState<PayMode>('ONLINE'); // no pay later (owner, 8 Dec 2026)
   // null = not known yet; the payment dialog still checks before charging.
   const [onlineAvailable, setOnlineAvailable] = useState<boolean | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -232,7 +233,9 @@ export default function PharmacyV2() {
   const nearPharmacy = pharmacyId ? nearMeta[pharmacyId] : undefined;
   const pharmacyName = provider?.name || nearPharmacy?.name || 'your selected pharmacy';
   const chosenPharmacyName = pharmacyParam ? providerById.get(pharmacyParam)?.name || nearMeta[pharmacyParam]?.name || 'This pharmacy' : '';
-  const pharmacyAddress = provider?.address || nearPharmacy?.address || '';
+  // A multi-store pharmacy fills the order from one branch: show that store (same rule as the order).
+  const branchShop = pharmacyId ? (together || []).find((x) => x.pharmacy_id === pharmacyId && x.branch) || (nearPharmacy?.branch ? nearPharmacy : undefined) : undefined;
+  const pharmacyAddress = branchShop?.address || provider?.address || nearPharmacy?.address || '';
   const pharmacyDistanceText = provider && area ? (() => { const pin = provider.storePin; return pin ? formatDistance(Math.hypot((pin.lat - area.lat) * 111320, (pin.lng - area.lng) * 111320 * Math.cos(area.lat * Math.PI / 180))) : null; })() : null;
 
   const selectedAddress = addresses.find((a) => a.addressId === addressId) || null;
@@ -564,7 +567,6 @@ export default function PharmacyV2() {
         if (!active) return;
         const ready = config.provider === 'razorpay';
         setOnlineAvailable(ready);
-        if (!ready) setPayMode('CASH');
       })
       .catch(() => { if (active) setOnlineAvailable(null); });
     return () => { active = false; };
@@ -587,11 +589,10 @@ export default function PharmacyV2() {
     };
     setRequestLoading(true);
     void tick().finally(() => { if (active) setRequestLoading(false); });
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') void tick(); }, 8000);
-    const focus = () => { void tick(); };
-    window.addEventListener('focus', focus);
-    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', focus); };
+    return () => { active = false; };
   }, [requestId, requestNonce]);
+  // The pharmacy's quote/answer notifies the patient (socket push) -> re-run the effect above; no polling.
+  useLiveRefresh(() => setRequestNonce((n) => n + 1), { enabled: !!requestId });
 
   // A request opened from My orders may not have a browser draft; rebuild the lines from its quote.
   useEffect(() => {
@@ -837,6 +838,9 @@ export default function PharmacyV2() {
           delivery_address_text: deliveryText,
           delivery_pincode: deliveryPin,
         } : {}),
+        // Store pickup: the area this pharmacy list was searched in, so a multi-store pharmacy's order
+        // goes to the same branch the card showed.
+        ...(fulfilment !== 'DELIVERY' && area?.pincode ? { area_pincode: area.pincode } : {}),
       };
       const order = (quoteReady || liveRx) && activeRequest
         ? await createRxOrderApi({ ...common, pharmacy_request_id: activeRequest.id })
@@ -973,7 +977,10 @@ export default function PharmacyV2() {
           {state === 'near'
             ? <button type="button" className="dj-primary" onClick={() => openMedicine(m.id)}>Choose pharmacy <ArrowRight /></button>
             : state === 'unavailable'
-              ? <button type="button" className="dj-primary" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />Get a quote</button>
+              ? <>
+                  {m.generic_name && <button type="button" onClick={() => goSearch(m.generic_name!)}>Search {m.generic_name}</button>}
+                  <button type="button" className="dj-primary" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />Get a quote</button>
+                </>
               : <button type="button" className="dj-primary" onClick={() => openMedicine(m.id)}>Check availability <ArrowRight /></button>}
         </footer>
       </article>
@@ -990,7 +997,7 @@ export default function PharmacyV2() {
           <p>Find your medicine, compare nearby pharmacies by price and distance, then get it delivered or pick it up.</p>
           <LocationBar compact purpose="find pharmacies near you" />
           <div className="ph3-hero-actions">
-            <button type="button" className="ph3-hero-btn" disabled={uploading} onClick={() => fileInput.current?.click()}><Upload />{uploading ? 'Uploading...' : 'Upload prescription'}</button>
+            <button type="button" className="ph3-hero-btn" aria-busy={uploading} disabled={uploading} onClick={() => fileInput.current?.click()}>{uploading ? <span className="vz-btn__spinner" aria-hidden="true" /> : <Upload />}{uploading ? 'Uploading...' : 'Upload prescription'}</button>
             <Link className="ph3-hero-btn" to="/pharmacy-orders"><Package />My orders</Link>
           </div>
         </div>
@@ -1098,7 +1105,7 @@ export default function PharmacyV2() {
               <div className="dj-cards">{listRows.map((m) => medicineCard(m, pharmacyParam ? 'stocked' : area ? 'near' : 'nolocation'))}</div>
               {pharmacyParam
                 ? listTotal > 24 && <div className="ph2-dialog-actions" style={{ marginTop: 12 }}><button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={stockedPage <= 1} onClick={() => searchPage(stockedPage - 1)}>Previous</button><span className="ph2-muted">Page {stockedPage} of {Math.ceil(listTotal / 24)}</span><button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={stockedPage >= Math.ceil(listTotal / 24)} onClick={() => searchPage(stockedPage + 1)}>Next</button></div>
-                : listPage && listPage.total_pages > 1 && <VizitoPagination page={listPage.page} pageSize={10} total={listPage.total} onPageChange={searchPage} onPageSizeChange={() => undefined} label="medicines" />}
+                : listPage && listPage.total_pages > 1 && <VizitoPagination page={listPage.page} pageSize={10} total={listPage.total} onPageChange={searchPage} label="medicines" />}
             </>
           ) : (
             <div className="dj-state">
@@ -1205,14 +1212,14 @@ export default function PharmacyV2() {
                   const unit = p.price ?? (moneyNumber(detail.mrp) > 0 ? moneyNumber(detail.mrp) : null);
                   return (
                     <article className="ph3-pharmacy" key={p.pharmacy_id}>
-                      <MediaImage kind="business" businessType="pharmacy" name={p.name} src={p.logo_url} />
+                      <MediaImage kind="business" businessType="pharmacy" name={p.name} src={p.photo_url || p.logo_url || p.cover_url} />
                       <div className="ph3-pharmacy-info">
                         <h3>{p.name}
                           {p.pharmacy_id === pharmacyParam && <span className="ph3-badge is-green">Your chosen pharmacy</span>}
                           {p.tags.includes('nearest') && <span className="ph3-badge">Nearest</span>}
                           {p.tags.includes('lowest_price') && <span className="ph3-badge is-green">Lowest price</span>}
                         </h3>
-                        <p className="ph3-line"><MapPin />{p.distance_km != null ? `${p.distance_km < 1 ? 'Under 1 km' : `${p.distance_km} km`} away · ` : ''}{p.address || 'Address not provided'}</p>
+                        <p className="ph3-line"><MapPin />{p.branch ? <b>{p.branch.name} branch · </b> : null}{p.distance_km != null ? `${p.distance_km < 1 ? 'Under 1 km' : `${p.distance_km} km`} away · ` : ''}{p.address || 'Address not provided'}</p>
                         <p className="ph3-line">
                           {p.home_delivery ? <><Truck />Home delivery{p.delivery_fee != null ? (p.delivery_fee > 0 ? ` ${money(p.delivery_fee)}` : ' free') : ''}</> : <><Store />Store pickup only</>}
                           {p.available_qty != null && p.available_qty <= 10 && <span className="ph3-low"> · Only {p.available_qty} left</span>}
@@ -1415,7 +1422,8 @@ export default function PharmacyV2() {
                 <MediaImage kind="business" businessType="pharmacy" name={pharmacyName} src={provider?.logo || nearPharmacy?.logo_url} />
                 <div>
                   <h2>{pharmacyName}</h2>
-                  <p>{[pharmacyAddress, pharmacyDistanceText].filter(Boolean).join(' · ') || 'Pharmacy details not provided'}</p>
+                  {branchShop?.branch && <p><b>{branchShop.branch.name}</b> branch fills this order</p>}
+                  <p>{[pharmacyAddress, branchShop ? (branchShop.distance_km != null ? `${branchShop.distance_km < 1 ? 'Under 1' : branchShop.distance_km} km` : null) : pharmacyDistanceText].filter(Boolean).join(' · ') || 'Pharmacy details not provided'}</p>
                 </div>
                 <button type="button" className="ph2-btn ph2-btn--ghost ph2-btn--sm" disabled={locked} onClick={() => openMedicine(draft.lines[0]?.medicine.id || '')}>Change pharmacy</button>
               </div>
@@ -1561,10 +1569,6 @@ export default function PharmacyV2() {
             <section className="ph2-card">
               <h2>Choose payment option</h2>
               <div className="ph2-pay-options" style={{ marginTop: 12 }}>
-                <button type="button" aria-pressed={payMode === 'CASH'} onClick={() => setPayMode('CASH')}>
-                  <span /><span><ShieldCheck /></span>
-                  <span><b>{fulfilment === 'PICKUP' ? 'Pay at pharmacy (on pickup)' : 'Pay on delivery'}</b><small>{fulfilment === 'PICKUP' ? 'Pay in cash or UPI when you collect your order.' : 'Pay the pharmacy in cash or by UPI when you receive your order.'}</small></span>
-                </button>
                 <button type="button" aria-pressed={payMode === 'ONLINE'} disabled={onlineAvailable === false} onClick={() => setPayMode('ONLINE')}>
                   <span /><span><ShoppingCart /></span>
                   <span><b>Pay online now</b><small>{onlineAvailable === false ? 'Online payment is not available right now.' : 'UPI, card or net banking · secured by Razorpay.'}</small></span>
@@ -1576,7 +1580,7 @@ export default function PharmacyV2() {
                 type="button"
                 className="ph2-btn ph2-btn--primary ph2-btn--lg ph2-btn--block"
                 style={{ marginTop: 12 }}
-                disabled={placing || deliveryLoading || rxPending || overStock || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
+                disabled={placing || onlineAvailable === false || deliveryLoading || rxPending || overStock || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
                 onClick={() => void placeOrder()}
               >
                 {placing ? 'Placing order...' : quoteExpiredNow ? <>Quote expired</> : rxPending ? <>Awaiting pharmacist quote</> : <>Place order · {money(estimatedTotal)} <ArrowRight /></>}

@@ -70,7 +70,8 @@ export function printPharmacyInvoice(order: PatientOrder, provider: ProviderDeta
       paymentMethodLabel(payment.method),
       dateTime(payment.paid_at),
       patientTransaction(payment.transaction_number) && `Transaction ID: ${patientTransaction(payment.transaction_number)}`,
-      payment.status,
+      // Plain words, never the raw payment code.
+      ({ PAID: 'Paid', SUCCESS: 'Paid', COMPLETED: 'Paid', CAPTURED: 'Paid', REFUNDED: 'Refunded', REFUND_PENDING: 'Refund in progress', FAILED: 'Failed', PENDING: 'Pending' } as Record<string, string>)[String(payment.status || '').toUpperCase()] || null,
     ].filter(Boolean).join(' · ');
     doc.body.append(line);
   }

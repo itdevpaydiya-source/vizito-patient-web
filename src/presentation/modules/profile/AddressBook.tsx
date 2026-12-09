@@ -1,9 +1,10 @@
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { addressAt, useSearchArea } from "../../../services/location";
+import { addressAt, pinLookup, useSearchArea } from "../../../services/location";
 import { PhDialog } from "./ProfileUi";
 import { landmarkText } from "../../../utils/address";
+import { notifySuccess, notifyUndo } from "../../../utils/feedback";
 import {
   MapPin,
   Plus,
@@ -92,6 +93,8 @@ const empty = (who: { name: string; phone: string }, first: boolean) => ({
   contactPhone: who.phone,
   isDefault: first,
 });
+// Order of fields on screen, for "go to the first error" on Save.
+const FIELD_ORDER = ["label", "line1", "line2", "pincode", "city", "state", "contactName", "contactPhone"];
 const field =
   "w-full min-w-0 p-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 transition-shadow";
 
@@ -101,12 +104,19 @@ export default function AddressBook({
   onChanged,
   toast,
   toastError,
+  editorOnly,
+  start,
+  onClose,
 }: {
   addresses: PatientAddress[];
   me: { name: string; phone: string };
   onChanged: () => Promise<void> | void;
   toast: (m: string) => void;
   toastError?: (m: string) => void;
+  /** Location sheet: show only the form, opened for a new address, the current area, or one to edit. */
+  editorOnly?: boolean;
+  start?: PatientAddress | "new" | "current";
+  onClose?: () => void;
 }) {
   const [form, setForm] = useState<ReturnType<typeof empty> | null>(null);
   const [mapPin, setMapPin] = useState<{ lat: number; lng: number } | null>(
@@ -121,6 +131,7 @@ export default function AddressBook({
 
   // The address found at the pin replaces the street, city, state and PIN code (house number stays).
   const fillFrom = (a: PinAddress) => {
+    setErrors((p) => { const n = { ...p }; for (const k of ["line2", "city", "state", "pincode"]) delete n[k]; return n; });
     const st = INDIAN_STATES.find(
       (x) => x.toLowerCase() === a.state.toLowerCase(),
     );
@@ -137,7 +148,22 @@ export default function AddressBook({
     );
   };
 
+  // A full PIN code fills an empty city/state (typed values are kept).
+  const [pinNote, setPinNote] = useState("");
+  const fillFromPin = async (pincode: string) => {
+    setPinNote("Looking up PIN code…");
+    try {
+      const r = await pinLookup(pincode);
+      if (!r) { setPinNote("PIN code not found on the map. Type the city and state."); return; }
+      const st = INDIAN_STATES.find((x) => x.toLowerCase() === r.state.toLowerCase());
+      setForm((f) => f && f.pincode === pincode ? { ...f, city: f.city.trim() ? f.city : r.city, state: f.state || st || "" } : f);
+      setErrors((p) => ({ ...p, city: "", state: "", pincode: "" }));
+      setPinNote([r.city, st].filter(Boolean).length ? `PIN code ${pincode}: ${[r.city, st].filter(Boolean).join(", ")}` : "");
+    } catch { setPinNote(""); }
+  };
+
   const open = (a?: PatientAddress) => {
+    setPinNote("");
     setErrors({});
     setMapPin(null);
     if (!a) {
@@ -187,6 +213,17 @@ export default function AddressBook({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, area]);
 
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!editorOnly || shown.current) return;
+    shown.current = true;
+    if (start === "current" && area) openFromArea();
+    else open(start && start !== "new" && start !== "current" ? start : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const wasOpen = useRef(false);
+  useEffect(() => { if (!editorOnly) return; if (form) wasOpen.current = true; else if (wasOpen.current) onClose?.(); }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const validate = (f: NonNullable<typeof form>) => {
     const e: Record<string, string> = {};
     if (f.line1.trim().length < 3)
@@ -213,7 +250,15 @@ export default function AddressBook({
     if (!form) return;
     const e = validate(form);
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      // Take the patient to the first field that needs fixing (form order), not just a silent red line.
+      const first = FIELD_ORDER.find((k) => e[k]);
+      const el = first ? document.querySelector<HTMLElement>(`[data-field="${first}"]`) : null;
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const target = el?.matches("input,select,textarea,button") ? el : el?.querySelector<HTMLElement>("input,button,select");
+      target?.focus({ preventScroll: true });
+      return;
+    }
     setBusy(true);
     const body: AddressInput = {
       address_type: form.kind,
@@ -255,36 +300,23 @@ export default function AddressBook({
 
   const err = (k: string) =>
     errors[k] ? (
-      <p className="text-[11px] font-semibold text-rose-600 mt-1">
+      <p className="text-xs font-semibold text-rose-600 mt-1">
         {errors[k]}
       </p>
     ) : null;
-  const set = (patch: Partial<NonNullable<typeof form>>) =>
+  // Editing a field (or filling it from the map/PIN) clears its old error message.
+  const set = (patch: Partial<NonNullable<typeof form>>) => {
     setForm((f) => (f ? { ...f, ...patch } : f));
+    setErrors((p) => {
+      const ks = Object.keys(patch).filter((k) => p[k]);
+      if (!ks.length) return p;
+      const n = { ...p };
+      ks.forEach((k) => delete n[k]);
+      return n;
+    });
+  };
 
-  return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 space-y-5 shadow-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h3 className="font-extrabold text-slate-900 text-lg flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50">
-              <MapPin className="w-4 h-4 text-brand-700" />
-            </span>{" "}
-            Saved addresses
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Used for lab sample collection at home, home care visits and
-            medicine delivery. The default is filled in for you.
-          </p>
-        </div>
-        {!form && (
-          <button onClick={() => open()} className="ph-btn ph-primary">
-            <Plus className="w-4 h-4" /> Add address
-          </button>
-        )}
-      </div>
-
-      {form && (
+  const editor = form ? (
         <PhDialog
           title={editId ? "Edit address" : "Add address"}
           onClose={() => setForm(null)}
@@ -297,7 +329,7 @@ export default function AddressBook({
               <p className="text-xs font-bold text-slate-800">
                 Pin this address on the map
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 At this address now? Tap “I’m here now”. Otherwise search, or
                 tap and drag the pin onto the door. The address found at the pin
                 can fill the form.
@@ -313,6 +345,7 @@ export default function AddressBook({
                 onChange={(p) => set({ pin: p })}
                 onDraft={setMapPin}
                 onUseAddress={fillFrom}
+                autoFill
               />
             </div>
             <div
@@ -338,12 +371,13 @@ export default function AddressBook({
             </div>
             {form.kind === "OTHER" && (
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Name for this address
                 </label>
                 <input
                   className={field}
                   aria-label="Address label"
+                  data-field="label"
                   value={form.label}
                   onChange={(e) => set({ label: e.target.value })}
                   placeholder="e.g. Parents’ home"
@@ -354,12 +388,13 @@ export default function AddressBook({
             )}
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   House / flat no., building
                 </label>
                 <input
                   className={field}
                   aria-label="House / flat no., building"
+                  data-field="line1"
                   value={form.line1}
                   onChange={(e) => set({ line1: e.target.value })}
                   placeholder="e.g. Flat 302, Sai Residency"
@@ -368,12 +403,13 @@ export default function AddressBook({
                 {err("line1")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Street / area
                 </label>
                 <input
                   className={field}
                   aria-label="Street / area"
+                  data-field="line2"
                   value={form.line2}
                   onChange={(e) => set({ line2: e.target.value })}
                   placeholder="e.g. Road No. 12, Banjara Hills"
@@ -382,7 +418,7 @@ export default function AddressBook({
                 {err("line2")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Landmark (optional)
                 </label>
                 <input
@@ -395,7 +431,7 @@ export default function AddressBook({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   PIN code
                 </label>
                 <input
@@ -403,12 +439,13 @@ export default function AddressBook({
                   inputMode="numeric"
                   maxLength={6}
                   aria-label="PIN code"
+                  data-field="pincode"
                   value={form.pincode}
-                  onChange={(e) =>
-                    set({
-                      pincode: e.target.value.replace(/\D/g, "").slice(0, 6),
-                    })
-                  }
+                  onChange={(e) => {
+                    const pincode = e.target.value.replace(/\D/g, "").slice(0, 6);
+                    set({ pincode });
+                    if (pincode.length === 6) void fillFromPin(pincode);
+                  }}
                   onBlur={() => {
                     if (form.pincode) {
                       const p = validatePinCode(form.pincode);
@@ -420,15 +457,16 @@ export default function AddressBook({
                   }}
                   placeholder="6 digits"
                 />
-                {err("pincode")}
+                {err("pincode") || (pinNote && <p className="text-xs text-slate-500 mt-1" role="status">{pinNote}</p>)}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   City
                 </label>
                 <input
                   className={field}
                   aria-label="City"
+                  data-field="city"
                   value={form.city}
                   onChange={(e) => set({ city: e.target.value })}
                   placeholder="e.g. Hyderabad"
@@ -437,9 +475,10 @@ export default function AddressBook({
                 {err("city")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   State
                 </label>
+                <div data-field="state">
                 <ThemedSelect
                   className={field}
                   aria-label="State"
@@ -451,15 +490,17 @@ export default function AddressBook({
                     <option key={s}>{s}</option>
                   ))}
                 </ThemedSelect>
+                </div>
                 {err("state")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Person to call on arrival
                 </label>
                 <input
                   className={field}
                   aria-label="Person to call on arrival"
+                  data-field="contactName"
                   value={form.contactName}
                   onChange={(e) => set({ contactName: e.target.value })}
                   onBlur={() => {
@@ -478,13 +519,14 @@ export default function AddressBook({
                 {err("contactName")}
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Their mobile number
                 </label>
                 <input
                   className={field}
                   inputMode="tel"
                   aria-label="Their mobile number"
+                  data-field="contactPhone"
                   value={form.contactPhone}
                   onChange={(e) =>
                     set({
@@ -527,16 +569,44 @@ export default function AddressBook({
                 Cancel
               </button>
               <button
+                aria-busy={busy}
                 disabled={busy}
                 onClick={save}
                 className="ph-btn ph-primary"
               >
+                {busy && <span className="vz-btn__spinner" aria-hidden="true" />}
                 {busy ? "Saving…" : editId ? "Save changes" : "Save address"}
               </button>
             </div>
           </section>
         </PhDialog>
-      )}
+  ) : null;
+  // Opened from the location sheet: only the Add / Edit form (same form as Profile).
+  if (editorOnly) return <>{editor}</>;
+
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 space-y-5 shadow-sm animate-in fade-in slide-in-from-bottom-2 duration-300">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 className="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50">
+              <MapPin className="w-4 h-4 text-brand-700" />
+            </span>{" "}
+            Saved addresses
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Used for lab sample collection at home, home care visits and
+            medicine delivery. The default is filled in for you.
+          </p>
+        </div>
+        {!form && (
+          <button onClick={() => open()} className="ph-btn ph-primary">
+            <Plus className="w-4 h-4" /> Add address
+          </button>
+        )}
+      </div>
+
+      {editor}
 
       {addresses.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -562,7 +632,7 @@ export default function AddressBook({
                       {a.label || KIND[k].label}
                     </span>
                     {a.isDefault && (
-                      <span className="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-100 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-black uppercase tracking-wider text-teal-700 bg-teal-100 px-2 py-0.5 rounded-full">
                         Default
                       </span>
                     )}
@@ -584,7 +654,7 @@ export default function AddressBook({
                     {a.pincode ? ` – ${a.pincode}` : ""}
                   </p>
                   {(a.contactName || a.contactPhone) && (
-                    <p className="text-[11px] text-slate-500 inline-flex items-center gap-1">
+                    <p className="text-xs text-slate-500 inline-flex items-center gap-1">
                       <Phone className="w-3 h-3" />{" "}
                       {[a.contactName, a.contactPhone]
                         .filter(Boolean)
@@ -592,7 +662,7 @@ export default function AddressBook({
                     </p>
                   )}
                   {(!a.city || !a.state) && (
-                    <p className="text-[11px] font-semibold text-amber-700">
+                    <p className="text-xs font-semibold text-amber-700">
                       City or state missing. Edit to complete this address.
                     </p>
                   )}
@@ -646,10 +716,28 @@ export default function AddressBook({
                         </button>
                         <button
                           onClick={async () => {
+                            const restoreInput: AddressInput = {
+                              address_type: k,
+                              label: a.label || KIND[k].label,
+                              address_line_1: a.addressLine1 || "",
+                              address_line_2: a.addressLine2 || undefined,
+                              landmark: a.landmark || undefined,
+                              pincode: a.pincode || "",
+                              city: a.city || "",
+                              state: a.state || "",
+                              contact_name: a.contactName || undefined,
+                              contact_phone: a.contactPhone || undefined,
+                              is_default: a.isDefault,
+                              ...(a.pin ? { latitude: a.pin.lat, longitude: a.pin.lng } : {}),
+                            };
                             try {
                               await deleteAddressApi(a.addressId);
                               await onChanged();
-                              toast("Address deleted.");
+                              notifyUndo("Address deleted.", async () => {
+                                await saveAddressApi(restoreInput);
+                                await onChanged();
+                                notifySuccess("Address restored.");
+                              });
                             } catch {
                               (toastError || toast)("Could not delete the address.");
                             } finally {

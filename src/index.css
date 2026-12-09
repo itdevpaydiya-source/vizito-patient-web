@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@import "./theme/tokens.css";
+@import "./theme/patient-ui.css";
+@import "./theme/polish-batch1.css";
+@import "./theme/polish-batch2.css";
+@import "./theme/polish-batch3.css";
+@import "./theme/polish-batch4.css";
+@import "./theme/polish-motion.css";
 
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -329,6 +336,10 @@ body {
 @media print {
   #root {
     display: none !important;
+  }
+  /* Booking confirmation receipts print the page itself. */
+  body.print-page #root {
+    display: block !important;
   }
 }
 

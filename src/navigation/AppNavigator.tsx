@@ -39,12 +39,15 @@ import MyRecordsScreen from '../presentation/modules/records/MyRecordsScreen';
 import ProfileLayout from '../presentation/modules/profile/ProfileLayout';
 import NotificationsScreen from '../presentation/modules/notifications/NotificationsScreen';
 import HelpSupportScreen from '../presentation/modules/support/HelpSupportScreen';
+import CancellationPolicyScreen from '../presentation/modules/support/CancellationPolicyScreen';
 import SettingsScreen from '../presentation/modules/settings/SettingsScreen';
 import BookConsultationScreen from '../presentation/modules/consultations/BookConsultationScreen';
 import PharmacyOrdersScreen from '../presentation/modules/pharmacy/PharmacyOrdersScreen';
 import OrderBuilderScreen from '../presentation/modules/pharmacy/OrderBuilderScreen';
 import OrderDetailScreen from '../presentation/modules/pharmacy/OrderDetailScreen';
+import PharmacyInvoiceScreen from '../presentation/modules/pharmacy/PharmacyInvoiceScreen';
 import FamilyProfilesScreen from '../presentation/modules/family/FamilyProfilesScreen';
+import WalletScreen from '../presentation/modules/wallet/WalletScreen';
 import ReviewsScreen from '../presentation/modules/reviews/ReviewsScreen';
 import VideoConsultationScreen from '../presentation/modules/video/VideoConsultationScreen';
 
@@ -236,14 +239,17 @@ const AppNavigator = () => {
         <Route path="/video-consultation/:bookingId/waiting-room" element={<VideoConsultationScreen />} />
         <Route path="/pharmacy-orders" element={<PharmacyOrdersScreen />} />
         <Route path="/pharmacy-orders/new" element={<OrderBuilderScreen />} />
+        <Route path="/pharmacy-orders/:id/invoice" element={<PharmacyInvoiceScreen />} />
         <Route path="/pharmacy-orders/:id" element={<OrderDetailScreen />} />
         <Route path="/family-profiles" element={<FamilyProfilesScreen />} />
+        <Route path="/wallet" element={<WalletScreen />} />
 
         {/* Patient Preference & Utility Modules */}
         <Route path="/profile" element={<ProfileLayout />} />
         <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
         <Route path="/help" element={<HelpSupportScreen />} />
+        <Route path="/cancellation-policy" element={<CancellationPolicyScreen />} />
       </Route>
       </Route>
 

@@ -622,3 +622,19 @@
 .ph-pw-eye:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
 .ph-pw-eye svg { width: 18px; height: 18px; }
 .ph-photo-hint { margin: 4px 0 0; font-size: 12px; color: #64748b; text-align: center; }
+/* On/off switch (a real checkbox underneath, so keyboard + screen readers work). */
+.ph-notification .ph-switch, .ph-switch { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; cursor: pointer; position: relative; }
+.ph-switch input { position: absolute; opacity: 0; width: 36px; height: 20px; margin: 0; cursor: pointer; }
+.ph-switch span { display: inline-block; width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .15s; flex: none; }
+.ph-switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.ph-switch input:checked + span { background: #f56508; }
+.ph-switch input:checked + span::after { transform: translateX(16px); }
+.ph-switch input:focus-visible + span { outline: 2px solid #f56508; outline-offset: 2px; }
+.ph-switch input:disabled, .ph-switch input:disabled + span { opacity: .55; cursor: not-allowed; }
+.ph-switch em { margin-left: 8px; line-height: 20px; font-style: normal; font-size: 13px; color: #475569; min-width: 44px; }
+/* Profile checklist */
+.ph-missing ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ph-missing li button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 8px; align-items: center; border: 1px solid #fde2cf; background: #fff8f3; border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; }
+.ph-missing li button:hover { border-color: #f56508; }
+.ph-missing li small { display: block; color: #64748b; }
+.ph-missing .ph-meter { margin-top: 8px; }

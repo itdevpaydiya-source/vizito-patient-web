@@ -1,0 +1,834 @@
+/*
+ * Patient Portal — Motion & Interaction Feedback Pass
+ * Calm, trustworthy healthcare motion system aligned with Material 3 motion
+ * durations (120 / 200 / 300ms), web.dev compositor rules (transform & opacity),
+ * and WCAG 2.2 (2.3.3 Animation from Interactions, 2.4.7 / 2.4.11 Focus Visible).
+ *
+ * Rules:
+ * - Zero hard-coded hex values (tokens only from src/theme/tokens.css)
+ * - No animation or transition above 320ms
+ * - Zero motion on medical data values (vitls, prescriptions, lab numeric tables)
+ * - Desktop-only card hover lift (@media (hover: hover) and (pointer: fine))
+ * - Reduced motion keeps subtle opacity cross-fades while disabling movement
+ */
+
+/* ── 0. Override legacy Motion.css timings cleanly ── */
+:root {
+  --motion-fast: var(--vz-dur-fast);
+  --motion-ui: var(--vz-dur-base);
+  --motion-success: var(--vz-dur-slow);
+  --motion-stagger: var(--vz-dur-stagger);
+  --motion-lift: 2px;
+  --motion-ease: var(--vz-ease-out);
+}
+
+:is(.patient-app-layout, body) :is(.motion-float, .hero-motion-art svg, .motion-pulse, .motion-status-dot::after, .motion-dot-pulse) {
+  animation: none !important;
+}
+
+.patient-app-layout .motion-skeleton {
+  animation: none !important;
+}
+
+/* Keep ambient live/shimmer animations gentle and disabled on reduced motion */
+.patient-app-layout :is(.mr-rx-table, .mr-report table, .lab-trends-table, .care-vitals, .bk-item-table, .ph2-cart-table, .ph2-orders-table, .vz-data-table tbody, [data-medical-value]),
+.patient-app-layout :is(.mr-rx-table, .mr-report table, .lab-trends-table, .care-vitals, .bk-item-table, .ph2-cart-table, .ph2-orders-table, .vz-data-table tbody, [data-medical-value]) :is(td, th, span, strong, b, code, p) {
+  animation: none !important;
+  transition-property: none !important;
+  transform: none !important;
+}
+
+/* ── 1. Global Focus-Visible Ring (WCAG 2.4.7 / 2.4.11) ── */
+body :is(
+  button,
+  a[href],
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="link"]
+) {
+  scroll-margin-top: 88px;
+  scroll-margin-bottom: 88px;
+}
+
+body :is(
+  button,
+  a[href],
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="link"]
+):focus-visible {
+  outline: var(--vz-focus-width) solid var(--vz-focus);
+  outline-offset: var(--vz-focus-offset);
+}
+
+dialog:focus-visible {
+  outline: var(--vz-focus-width) solid var(--vz-focus);
+  outline-offset: calc(var(--vz-focus-width) * -1);
+}
+
+/* Dark sidebar uses high-contrast light focus ring */
+.patient-sidebar :is(button, a[href], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: var(--vz-focus-width) solid var(--vz-on-brand);
+  outline-offset: var(--vz-focus-offset);
+}
+
+/* Keep themed input focus crisp without clipping focus outline */
+.patient-app-layout :is(input, select, textarea, .form-control):focus-visible {
+  outline: var(--vz-focus-width) solid var(--vz-focus);
+  outline-offset: 1px;
+}
+
+/* ── 2. Buttons: Hover tint, 120ms Press (scale .97), Disabled & Busy States ── */
+:is(.patient-app-layout, dialog, .ls-panel, .fm-modal, .ph-dialog, .hj-doctor-drawer) :is(
+  button,
+  a.vz-btn,
+  a.ph2-btn,
+  a.dj-primary,
+  a.dj-secondary,
+  a.hj-primary,
+  a.hj-secondary,
+  a.bko-new,
+  a.lab-v2-cta-btn,
+  a.explore-cta-btn,
+  a.hc2-btn--primary,
+  a.hc2-btn--secondary,
+  a.bk-button,
+  a.dash-primary,
+  a.ur-go,
+  .booking-button,
+  .ph-btn,
+  .hc-btn,
+  .fm-btn,
+  .bb-btn,
+  .cb-go,
+  .vz-back-btn,
+  .vz-chip
+) {
+  transition:
+    transform var(--vz-dur-fast) var(--vz-ease-out),
+    opacity var(--vz-dur-fast) var(--vz-ease-out),
+    background-color var(--vz-dur-fast) var(--vz-ease-out),
+    border-color var(--vz-dur-fast) var(--vz-ease-out),
+    color var(--vz-dur-fast) var(--vz-ease-out),
+    box-shadow var(--vz-dur-fast) var(--vz-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.patient-app-layout, dialog, .ls-panel, .fm-modal, .ph-dialog, .hj-doctor-drawer) :is(
+    button.bg-white,
+    .vz-btn--secondary,
+    .vz-btn--ghost,
+    .vz-back-btn,
+    .dj-secondary,
+    .hj-secondary,
+    .ph2-btn--ghost,
+    .ph2-btn--soft,
+    .hc2-btn--secondary,
+    .booking-button:not(.primary):not(.danger),
+    .bk-button:not(.bk-solid-blue),
+    .ph-btn:not(.ph-primary),
+    .vz-chip:not([aria-pressed="true"]):not([aria-selected="true"]):not(.is-active)
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--vz-surface-subtle);
+    border-color: var(--vz-border-strong);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.patient-app-layout, dialog, .ls-panel, .fm-modal, .ph-dialog, .hj-doctor-drawer) :is(
+    button,
+    a.vz-btn,
+    a.ph2-btn,
+    a.dj-primary,
+    a.dj-secondary,
+    a.hj-primary,
+    a.hj-secondary,
+    a.bko-new,
+    a.lab-v2-cta-btn,
+    a.explore-cta-btn,
+    a.hc2-btn--primary,
+    a.hc2-btn--secondary,
+    a.bk-button,
+    a.dash-primary,
+    a.ur-go,
+    .booking-button,
+    .ph-btn,
+    .hc-btn,
+    .fm-btn,
+    .bb-btn,
+    .cb-go,
+    .vz-back-btn,
+    .vz-chip
+  ):active:not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]) {
+    transform: scale(var(--vz-press-scale));
+  }
+}
+
+:is(.patient-app-layout, dialog, .ls-panel, .fm-modal, .ph-dialog, .hj-doctor-drawer) :is(
+  button,
+  [role="button"]
+):is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+:is(.patient-app-layout, dialog, .ls-panel, .fm-modal, .ph-dialog, .hj-doctor-drawer) :is(
+  [aria-busy="true"],
+  [data-busy="true"]
+) {
+  cursor: progress;
+}
+
+.vz-btn-spinner,
+.vz-btn__spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+/* ── 3. Cards: Desktop-only Hover Lift (-2px + shadow token, 200ms) ── */
+.patient-app-layout :is(
+  .vz-card--interactive,
+  [data-motion-service-card],
+  .motion-hover-card,
+  .explore-provider-card,
+  .dj-card,
+  .hj-card,
+  .lab-v2-card,
+  .lab-provider-card,
+  .lab-order-card,
+  .lab-test-card,
+  .ph2-med-card,
+  .ph2-pharmacy-card,
+  .po-order-card,
+  .care-visit-card,
+  .bk-row,
+  .bko-row,
+  .er-card,
+  .fm-card,
+  .nt-row,
+  .cb-card,
+  .dash-appointments > *,
+  .dash-recent > *,
+  .mr-list > *
+) {
+  transition:
+    transform var(--vz-dur-base) var(--vz-ease-out),
+    box-shadow var(--vz-dur-base) var(--vz-ease-out),
+    border-color var(--vz-dur-base) var(--vz-ease-out);
+}
+
+/* Neutralize touch-device lift & Motion.css 5px override */
+.hover-grow:hover,
+.card-lift:hover,
+.patient-app-layout .motion-hover-card:hover {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .patient-app-layout .motion-hover-card {
+    transition:
+      transform var(--vz-dur-base) var(--vz-ease-out),
+      box-shadow var(--vz-dur-base) var(--vz-ease-out),
+      border-color var(--vz-dur-base) var(--vz-ease-out) !important;
+  }
+
+  .patient-app-layout :is(
+    .vz-card--interactive,
+    [data-motion-service-card],
+    .motion-hover-card,
+    .explore-provider-card,
+    .dj-card,
+    .hj-card,
+    .lab-v2-card,
+    .lab-provider-card,
+    .lab-order-card,
+    .lab-test-card,
+    .ph2-med-card,
+    .ph2-pharmacy-card,
+    .po-order-card,
+    .care-visit-card,
+    .bk-row,
+    .bko-row,
+    .er-card,
+    .fm-card,
+    .nt-row,
+    .cb-card,
+    .dash-appointments > *,
+    .dash-recent > *,
+    .mr-list > *,
+    .hover-grow,
+    .card-lift
+  ):hover {
+    transform: translateY(var(--vz-lift-card));
+    box-shadow: var(--vz-shadow-hover);
+    border-color: var(--vz-border-strong);
+  }
+}
+
+/* ── 4. Route Enter & Tab Indicator / Content Cross-Fade (200ms) ── */
+@keyframes vz-route-enter-motion {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vz-opacity-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main.vz-main > .vz-route-stage {
+    animation: vz-route-enter-motion var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+}
+
+/* Tab strip animated active indicator (GPU translate3d + scaleX) */
+.patient-app-layout .motion-tab-container {
+  position: relative;
+}
+
+.patient-app-layout .motion-tab-container > .motion-tab-underline {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  left: 0;
+  width: 1px;
+  height: 2px;
+  border-radius: var(--vz-radius-pill);
+  background: var(--vz-brand);
+  pointer-events: none;
+  transform-origin: left center;
+  z-index: 2;
+  transition:
+    transform var(--vz-dur-base) var(--vz-ease-out),
+    opacity var(--vz-dur-fast) var(--vz-ease-out);
+  will-change: transform;
+}
+
+.motion-tab-content,
+[data-tab-panel] {
+  animation: vz-tab-fade-a var(--vz-dur-fade) var(--vz-ease-out) both;
+}
+
+@keyframes vz-tab-fade-a {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vz-tab-fade-b {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── 5. Lists Staggered Fade-in (First 8 items, 30ms step, max 240ms) ── */
+@keyframes vz-stagger-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .patient-app-layout .motion-stagger-item {
+    animation: vz-stagger-enter var(--vz-dur-base) var(--vz-ease-out) backwards;
+    animation-delay: calc(min(var(--motion-index, 0), 7) * var(--vz-dur-stagger));
+  }
+  .patient-app-layout .motion-stagger-item:nth-child(n + 9) {
+    animation: none;
+    animation-delay: 0ms;
+  }
+}
+
+/* Skeleton -> Loaded content opacity fade without layout shift */
+.vz-fade-in,
+[data-motion-fade] {
+  animation: vz-opacity-only var(--vz-dur-fade) var(--vz-ease-out) both;
+}
+
+.vz-skeleton,
+.booking-skeleton,
+.bk-skeleton,
+.hj-skeleton,
+.explore-provider-skeleton,
+.lab-schedule-skeleton {
+  contain: layout style;
+}
+
+/* ── 6. Dialogs, Sheets, Drawers, Dropdowns & Toasts (Top-Layer + @starting-style) ── */
+@keyframes vz-dropdown-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vz-panel-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vz-panel-right {
+  from {
+    opacity: 0.6;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Native top-layer <dialog> open + discrete close */
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  ) {
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity var(--vz-dur-base) var(--vz-ease-out),
+      transform var(--vz-dur-base) var(--vz-ease-out),
+      display var(--vz-dur-base),
+      overlay var(--vz-dur-base);
+    transition-behavior: allow-discrete;
+  }
+
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  )[open] {
+    animation: none;
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @starting-style {
+    dialog:is(
+      .vizito-dialog,
+      .vz-dialog,
+      .bk-dialog,
+      .mr-dialog,
+      .lab-action-dialog,
+      .lab-report-dialog,
+      .dash-dialog,
+      .er-dialog,
+      .ph2-dialog,
+      .vz-terms-dialog
+    )[open] {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  /* Drawer variant on desktop */
+  dialog.vz-drawer-panel[open] {
+    transform: translateX(0);
+  }
+  dialog.vz-drawer-panel {
+    transform: translateX(100%);
+    transition:
+      opacity var(--vz-dur-slow) var(--vz-ease-out),
+      transform var(--vz-dur-slow) var(--vz-ease-out),
+      display var(--vz-dur-slow),
+      overlay var(--vz-dur-slow);
+    transition-behavior: allow-discrete;
+  }
+  @starting-style {
+    dialog.vz-drawer-panel[open] {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+
+  /* Bottom sheet on small phones */
+  @media (max-width: 639px) {
+    dialog.vz-dialog {
+      transform: translateY(100%);
+      transition:
+        opacity var(--vz-dur-slow) var(--vz-ease-spring),
+        transform var(--vz-dur-slow) var(--vz-ease-spring),
+        display var(--vz-dur-slow),
+        overlay var(--vz-dur-slow);
+      transition-behavior: allow-discrete;
+    }
+    dialog.vz-dialog[open] {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @starting-style {
+      dialog.vz-dialog[open] {
+        opacity: 0;
+        transform: translateY(28px);
+      }
+    }
+  }
+
+  /* Backdrop fade */
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  )::backdrop {
+    opacity: 0;
+    transition:
+      opacity var(--vz-dur-base) var(--vz-ease-out),
+      display var(--vz-dur-base),
+      overlay var(--vz-dur-base);
+    transition-behavior: allow-discrete;
+  }
+
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  )[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    dialog:is(
+      .vizito-dialog,
+      .vz-dialog,
+      .bk-dialog,
+      .mr-dialog,
+      .lab-action-dialog,
+      .lab-report-dialog,
+      .dash-dialog,
+      .er-dialog,
+      .ph2-dialog,
+      .vz-terms-dialog
+    )[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* Portal overlays, panels & drawers */
+  .ls-overlay,
+  .hj-drawer-backdrop,
+  .fm-overlay,
+  .ph-dialog-backdrop {
+    animation: vz-opacity-only var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+
+  .ls-panel,
+  .hj-doctor-drawer {
+    animation: vz-panel-right var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+
+  .fm-modal,
+  .ph-dialog {
+    animation: vz-stagger-enter var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+
+  .lab-selection-sheet {
+    animation: vz-panel-up var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+
+  /* Dropdowns, popovers & action menus */
+  :is(
+    .themed-select-menu,
+    .vz-dialog-popover,
+    .ls-menu,
+    .nt-menu,
+    .po-menu,
+    .care-menu,
+    .bk-detail-menu,
+    .patient-app-layout [role="menu"],
+    header [role="dialog"]
+  ) {
+    transform-origin: top center;
+    animation: vz-dropdown-enter var(--vz-dur-fast) var(--vz-ease-out) both;
+  }
+
+  /* Sonner & shared toasts */
+  [data-sonner-toast],
+  .motion-toast {
+    animation: vz-panel-up var(--vz-dur-base) var(--vz-ease-out) both;
+  }
+}
+
+/* ── 7. Feedback: Favourite Heart Pop & Calm Inline Success Check ── */
+@keyframes vz-heart-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vz-fav-btn.is-popped svg {
+    animation: vz-heart-pop 260ms var(--vz-ease-spring);
+  }
+}
+
+.patient-app-layout .motion-success,
+.patient-app-layout .motion-success * {
+  animation-duration: var(--vz-dur-slow) !important;
+}
+
+/* ── 8. Desktop Icon-Only Tooltips (Hover & Keyboard Focus) ── */
+@media (hover: hover) and (pointer: fine) {
+  [data-tooltip] {
+    position: relative;
+  }
+
+  [data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(4px);
+    padding: 5px 10px;
+    border-radius: var(--vz-radius-control);
+    background: var(--vz-ink);
+    color: var(--vz-on-brand);
+    font-size: var(--vz-text-small);
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 60;
+    box-shadow: var(--vz-shadow-sheet);
+    transition:
+      opacity var(--vz-dur-fast) var(--vz-ease-out),
+      transform var(--vz-dur-fast) var(--vz-ease-out);
+  }
+
+  :is(header, dialog header, .vz-header) [data-tooltip]::after,
+  [data-tooltip-pos="bottom"]::after {
+    bottom: auto;
+    top: calc(100% + 8px);
+    transform: translateX(-50%) translateY(-4px);
+  }
+
+  [data-tooltip]:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  [data-tooltip]::after {
+    display: none;
+  }
+}
+
+/* ── 9. Reduced Motion: All Spatial Movement & Spinners Off; Keep Calm Opacity ── */
+@media (prefers-reduced-motion: reduce) {
+  main.vz-main > .vz-route-stage {
+    animation: vz-opacity-only var(--vz-dur-fade) ease-out both;
+  }
+
+  .patient-app-layout .motion-stagger-item {
+    animation: vz-opacity-only var(--vz-dur-fade) ease-out backwards !important;
+    animation-delay: 0ms !important;
+  }
+
+  .patient-app-layout .motion-tab-container > .motion-tab-underline {
+    transition: opacity var(--vz-dur-fade) ease-out !important;
+  }
+
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  ) {
+    opacity: 0;
+    transform: none;
+    transition:
+      opacity var(--vz-dur-fade) ease-out,
+      display var(--vz-dur-fade),
+      overlay var(--vz-dur-fade);
+    transition-behavior: allow-discrete;
+  }
+
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  )[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    dialog:is(
+      .vizito-dialog,
+      .vz-dialog,
+      .bk-dialog,
+      .mr-dialog,
+      .lab-action-dialog,
+      .lab-report-dialog,
+      .dash-dialog,
+      .er-dialog,
+      .ph2-dialog,
+      .vz-terms-dialog
+    )[open] {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
+  dialog:is(
+    .vizito-dialog,
+    .vz-dialog,
+    .bk-dialog,
+    .mr-dialog,
+    .lab-action-dialog,
+    .lab-report-dialog,
+    .dash-dialog,
+    .er-dialog,
+    .ph2-dialog,
+    .vz-terms-dialog
+  )::backdrop {
+    transition:
+      opacity var(--vz-dur-fade) ease-out,
+      display var(--vz-dur-fade),
+      overlay var(--vz-dur-fade);
+    transition-behavior: allow-discrete;
+  }
+
+  :is(
+    .ls-overlay,
+    .ls-panel,
+    .hj-drawer-backdrop,
+    .hj-doctor-drawer,
+    .fm-overlay,
+    .fm-modal,
+    .ph-dialog-backdrop,
+    .ph-dialog,
+    .lab-selection-sheet,
+    .themed-select-menu,
+    .vz-dialog-popover,
+    .ls-menu,
+    .nt-menu,
+    .po-menu,
+    .care-menu,
+    .bk-detail-menu,
+    [data-sonner-toast],
+    .motion-toast
+  ) {
+    animation: vz-opacity-only var(--vz-dur-fade) ease-out both;
+    transform: none;
+  }
+
+  .vz-btn__spinner,
+  .vz-btn-spinner,
+  .animate-spin,
+  .ls-spin,
+  .motion-skeleton,
+  .vz-skeleton,
+  .vz-live-dot,
+  .vz-badge__dot,
+  .motion-success,
+  .motion-success * {
+    animation: none !important;
+  }
+
+  [data-tooltip]::after {
+    transform: translateX(-50%);
+    transition: opacity var(--vz-dur-fade) ease-out;
+  }
+
+  [data-tooltip]:is(:hover, :focus-visible)::after {
+    transform: translateX(-50%);
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}

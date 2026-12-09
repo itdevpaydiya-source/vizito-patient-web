@@ -22,7 +22,7 @@ it('uses confirmed payment states and the real collection method',()=>{
  expect(confirmationPayment({payment_status:'REFUNDED',payment_mode:'UPI',visit_type:'LAB_VISIT'}).label).toBe('Refunded');expect(confirmationPayment({payment_status:'PAID',payment_mode:'CASH',visit_type:'LAB_VISIT'}).label).not.toBe('Paid online');
 });
 it('shows the supplied home visit code, never a fabricated one',()=>{
- const html=renderToStaticMarkup(<HomeVisitCode code="1847"/>);expect(html).toContain('1847');expect(html).toContain('Share only with your collector');expect(renderToStaticMarkup(<HomeVisitCode/>)).toBe('');
+ const html=renderToStaticMarkup(<HomeVisitCode code="184729"/>);expect(html).toContain('184729');expect(html).toContain('Share only with your collector, at your door.');expect(renderToStaticMarkup(<HomeVisitCode/>)).toBe('');
 });
 it('has one preparation line and a fasting reminder only when needed',()=>{
  expect(preparationText({patient_instructions:'Water is allowed; fast for 8 hours.',fasting_hours:8})).toBe('Water is allowed; fast for 8 hours.');expect(preparationText({fasting_hours:8})).toBe('Fasting 8 hours needed');

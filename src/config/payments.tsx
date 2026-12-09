@@ -8,12 +8,9 @@ export const PAYMENTS_SIMULATED = import.meta.env.VITE_REAL_PAYMENTS !== 'true';
 export const paidLabel = (mode?: string | null) => `${PAYMENTS_SIMULATED ? 'Payment recorded — test mode' : 'Paid'}${mode ? ` · ${mode}` : ''}`;
 
 /** What happens to the money on a refund (amount already formatted, e.g. "₹750"). */
-export const refundText = (amount: string) => (PAYMENTS_SIMULATED
-  ? `A test refund of ${amount} is recorded — no real bank transfer is made in test mode.`
-  : `${amount} is being refunded to your original payment method (usually 5–7 working days).`);
-export const refundWillText = (amount: string) => (PAYMENTS_SIMULATED
-  ? `Your test payment of ${amount} will be marked refunded — no real money moves in test mode.`
-  : `Your ${amount} will be refunded to your original payment method.`);
+// Policy 8 Dec: every refund goes to the Vizito wallet (no bank refunds), test mode included.
+export const refundText = (amount: string) => `${amount} has been refunded to your Vizito wallet. Use it on your next booking.`;
+export const refundWillText = (amount: string) => `Your ${amount} goes back to your Vizito wallet.`;
 
 /** Shown wherever a patient chooses or sees an online payment. */
 export function TestPaymentNote({ className = '' }: { className?: string }) {

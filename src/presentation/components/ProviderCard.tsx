@@ -4,6 +4,7 @@ import { Star, MapPin, ShieldCheck, Stethoscope, Building2, FlaskConical, Pill, 
 import BusinessImage from './BusinessImage';
 import FavoriteButton from './FavoriteButton';
 import DoctorTrustDetails from './DoctorTrustDetails';
+import { formatDoctorName } from '../../utils/doctorLabel';
 import { pauseText, type ProviderItem } from '../../services/types';
 import { useSearchArea, nearest, metresBetween, formatDistance } from '../../services/location';
 
@@ -70,14 +71,14 @@ export default function ProviderCard({ p, compact = false }: { p: ProviderItem; 
       <div className="flex items-start gap-3">
         <BusinessImage key={`${p.id}:${p.logo || ''}`} p={p} className={`${compact ? 'w-12 h-12 rounded-xl' : 'w-14 h-14 rounded-2xl'} border border-slate-100 shrink-0`} />
         <div className="min-w-0 flex-1">
-          <p className="inline-flex max-w-full items-center gap-1 rounded-full border border-orange-100 bg-orange-50/70 px-2 py-1 text-[10px] font-bold text-orange-800"><Icon className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.specialtyOrType && k !== 'other' && !/^(doctor|diagnostics|pharmacy|homecare)$/i.test(p.specialtyOrType) ? p.specialtyOrType : M.label}</span></p>
-          <h3 className="mt-1.5 min-h-[2.75rem] font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-orange-900">{p.name}</h3>
+          <p className="inline-flex max-w-full items-center gap-1 rounded-full border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-xs font-semibold text-teal-800"><Icon className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{p.specialtyOrType && k !== 'other' && !/^(doctor|diagnostics|pharmacy|homecare)$/i.test(p.specialtyOrType) ? p.specialtyOrType : M.label}</span></p>
+          <h3 className="mt-1.5 min-h-[2.75rem] font-semibold text-slate-900 leading-snug line-clamp-2 group-hover:text-teal-900">{k === 'doctor' ? formatDoctorName(p.name) : p.name}</h3>
           <p className="min-h-5 text-xs text-slate-600 flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1">
-            {p.rating ? <><Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /><b>{p.rating.average.toFixed(1)}</b><span className="text-slate-400">({p.rating.count} ratings)</span></> : <span className="text-slate-500">New to Vizito · not rated yet</span>}
+            {p.rating ? <><Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" /><b>{p.rating.average.toFixed(1)}</b><span className="text-slate-500">({p.rating.count} ratings)</span></> : <span className="text-slate-500">New to Vizito · not rated yet</span>}
             {k === 'doctor' && p.registrationVerified && <span className="inline-flex items-center gap-0.5 text-emerald-700 font-bold"><ShieldCheck className="w-3.5 h-3.5" /> Verified</span>}
           </p>
         </div>
-        <FavoriteButton partnerId={p.id} name={p.name} className="w-8 h-8" />
+        <FavoriteButton partnerId={p.id} name={(k === 'doctor' ? formatDoctorName(p.name) : p.name) || undefined} className="w-11 h-11 min-w-[44px] min-h-[44px]" />
       </div>
 
       <div className={`${compact ? 'min-h-[4rem] px-3 py-2' : 'min-h-[5.5rem] px-3.5 py-3'} flex-1 rounded-xl bg-slate-50/80 border border-slate-100 text-xs text-slate-600 space-y-1.5`}>

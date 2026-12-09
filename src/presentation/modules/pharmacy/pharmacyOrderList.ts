@@ -23,7 +23,7 @@ export function orderListStatus(o:PatientOrder) {
  if(o.status==='CANCELLED')return 'Cancelled';
  if(o.status==='FULFILLMENT_FAILED')return 'Could not be fulfilled';
  if(canPayOrder(o))return o.payment_status==='FAILED' ? 'Payment unsuccessful' : 'Payment pending';
- return ({CREATED:'Awaiting pharmacy confirmation',AWAITING_PAYMENT:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PAID:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PROCESSING:'Being packed',READY_FOR_PICKUP:'Ready for pickup',OUT_FOR_DELIVERY:'Out for delivery',COMPLETED:'Completed'}[o.status] || o.status);
+ return ({CREATED:'Awaiting pharmacy confirmation',AWAITING_PAYMENT:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PAID:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PROCESSING:'Being packed',READY_FOR_PICKUP:'Ready for pickup',OUT_FOR_DELIVERY:(o as PatientOrder & { delivery_person_name?: string | null }).delivery_person_name?'Out for delivery':'Packed, delivery being arranged',COMPLETED:'Completed'}[o.status] || o.status);
 }
 export function inDateRange(value:string,range:string,from='',to='',now=new Date()) {
  const date=new Date(value);if(range==='all')return true;

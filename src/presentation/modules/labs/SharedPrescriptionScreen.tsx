@@ -57,6 +57,7 @@ export default function SharedPrescriptionScreen() {
               <div className="text-right text-sm">
                 <p className="font-mono font-bold text-slate-900">{rx.prescription_number}</p>
                 <p className="text-slate-500">{day(rx.date)}</p>
+                {(rx as any).pickup_code && <p className="mt-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-900">Pickup code <span className="font-mono tracking-widest">{(rx as any).pickup_code}</span></p>}
               </div>
             </div>
 

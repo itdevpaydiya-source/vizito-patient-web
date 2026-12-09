@@ -132,6 +132,9 @@ export function addressSearchUrl(address: string): string {
 export const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 
 /** The street address at a point (OpenStreetMap reverse lookup), split into address-form fields. */
+/** City + state for a 6-digit PIN code (first match, then the address at it). Null when not found. */
+export async function pinLookup(pin:string):Promise<{city:string;state:string;lat:number;lng:number}|null>{if(!/^\d{6}$/.test(pin))return null;const list=await geocode(`/search?format=jsonv2&accept-language=en&countrycodes=in&limit=1&addressdetails=1&postalcode=${pin}&country=India`).catch(()=>null)||await geocode(`/search?format=jsonv2&accept-language=en&countrycodes=in&limit=1&addressdetails=1&q=${pin}, India`);const x=Array.isArray(list)?list[0]:null;if(!x)return null;const a=x.address||{};const city=[a.city,a.town,a.village,a.state_district].find((v:unknown)=>typeof v==='string'&&isLatin(v))||'';const state=typeof a.state==='string'&&isLatin(a.state)?a.state:'';return city||state?{city,state,lat:Number(x.lat),lng:Number(x.lon)}:null;}
+
 export async function addressAt(p: LatLng): Promise<{ line1: string; area: string; city: string; state: string; pincode: string; text: string } | null> {
   const raw = (await geocode(`/reverse?format=jsonv2&accept-language=en&addressdetails=1&zoom=18&lat=${p.lat}&lon=${p.lng}`))?.address || {};
   // English (Latin script) only: a value OpenStreetMap has only in a local script is left out for the user to type.

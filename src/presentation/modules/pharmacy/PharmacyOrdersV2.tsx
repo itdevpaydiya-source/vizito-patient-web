@@ -6,6 +6,7 @@ import {
 import MediaImage from '../../components/MediaImage';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import VizitoPagination from '../../components/navigation/VizitoPagination';
+import { BookingRowSkeleton } from '../../components/ui';
 import {
   getMyOrderCountsApi, getMyOrdersGroupedPageApi, getPharmacyRequestsApi,
   type MyOrderCounts, type Paged, type PatientOrderV2,
@@ -15,6 +16,7 @@ import { useSearchArea, formatDistance } from '../../../services/location';
 import { pharmacyDistance } from './pharmacyDiscovery';
 import { requestGroup } from './prescriptionRequests';
 import PrescriptionRequestsList from './PrescriptionRequestsList';
+import DoctorSentPrescriptions, { doctorSentPrescriptions } from './DoctorSentPrescriptions';
 import { money, orderStatusLabel, orderStatusTone, shortOrderId, dayTime } from './pharmacyV2Ui';
 import type { PharmacyRequestItem, ProviderItem } from '../../../services/types';
 import './PharmacyV2.css';
@@ -45,6 +47,7 @@ export default function PharmacyOrdersV2() {
   const [orders, setOrders] = useState<Paged<PatientOrderV2> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
   const [page, setPage] = useState(1);
   const [term, setTerm] = useState(params.get('q') || '');
   const [query, setQuery] = useState(params.get('q') || '');
@@ -57,6 +60,7 @@ export default function PharmacyOrdersV2() {
   const [requestsLoading, setRequestsLoading] = useState(true);
 
   const pharmacyById = useMemo(() => new Map(pharmacies.map((p) => [p.id, p])), [pharmacies]);
+  const doctorSent = useMemo(() => doctorSentPrescriptions(prescriptions.values(), requests), [prescriptions, requests]);
   const pharmacyNames = useMemo(() => new Map(pharmacies.map((p) => [p.id, p.name])), [pharmacies]);
 
   useEffect(() => {
@@ -120,7 +124,7 @@ export default function PharmacyOrdersV2() {
       .catch(() => { if (active) { setError('Unable to load your pharmacy orders. Please try again.'); setOrders(null); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [requestsMode, tab, page, query, dateFrom]);
+  }, [requestsMode, tab, page, query, dateFrom, retryTick]);
 
   const setTab = (next: string) => {
     const search = new URLSearchParams(params);
@@ -207,12 +211,13 @@ export default function PharmacyOrdersV2() {
             <button type="button" role="tab" aria-selected onClick={() => undefined}>Prescription requests</button>
           </div>
           {requestError && <p role="alert" className="ph2-error">{requestError}</p>}
-          {requestsLoading ? <div className="ph2-card"><p role="status" className="ph2-muted">Loading prescription requests...</p></div> : requests.length ? (
+          {!requestsLoading && <DoctorSentPrescriptions items={doctorSent} />}
+          {requestsLoading ? <BookingRowSkeleton count={3} /> : requests.length ? (
             <PrescriptionRequestsList {...requestProps(
               requests.filter((request) => !query || [request.id, request.beneficiary_name, request.requested_items, pharmacyNames.get(request.pharmacy_partner_id)].filter(Boolean).join(' ').toLowerCase().includes(query.toLowerCase())),
               requests,
             )} />
-          ) : (
+          ) : doctorSent.length ? null : (
             <div className="ph2-empty">
               <FileText />
               <h3>No prescription requests yet</h3>
@@ -237,10 +242,10 @@ export default function PharmacyOrdersV2() {
               <XCircle />
               <h2>Unable to load your orders</h2>
               <p>{error}</p>
-              <button type="button" className="ph2-btn ph2-btn--ghost" onClick={() => setPage((value) => value)}>Retry</button>
+              <button type="button" className="ph2-btn ph2-btn--ghost" onClick={() => setRetryTick((v) => v + 1)}>Retry</button>
             </div>
           ) : loading ? (
-            <div className="ph2-card"><p role="status" className="ph2-muted">Loading your pharmacy orders...</p></div>
+            <BookingRowSkeleton count={3} />
           ) : !orders || orders.items.length === 0 ? (
             <div className="ph2-card ph2-orders-empty">
               <FileText />
@@ -274,7 +279,7 @@ export default function PharmacyOrdersV2() {
                           </td>
                           <td><span className="ph2-order-id">#{shortOrderId(order.id)}</span></td>
                           <td>{order.items.length} item{order.items.length === 1 ? '' : 's'}</td>
-                          <td><span className="ph2-order-total"><b>{money(order.total_amount)}</b><small>incl. all taxes</small></span></td>
+                          <td><span className="ph2-order-total"><b>{money(Number(order.total_amount) + Number((order as any).patient_fee || 0))}</b><small>{Number((order as any).patient_fee || 0) > 0 ? 'incl. platform fee' : 'incl. all taxes'}</small></span></td>
                           <td>
                             <span className="ph2-chip ph2-chip--slate">
                               {order.fulfillment_type === 'PICKUP' ? <Store /> : <Truck />}
@@ -289,7 +294,7 @@ export default function PharmacyOrdersV2() {
                     })}
                   </tbody>
                 </table>
-                <VizitoPagination page={orders.page} pageSize={10} total={orders.total} onPageChange={setPage} onPageSizeChange={() => undefined} label="pharmacy orders" />
+                <VizitoPagination page={orders.page} pageSize={10} total={orders.total} onPageChange={setPage} label="pharmacy orders" />
               </section>
 
               <div className="ph2-orders-foot">

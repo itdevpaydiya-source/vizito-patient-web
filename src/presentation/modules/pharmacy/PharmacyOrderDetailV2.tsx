@@ -1,10 +1,13 @@
+import { useLiveRefresh } from '../../../utils/useNotificationSocket';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ViewWalletLink from '../../components/ViewWalletLink';
 import {
   AlertTriangle, Check, CheckCircle2, Clock, Copy, CreditCard, Download,
   FileText, LifeBuoy, Lock, MapPin, Phone, RotateCcw, ShieldCheck, ShoppingBag, Store, Truck, User, XCircle,
 } from 'lucide-react';
 import MediaImage from '../../components/MediaImage';
+import { notifySuccess } from '../../../utils/feedback';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import {
   cancelOrderApi, getMyOrderApi, getPharmacyRequestsApi, type PatientOrderV2,
@@ -13,7 +16,6 @@ import type { PharmacyRequestItem } from '../../../services/types';
 import { getProviderDetailApi, type ProviderDetail } from '../../../services/bookingHelper';
 import { paymentMethodLabel } from '../../../utils/paymentLabels';
 import { usePharmacyBaskets } from '../../../services/PharmacyBasketContext';
-import { printPharmacyInvoice } from './pharmacyInvoice';
 import { quoteLines, differentProduct } from './prescriptionRequests';
 import PharmacyPaymentDialog from './PharmacyPaymentDialog';
 import {
@@ -27,6 +29,19 @@ const methodLabel = (order: PatientOrderV2) => {
   const method = order.payments?.[0]?.method || order.payment_method || '';
   return method ? paymentMethodLabel(method) : 'Not recorded';
 };
+
+// Wallet W3c: online payments carry a Vizito platform fee and may be part-paid from the wallet.
+const feeOf = (order: PatientOrderV2) => Number((order as any).patient_fee || 0);
+const walletOf = (order: PatientOrderV2) => Number((order as any).wallet_amount || 0);
+const paidTotal = (order: PatientOrderV2) => Math.round((Number(order.total_amount) + feeOf(order)) * 100) / 100;
+const paidViaText = (order: PatientOrderV2) => {
+  const w = walletOf(order), online = Math.round((paidTotal(order) - w) * 100) / 100;
+  if (w > 0 && online <= 0) return `Vizito wallet ${money(w)}`;
+  if (w > 0) return `Vizito wallet ${money(w)} + ${methodLabel(order)} ${money(online)}`;
+  return methodLabel(order);
+};
+/** Refunds go to the Vizito wallet; a patient cancelling a paid order gets the order total, the pharmacy cancelling = everything. */
+const refundTarget = (order: PatientOrderV2) => String((order as any).refund_reference_id || '').startsWith('wallet:') ? 'your Vizito wallet' : methodLabel(order);
 
 const packText = (medicine: { packaging_type?: string | null; units_per_pack?: number | null } | null | undefined) => {
   if (!medicine) return '';
@@ -52,9 +67,13 @@ const statusExplanation = (order: PatientOrderV2): string => {
     case 'PAID': return 'We have your payment. The pharmacy has 30 minutes to accept the order; if it doesn\'t, the order is cancelled and refunded in full.';
     case 'PROCESSING': return 'Your medicines are being packed and checked by the pharmacist.';
     case 'READY_FOR_PICKUP': return 'Your medicines are packed and waiting at the pharmacy counter.';
-    case 'OUT_FOR_DELIVERY': return `Your medicines are on the way${order.delivery_person_name ? ` with ${order.delivery_person_name}` : ''}. Share the delivery code only when you receive the order.`;
+    case 'OUT_FOR_DELIVERY': return order.delivery_person_name
+      ? `Your medicines are on the way with ${order.delivery_person_name}. Share the delivery code only when you receive the order.`
+      : "Your medicines are packed and billed. The pharmacy is arranging delivery; the delivery person's name and phone will show here. Share the delivery code only when you receive the order.";
     case 'COMPLETED': return delivery ? 'This order was delivered to you.' : 'This order was collected from the pharmacy.';
-    case 'CANCELLED': return order.cancelled_by === 'SYSTEM'
+    case 'CANCELLED': return order.refused
+      ? 'You refused this delivery. The medicines went back to the pharmacy. The delivery fee and the platform fee are not refunded.'
+      : order.cancelled_by === 'SYSTEM'
       ? 'The pharmacy did not respond in time, so this order was cancelled.'
       : order.cancelled_by && order.cancelled_by !== order.patient_id
         ? 'The pharmacy cancelled this order.'
@@ -116,15 +135,8 @@ export default function PharmacyOrderDetailV2() {
   }, [order?.pharmacy_request_id]);
 
   // Keep an in-flight order fresh without a manual reload.
-  useEffect(() => {
-    if (!order || ['COMPLETED', 'CANCELLED', 'FULFILLMENT_FAILED'].includes(order.status)) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void load(true);
-    }, 15000);
-    const focus = () => void load(true);
-    window.addEventListener('focus', focus);
-    return () => { clearInterval(timer); window.removeEventListener('focus', focus); };
-  }, [order?.id, order?.status, load]);
+  // Status changes notify the patient (socket push) -> reload; no polling.
+  useLiveRefresh(() => load(true), { enabled: !!order && !['COMPLETED', 'CANCELLED', 'FULFILLMENT_FAILED'].includes(order.status) });
 
   // A refund is processed by the payment provider; show the change without a page refresh.
   useEffect(() => {
@@ -171,6 +183,7 @@ export default function PharmacyOrderDetailV2() {
     try {
       await navigator.clipboard.writeText(order.id);
       setCopied(true);
+      notifySuccess('Order ID copied');
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setActionError('The order ID could not be copied. Select and copy it instead.');
@@ -217,14 +230,8 @@ export default function PharmacyOrderDetailV2() {
     }
   };
 
-  const invoice = () => {
-    if (!order) return;
-    try {
-      printPharmacyInvoice(order, provider);
-    } catch (failure) {
-      setActionError(errorText(failure, 'The invoice could not be opened.'));
-    }
-  };
+  // Approved invoice page (Share / Download PDF / Print live there).
+  const invoice = () => { if (order) navigate(`/pharmacy-orders/${order.id}/invoice`); };
 
   if (loading) {
     return (
@@ -275,13 +282,18 @@ export default function PharmacyOrderDetailV2() {
     ? addressPin && !addressBase.replace(/\s+/g, '').endsWith(addressPin) ? `${addressBase}, ${addressPin}` : addressBase
     : addressPin;
   const pharmacyName = provider?.business_name || 'Pharmacy';
-  const pharmacyAddress = provider?.pharmacy?.address || '';
-  const pharmacyPhone = provider?.pharmacy?.phone || '';
+  // A pharmacy with several stores: the order is filled (and picked up) at this branch.
+  const branch = (order as any)?.fulfilling_branch as { name: string; address: string; phone: string | null } | null | undefined;
+  const pharmacyAddress = branch?.address || provider?.pharmacy?.address || '';
+  const pharmacyPhone = branch?.phone || provider?.pharmacy?.phone || '';
 
   const billRows = [
     { label: `Items total (${order.items.length} ${order.items.length === 1 ? 'item' : 'items'})`, value: money(order.subtotal_amount) },
     ...(delivery ? [{ label: 'Delivery fee', value: money(order.delivery_fee) }] : []),
     ...(Number(order.discount_amount) > 0 ? [{ label: 'Discount', value: `− ${money(order.discount_amount)}` }] : []),
+    ...(feeOf(order) > 0 ? [{ label: 'Platform fee', value: money(feeOf(order)) }] : []),
+    // Part-fill: items the pharmacy could not supply are not charged.
+    ...(Number(order.unavailable_amount) > 0 ? [{ label: order.payment_method === 'CASH' ? 'Not available (not charged)' : 'Not available (refunded to wallet)', value: `− ${money(order.unavailable_amount)}` }] : []),
   ];
 
   return (
@@ -332,7 +344,7 @@ export default function PharmacyOrderDetailV2() {
 
       {timeline.length > 0 && (
         <section className="ph2-card ph2-timeline-card" aria-label="Order progress">
-          <ol className="ph2-timeline" style={{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))` }}>
+          <ol className="ph2-timeline" style={{ gridTemplateColumns: `repeat(${timeline.length}, minmax(0, 1fr))`, minWidth: timeline.length * 88 }}>
             {timeline.map((step) => {
               const when = dayTime(step.occurred_at);
               return (
@@ -355,7 +367,8 @@ export default function PharmacyOrderDetailV2() {
         </section>
       )}
 
-      {delivery ? (
+      {/* A cancelled or failed delivery has no partner, time or code to show. */}
+      {delivery && ['CANCELLED', 'FULFILLMENT_FAILED'].includes(String(order.status)) ? null : delivery ? (
         <section className="ph2-card ph2-partner" aria-label="Delivery details">
           <span className="ph2-partner-avatar" aria-hidden="true">
             {order.delivery_person_name ? <User /> : <Truck />}
@@ -372,13 +385,13 @@ export default function PharmacyOrderDetailV2() {
           </div>
           {order.delivery_person_phone
             ? <a className="ph2-btn ph2-btn--soft" href={`tel:${order.delivery_person_phone}`}><Phone />Call</a>
-            : <span className="ph2-muted">Phone not provided</span>}
+            : order.delivery_person_name ? <span className="ph2-muted">Phone not provided</span> : <span aria-hidden="true" />}
           <div className="ph2-partner-block">
             <Clock />
             <div>
               <b>Expected delivery</b>
-              <strong>{order.delivery_eta ? deliveryEtaText(order.delivery_eta) : deliveredAt ? 'Delivered' : 'After dispatch'}</strong>
-              <small>{deliveredAt ? dateTime(deliveredAt) : order.delivery_eta ? dateTime(order.delivery_eta) : 'The pharmacy sets this when dispatching'}</small>
+              <strong>{order.delivery_eta ? deliveryEtaText(order.delivery_eta) : deliveredAt ? 'Delivered' : order.delivery_person_name ? 'Time not given' : 'After dispatch'}</strong>
+              <small>{deliveredAt ? dateTime(deliveredAt) : order.delivery_eta ? dateTime(order.delivery_eta) : order.delivery_person_name ? 'Call the delivery person for the time' : 'The pharmacy sets this when dispatching'}</small>
             </div>
           </div>
           <div className="ph2-partner-block">
@@ -386,7 +399,7 @@ export default function PharmacyOrderDetailV2() {
             <div>
               <b>Delivery code</b>
               <strong className={code ? 'ph2-delivery-code' : undefined}>{code || '—'}</strong>
-              <small>{code ? 'Share this with the delivery partner at handover' : active ? 'Appears when your order is out for delivery' : 'Not available for this order'}</small>
+              <small>{code ? 'Share this with the delivery partner at handover' : active ? 'Appears when your order is out for delivery' : order.status === 'COMPLETED' ? 'Used at handover' : 'Not available for this order'}</small>
             </div>
           </div>
         </section>
@@ -395,6 +408,7 @@ export default function PharmacyOrderDetailV2() {
           <span className="ph2-partner-avatar" aria-hidden="true"><Store /></span>
           <div>
             <h2>{pharmacyName}</h2>
+            {branch && <p><b>{branch.name}</b> branch</p>}
             <p>{pharmacyAddress || 'Collect from the pharmacy counter'}</p>
           </div>
           {pharmacyPhone
@@ -443,7 +457,7 @@ export default function PharmacyOrderDetailV2() {
                       {sub && <small>Replaces {sub.prescribed_name}{sub.note ? ` · ${sub.note}` : ''}</small>}
                       {medicine?.requires_prescription && <span className="ph2-chip ph2-chip--rx" style={{ marginTop: 4 }}><FileText />Prescription required</span>}
                     </div>
-                    <span className="ph2-item-qty">Qty: {item.quantity}</span>
+                    <span className="ph2-item-qty">Qty: {item.quantity}{Number((item as any).unavailable_quantity) > 0 && <small style={{ display: 'block', color: '#b45309', fontWeight: 600 }}>{(item as any).unavailable_quantity} not available</small>}</span>
                     <span className="ph2-item-amount">{money(item.subtotal)}</span>
                   </div>
                 );
@@ -501,7 +515,7 @@ export default function PharmacyOrderDetailV2() {
               {billRows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
               <div className="ph2-bill-total">
                 <dt>{order.payment_status === 'PAID' ? 'Total paid' : 'Total payable'}</dt>
-                <dd>{money(order.total_amount)}</dd>
+                <dd>{money(paidTotal(order))}</dd>
               </div>
             </dl>
 
@@ -509,22 +523,27 @@ export default function PharmacyOrderDetailV2() {
               {order.payment_status === 'PAID' ? <CheckCircle2 /> : order.payment_status === 'REFUNDED' ? <RotateCcw /> : order.payment_status === 'REFUND_PENDING' ? <Clock /> : <CreditCard />}
               <span>
                 {paymentStateLabel(order)}
-                {order.payment_status === 'PAID' && ` · ${methodLabel(order)}`}
+                {order.payment_status === 'PAID' && ` · ${paidViaText(order)}`}
               </span>
             </div>
 
+            {Number(order.unavailable_amount) > 0 && order.payment_method !== 'CASH' && (
+              <p className={order.unavailable_refunded ? 'ph2-ok' : 'ph2-warn'} style={{ marginTop: 10 }}>
+                Some items were not available. {money(order.unavailable_amount)} {order.unavailable_refunded ? 'was added to' : 'is going back to'} your Vizito wallet.
+              </p>
+            )}
             {order.payment_status === 'REFUND_PENDING' && (
               <p className="ph2-warn" style={{ marginTop: 10 }}>
-                {money(order.total_amount)} is being refunded to {methodLabel(order)}. The time it takes to reach your account depends on your bank.
+                Your refund{order.refund_amount != null ? ` of ${money(order.refund_amount)}` : ''} is being processed to your Vizito wallet. It usually appears within a few minutes. <ViewWalletLink />
               </p>
             )}
             {order.payment_status === 'REFUNDED' && (
               <p className="ph2-ok" style={{ marginTop: 10 }}>
-                {money(order.total_amount)} was refunded to {methodLabel(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.
+                Refund{order.refund_amount != null ? ` of ${money(order.refund_amount)}` : ''} sent to {refundTarget(order)}{order.refunded_at ? ` on ${dateTime(order.refunded_at)}` : ''}.{refundTarget(order).toLowerCase().includes('wallet') && <> <ViewWalletLink /></>}
               </p>
             )}
             {order.payment_method === 'CASH' && order.payment_status === 'PENDING' && active && (
-              <p className="ph2-muted" style={{ marginTop: 8 }}>Pay {money(order.total_amount)} when you {delivery ? 'receive the order' : 'collect it'}.</p>
+              <p className="ph2-muted" style={{ marginTop: 8 }}>Pay {money(Number(order.total_amount) - Number(order.unavailable_amount || 0))} when you {delivery ? 'receive the order' : 'collect it'}.</p>
             )}
             {order.payment_status === 'PAID' && !order.invoice_number && (
               <p className="ph2-muted" style={{ marginTop: 8 }}>Invoice available after the pharmacy settles the sale.</p>
@@ -538,9 +557,9 @@ export default function PharmacyOrderDetailV2() {
                   <CreditCard />Pay now · {money(order.total_amount)}
                 </button>
               )}
-              {order.payment_status === 'PAID' && order.invoice_number && (
+              {((order.payment_status === 'PAID' && order.invoice_number) || order.payment_status === 'REFUNDED') && (
                 <button type="button" className="ph2-btn ph2-btn--ghost" onClick={invoice}>
-                  <Download />Download invoice
+                  <Download />{order.payment_status === 'REFUNDED' ? 'View refund note' : 'View invoice'}
                 </button>
               )}
               <button type="button" className="ph2-btn ph2-btn--soft" disabled={!baskets.draftReady} onClick={reorder}>
@@ -557,7 +576,7 @@ export default function PharmacyOrderDetailV2() {
               {order.can_cancel === true && (
                 <p className="ph2-fee-note">
                   {order.payment_status === 'PAID'
-                    ? 'Cancelling a paid order starts a refund to the original payment method.'
+                    ? 'Cancelling a paid order sends the order total back to your Vizito wallet.'
                     : 'You can cancel until the pharmacy bills your order and makes it ready.'}
                 </p>
               )}
@@ -572,6 +591,7 @@ export default function PharmacyOrderDetailV2() {
               <MediaImage kind="business" businessType="pharmacy" name={pharmacyName} src={provider?.image_url} />
               <div>
                 <b>{pharmacyName}</b>
+                {branch && <small>{branch.name} branch</small>}
                 <small>{pharmacyAddress || 'Address not provided'}</small>
                 {pharmacyPhone && <small>Phone: {pharmacyPhone}</small>}
               </div>
@@ -591,14 +611,15 @@ export default function PharmacyOrderDetailV2() {
           onClose={() => { if (!cancelBusy) setCancelOpen(false); }}
           footer={<div className="ph2-dialog-actions">
             <button type="button" className="ph2-btn ph2-btn--ghost" autoFocus disabled={cancelBusy} onClick={() => setCancelOpen(false)}>Keep order</button>
-            <button type="button" className="ph2-btn ph2-btn--danger" disabled={cancelBusy} onClick={() => void cancelOrder()}>
+            <button type="button" className="ph2-btn ph2-btn--danger" aria-busy={cancelBusy} disabled={cancelBusy} onClick={() => void cancelOrder()}>
+              {cancelBusy && <span className="vz-btn__spinner" aria-hidden="true" />}
               {cancelBusy ? 'Cancelling...' : 'Cancel order'}
             </button>
           </div>}
         >
           <p>The pharmacy will be notified and stop preparing this order.</p>
           {order.payment_status === 'PAID' && (
-            <p>{money(order.total_amount)} will be refunded to {methodLabel(order)}. The time it takes to reach your account depends on your bank.</p>
+            <p>{money(order.total_amount)} will go back to your Vizito wallet.{feeOf(order) > 0 ? ` The ${money(feeOf(order))} platform fee is not refunded.` : ''}</p>
           )}
           <label>
             Reason (optional)

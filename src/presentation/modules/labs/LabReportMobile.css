@@ -1,0 +1,12 @@
+/* Lab report results on phones (booking dialog + medical-records report): one readable card per
+   result instead of a 4-column 10px table. Selectors are one step more specific than MedicalRecords.css. */
+@media (max-width: 600px) {
+  .mr-report table.mr-results, .mr-report table.mr-results tbody, .mr-report table.mr-results tr, .mr-report table.mr-results td { display: block; width: 100%; }
+  .mr-report table.mr-results thead { display: none; }
+  .mr-report table.mr-results tbody tr { padding: 10px 12px; border-bottom: 1px solid #edf1f5; }
+  .mr-report table.mr-results tbody td { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0; border: 0; font-size: 14px; text-align: right; }
+  .mr-report table.mr-results tbody td::before { content: attr(data-label); color: #5c7aa1; font-size: 13px; font-weight: 600; text-align: left; }
+  .mr-report table.mr-results tbody td:first-child { display: block; font-size: 15px; font-weight: 700; text-align: left; }
+  .mr-report table.mr-results tbody td:first-child::before { display: none; }
+  .mr-report table.mr-results tbody td > small { flex-basis: 100%; font-size: 12px; }
+}

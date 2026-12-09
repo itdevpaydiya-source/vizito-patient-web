@@ -382,6 +382,9 @@
 .hc2-sum-total { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--hc-line); padding: 11px 0 12px; }
 .hc2-sum-total span { color: #334155; font-size: 12.5px; font-weight: 750; }
 .hc2-sum-total b { color: var(--hc-ink); font-size: 22px; font-weight: 850; }
+.hc2-sum-total.hc2-sum-sub { padding: 9px 0 0; }
+.hc2-sum-total.hc2-sum-sub b { font-size: 14px; font-weight: 750; }
+.hc2-sum-sub + .hc2-sum-total { border-top: 0; }
 .hc2-sum-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 9px !important; border-radius: 8px; background: #eff6ff; padding: 9px 10px; color: #1e40af; font-size: 10px; line-height: 1.4; }
 .hc2-sum-note svg { width: 13px; height: 13px; flex: none; margin-top: 1px; }
 

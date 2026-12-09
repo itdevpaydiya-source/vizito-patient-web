@@ -1,3 +1,5 @@
+import { usePlatformFee } from '../../../services/walletPolicy';
+import { branchAddress } from '../../../services/branchAddress';
 import BookingForChip,{useFamilyBookingSelection} from '../family/BookingForChip';
 import {providerDistance} from '../../components/ProviderCard';
 import {SuccessCheck} from '../../components/motion/Motion';
@@ -270,7 +272,7 @@ export default function UniversalBookingScreen() {
                         <div className="space-y-2 text-xs text-slate-600">
                           {p.org.locations.length > 0 && (
                             <p className="flex items-start gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                              <span>{p.org.locations.slice(0, 2).map((l) => [l.area || l.name, l.city].filter(Boolean).join(', ')).join(' · ')}{p.org.locations.length > 2 ? ` +${p.org.locations.length - 2} more` : ''}</span>
+                              <span>{p.org.locations.slice(0, 2).map((l) => branchAddress(l) || l.name).join(' · ')}{p.org.locations.length > 2 ? ` +${p.org.locations.length - 2} more` : ''}</span>
                             </p>
                           )}
                           {p.org.departments.length > 0 && (
@@ -323,7 +325,11 @@ export default function UniversalBookingScreen() {
   // Video is priced at the video fee (the slot carries both), so the fee shown is the fee charged.
   const branchFee = isHospital ? (consultType === 'Video' ? selectedDepartment?.online_fee : selectedDepartment?.in_person_fee) : null;
   const rawConsultationFee: number | null = branchFee ?? (consultType === 'Video' ? selectedSlot?.video_fee ?? selectedSlot?.fee : selectedSlot?.fee) ?? (consultType === 'Video' ? providerDetail?.doctor?.video_consultation_fee : providerDetail?.doctor?.in_clinic_fee) ?? null;
-  const payableTotal = createdBooking ? Number(createdBooking.total_amount) : Number(rawConsultationFee ?? 0);
+  // Online payments add the Vizito platform fee (server value); paying at the clinic does not.
+  const platformFeeValue = usePlatformFee();
+  const consultPrice = Number(rawConsultationFee ?? 0);
+  const onlineFee = paymentMode === 'CASH' ? 0 : (platformFeeValue ?? 0);
+  const payableTotal = createdBooking ? Number(createdBooking.total_amount) : consultPrice + onlineFee;
 
   // Derived (never stored) so the Clinic/Branch display and the slots grid can never disagree or go
   // stale — both read straight from the current `slots`/`selectedSlot` state on every render.
@@ -1418,7 +1424,6 @@ export default function UniversalBookingScreen() {
                   { id: 'CARD', label: 'Credit / Debit Card', icon: CreditCard },
                   { id: 'NETBANKING', label: 'Net Banking', icon: Building },
                   { id: 'WALLET', label: 'Wallets', icon: Wallet },
-                  { id: 'CASH', label: 'Pay at Clinic', icon: DollarSign, badge: 'In-Person' },
                 ].map((m) => {
                   const Icon = m.icon;
                   const sel = paymentMode === m.id;
@@ -1563,11 +1568,11 @@ export default function UniversalBookingScreen() {
               <div className="space-y-2 text-xs font-semibold text-slate-600">
                 <div className="flex justify-between">
                   <span>Doctor Consultation Fee</span>
-                  <span className="font-bold text-slate-800">₹{payableTotal}</span>
+                  <span className="font-bold text-slate-800">₹{consultPrice}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Platform &amp; Convenience Fee</span>
-                  <span className="font-bold text-emerald-600"><span className="line-through text-slate-400 mr-1">₹25</span>FREE</span>
+                  <span>Platform Fee{paymentMode === 'CASH' ? ' (online payments only)' : ''}</span>
+                  <span className="font-bold text-slate-800">₹{onlineFee}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Taxes &amp; GST</span>

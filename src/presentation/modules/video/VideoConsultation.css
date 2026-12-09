@@ -109,17 +109,28 @@
 /* Three-column Waiting Room Grid */
 .video-wr-grid {
   display: grid;
-  grid-template-columns: 320px 1.4fr 340px;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 320px);
   gap: 24px;
   align-items: start;
 }
+.video-wr-grid > * { min-width: 0; }
 
-@media (max-width: 1180px) {
+/* The app sidebar takes ~256px, so three columns only fit on wide screens. */
+@media (max-width: 1500px) {
   .video-wr-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .video-wr-grid > *:nth-child(3) {
     grid-column: span 2;
+  }
+}
+
+@media (max-width: 1100px) {
+  .video-wr-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .video-wr-grid > *:nth-child(3) {
+    grid-column: auto;
   }
 }
 
@@ -238,7 +249,7 @@
 /* Middle Card: Device Check */
 .video-device-check-grid {
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 18px;
   margin-bottom: 20px;
 }

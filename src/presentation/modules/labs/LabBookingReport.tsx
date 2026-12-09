@@ -1,5 +1,7 @@
+import { formatDoctorName } from '../../../utils/doctorLabel';
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import '../records/MedicalRecords.css';
+import './LabReportMobile.css';
 import { useState, useEffect } from 'react';
 import LabReportImages from './LabReportImages';
 import LabReportDocument from './LabReportDocument';
@@ -54,8 +56,8 @@ export function ShareBlock({ orderId }: { orderId: string }) {
       {o.ordering_doctor && <p className="text-[11px] text-slate-500">{o.ordering_doctor} ordered these tests and already has the report.</p>}
       {o.shared.map((x) => (
         <p key={x.doctor_partner_id} className="text-xs text-slate-700 flex items-center justify-between gap-2">
-          <span>Shared with <b>{x.doctor_name}</b></span>
-          <button disabled={busy} onClick={() => run(() => unshareReportApi(orderId, x.doctor_partner_id), `Stopped sharing with ${x.doctor_name}.`)} className="text-xs font-bold text-rose-700 hover:underline">Stop sharing</button>
+          <span>Shared with <b>{formatDoctorName(x.doctor_name)}</b></span>
+          <button disabled={busy} onClick={() => run(() => unshareReportApi(orderId, x.doctor_partner_id), `Stopped sharing with ${formatDoctorName(x.doctor_name)}.`)} className="text-xs font-bold text-rose-700 hover:underline">Stop sharing</button>
         </p>
       ))}
       {choices.length ? (

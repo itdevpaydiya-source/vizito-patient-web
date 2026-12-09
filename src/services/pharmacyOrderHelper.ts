@@ -49,6 +49,7 @@ interface DeliveryOrderInput {
 
 export interface CreateRxOrderInput extends DeliveryOrderInput {
   pharmacy_request_id: string;
+  area_pincode?: string;
   fulfillment_type: OrderFulfillmentType;
   payment_method: PaymentMethod; // required — an order with no payment_method is unclaimable by either path
   items: OrderCartLine[];
@@ -61,6 +62,8 @@ export const createRxOrderApi = async (input: CreateRxOrderInput): Promise<Patie
 
 export interface CreateDirectOrderInput extends DeliveryOrderInput {
   pharmacy_partner_id: string;
+  /** Store pickup: PIN of the patient's search area (branch routing). */
+  area_pincode?: string;
   fulfillment_type: OrderFulfillmentType;
   payment_method: PaymentMethod;
   items: OrderCartLine[];
@@ -178,7 +181,12 @@ export interface MedicineNearPharmacy {
   pincode: string | null;
   pin: { lat: number; lng: number } | null;
   distance_km: number | null;
+  /** Multi-store pharmacy: the store that would fill this order (address/distance above are that store's). */
+  branch?: { id: number; name: string } | null;
   logo_url: string | null;
+  /** Business image rule: the store's own photo, then the pharmacy's uploaded cover. */
+  photo_url?: string | null;
+  cover_url?: string | null;
   store_pickup: boolean;
   home_delivery: boolean;
   delivery_fee: number | null;
@@ -312,6 +320,8 @@ export interface PharmacyWithAll {
   name: string;
   address: string | null;
   distance_km: number | null;
+  /** Multi-store pharmacy: the store that would fill this order (address/distance above are that store's). */
+  branch?: { id: number; name: string } | null;
   home_delivery: boolean;
   delivery_fee: number | null;
   items_total: number;
@@ -415,6 +425,12 @@ export interface PatientOrderV2 extends PatientOrder {
   delivery_person_phone?: string | null;
   delivery_eta?: string | null;
   dispatched_at?: string | null;
+  // 8 Dec policy: price of items the pharmacy could not supply (back to the wallet / not charged).
+  unavailable_amount?: number;
+  unavailable_refunded?: boolean;
+  // Refused at the door: refund_amount = total - delivery fee.
+  refused?: boolean;
+  refund_amount?: number | null;
 }
 
 export const getMyOrdersGroupedPageApi = async (params: {

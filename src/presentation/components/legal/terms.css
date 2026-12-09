@@ -1,0 +1,22 @@
+.vz-terms-dialog{width:min(860px,100%)}
+.vz-terms{color:var(--vz-ink);font-size:var(--vz-text-body);line-height:var(--vz-lh-body)}
+.vz-terms h3{font-size:var(--vz-text-section);font-weight:600;margin:0 0 var(--vz-sp-2);color:var(--vz-ink)}
+.vz-terms p{margin:0 0 var(--vz-sp-3);color:var(--vz-ink-secondary)}
+.vz-terms-draft{display:flex;gap:10px;align-items:flex-start;padding:var(--vz-sp-3) 14px;border-radius:var(--vz-radius-control);background:var(--vz-status-warning-bg);border:1px solid var(--vz-status-warning-border);color:var(--vz-status-warning-text)!important}
+.vz-terms-draft svg{flex-shrink:0;margin-top:2px}
+.vz-terms-meta{font-size:var(--vz-text-small);color:var(--vz-ink-muted)!important}
+.vz-terms-summary{background:var(--vz-surface-subtle);border:1px solid var(--vz-border);border-radius:var(--vz-radius-card);padding:var(--vz-sp-4);margin:var(--vz-sp-3) 0 var(--vz-sp-4)}
+.vz-terms-toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--vz-border)}
+.vz-terms-toc a{display:inline-flex;align-items:center;min-height:var(--vz-target,44px);font-size:var(--vz-text-label);color:var(--vz-brand-deep);text-decoration:none;padding:4px 2px}
+.vz-terms-toc a:hover{text-decoration:underline}
+.vz-terms-section{margin-bottom:var(--vz-sp-4);scroll-margin-top:var(--vz-sp-3)}
+.vz-terms-gap{background:var(--vz-status-warning-bg);color:var(--vz-status-warning-text);border-radius:var(--vz-sp-1);padding:0 3px;font-weight:600}
+.vz-terms-spacer{flex:1}
+.vz-terms-btn{min-height:var(--vz-target,44px);padding:0 var(--vz-sp-4);border-radius:var(--vz-radius-control);border:1px solid var(--vz-border-strong);background:var(--vz-surface);color:var(--vz-ink);font-weight:600;font-size:var(--vz-text-label);cursor:pointer}
+.vz-terms-primary{background:var(--vz-cta);border-color:var(--vz-cta);color:var(--vz-on-brand)}
+.vz-terms-primary:hover:not(:disabled){background:var(--vz-cta-hover);border-color:var(--vz-cta-hover)}
+.vz-terms-primary:disabled{opacity:.6;cursor:not-allowed}
+.vz-legal-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;min-height:44px}
+.vz-legal-row small{display:block;font-size:var(--vz-text-small);font-weight:400;color:var(--vz-ink-muted)}
+.vz-legal-pending{color:var(--vz-status-warning-text)!important}
+@media print{body>*:not(dialog){display:none!important}.vz-terms-toc,.vizito-dialog-footer,.vizito-dialog-close{display:none!important}}

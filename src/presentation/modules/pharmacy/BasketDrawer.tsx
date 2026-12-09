@@ -31,7 +31,7 @@ export default function BasketDrawer({ open, lines, error, pharmacy, onChangePha
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
         <div><h2 ref={heading} tabIndex={-1} id="basket-drawer-title" className="text-lg font-extrabold tracking-tight outline-none">Your basket ({medicineCount})</h2><p className="mt-1 text-xs text-slate-500">{medicineCount} {medicineCount === 1 ? 'medicine' : 'medicines'} {'\u00b7'} {count} {count === 1 ? 'unit' : 'units'}</p></div>
-        <button type="button" aria-label="Close basket" onClick={onClose} className={`${control} hover:bg-slate-50`}><X className="h-5 w-5" /></button>
+        <button type="button" data-tooltip="Close basket" data-tooltip-pos="bottom" aria-label="Close basket" onClick={onClose} className={`${control} hover:bg-slate-50`}><X className="h-5 w-5" /></button>
       </header>
       <div aria-label="Basket contents" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-6">
         <section aria-label="Selected pharmacy" className="flex items-center gap-3 border-b border-slate-100 py-4">

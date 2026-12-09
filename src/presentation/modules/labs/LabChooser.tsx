@@ -7,6 +7,7 @@ import { useSearchArea, nearest, type LatLng } from '../../../services/location'
 import {comparisonDistance, centreLocality, validPin, homeCollection, nextAvailable} from './labComparisonDetails';
 import './LabComparison.css';
 import {LabTrust,verifiedNabl} from './LabCatalogueDetail';
+import {mediaUrl} from '../../../services/businessImage';
 
 // Compare labs for the chosen tests. Built for many labs: search by name, sort (price / report
 // time), a home-collection filter, five at a time. Each card answers what a patient decides on:
@@ -80,7 +81,7 @@ export default function LabChooser({ labs, error, onRetry, city, onCity, selecte
                 <FavoriteButton partnerId={l.id} name={l.name} className="absolute bottom-2.5 right-2.5 z-10" />
                 <div className="lab-choice-main">
                   <input type="radio" name="diagnostic-lab" aria-label={`Select ${l.name}`} checked={sel} onChange={()=>onSelect(l)}/>
-                  <span className="lab-choice-icon">{l.logo_url?<img src={l.logo_url} alt=""/>:<FlaskConical size={24} aria-hidden="true"/>}</span>
+                  <span className="lab-choice-icon">{mediaUrl(l.logo_url)?<img src={mediaUrl(l.logo_url)!} alt="" onError={(e)=>{e.currentTarget.style.display='none'}}/>:<FlaskConical size={24} aria-hidden="true"/>}</span>
                   <div className="lab-choice-details">
                     <div className="lab-choice-title"><strong>{l.name}</strong>{sel&&<span className="lab-selected-pill">Selected</span>}{l.total===cheapest&&uniquePrice&&<span className="lab-best-pill">Lowest price</span>}{l.report_hours===fastest&&uniqueTime&&<span className="lab-best-pill">Fastest report</span>}</div>
                     {l.rating&&l.rating.count>0&&Number.isFinite(l.rating.average)&&<p className="lab-rating">{"\u2605"} {l.rating.average} ({l.rating.count} reviews)</p>}
