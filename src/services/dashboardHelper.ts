@@ -83,6 +83,9 @@ export interface DashboardBooking {
   // Who ended a cancelled visit: PATIENT, or DOCTOR / HOSPITAL when the provider declined it.
   cancelledBy: string | null;
   cancellationReason: string | null;
+  appointmentId?: string | null;          // appointment.id — needed for the OPD live queue endpoint
+  checkedInAt?: string | null;            // appointment.checked_in_at
+  consultationStartedAt?: string | null;  // appointment.consultation_started_at
   // What it is and with whom (from the booking service): never a bare "Appointment".
   kind: 'DOCTOR_VISIT' | 'VIDEO_CONSULT' | 'HOME_VISIT' | 'LAB_TEST' | 'HOME_CARE';
   homeCare: (BookingActions & { next_visit?: NextCareVisit | null; reschedule_visit_id?: string | null; id: string; order_number: string; agency_name: string | null; service_name: string; category: string; kind: string; sessions: number; done: number; status: string; patient_name: string | null; next_date: string | null; next_time: string | null }) | null;
@@ -139,6 +142,9 @@ function mapBooking(b: any): DashboardBooking {
     paymentReferenceId: b?.payment_reference_id ?? null,
     cancelledBy: appt?.cancelled_by ?? b?.cancelled_by ?? null,
     cancellationReason: appt?.cancellation_reason ?? b?.cancellation_reason ?? null,
+    appointmentId: appt?.id != null ? String(appt.id) : null,
+    checkedInAt: appt?.checked_in_at ?? null,
+    consultationStartedAt: appt?.consultation_started_at ?? null,
     kind: b?.kind || (b?.booking_type === 'LAB' ? 'LAB_TEST' : appt?.appointment_type === 'HOME_VISIT' ? 'HOME_VISIT' : appt?.appointment_type === 'VIDEO_CALL' ? 'VIDEO_CONSULT' : 'DOCTOR_VISIT'),
     provider: b?.provider ?? null,
     business: b?.business || null,

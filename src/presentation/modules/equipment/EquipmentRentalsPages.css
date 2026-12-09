@@ -210,12 +210,13 @@
 
 .er-tabs {
   display: flex;
+  align-items: center;
   gap: 4px;
   padding: 4px;
   border: 1px solid #ede4db;
   border-radius: 12px;
   background: #f7f2ec;
-  margin-bottom: 0;
+  margin: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -225,8 +226,10 @@
 }
 
 .er-tabs > button {
+  position: relative;
   flex: 0 0 auto;
   min-height: 44px;
+  margin: 0;
   padding: 8px 16px;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -235,8 +238,15 @@
   color: #475569;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.er-tabs > button::after,
+.er-tabs > button[aria-pressed='true']::after {
+  content: none !important;
+  display: none !important;
 }
 
 .er-tabs > button:hover {
@@ -248,7 +258,7 @@
   background: #ffffff;
   color: #9c4119;
   font-weight: 750;
-  border-color: #eedcc9;
+  border: 1px solid #eedcc9;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07);
 }
 
@@ -317,7 +327,8 @@
   gap: 18px;
 }
 
-.er-groups .lab-group-heading {
+.er-page .er-groups .lab-group-heading {
+  width: fit-content;
   min-height: 44px;
   display: inline-flex;
   align-items: center;

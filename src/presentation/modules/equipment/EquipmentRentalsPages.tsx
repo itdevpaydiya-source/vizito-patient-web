@@ -1106,7 +1106,7 @@ export function EquipmentRentalsList() {
 
       <section className="er-controls-panel" aria-label="Filter and search equipment rentals">
         <div className="er-tabs-wrap">
-          <nav className="booking-tabs po-tabs er-tabs" aria-label="Rental categories">
+          <nav className="er-tabs" aria-label="Rental categories">
             {(['all', 'active', 'upcoming', 'completed', 'cancelled'] as const).map((t) => (
               <button
                 key={t}
