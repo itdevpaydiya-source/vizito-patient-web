@@ -46,6 +46,10 @@ const MainLayout = () => {
   const { role } = useRole();
   const navigate = useNavigate();
   const location = useLocation();
+  // S8: re-mount the page on a new notification (screens without live reload) or when a notification opens it.
+  const [pageKey, setPageKey] = useState(0);
+  useEffect(() => { const on = () => setPageKey((k) => k + 1); window.addEventListener('vizito:page-refresh', on); return () => window.removeEventListener('vizito:page-refresh', on); }, []);
+  const notifMark = String((location.state as { fromNotification?: number } | null)?.fromNotification || '');
   const { t } = useLanguage();
   const { unreadCount, bellItems, loading: notificationsLoading, markAllRead, markRead } = useNotifications();
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -393,7 +397,7 @@ const MainLayout = () => {
               </button>
               {isNotificationsOpen&&<section role="dialog" aria-label="Recent notifications" className="vz-dialog-popover absolute right-0 mt-2 w-[min(380px,calc(100vw-24px))] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
                 <header className="flex items-center justify-between px-4 py-3 border-b border-slate-100"><strong className="text-sm text-slate-900">Notifications {unreadCount>0&&<span className="text-orange-700 font-semibold">({unreadCount} unread)</span>}</strong><button disabled={!unreadCount} onClick={()=>void markAllRead()} className="min-h-11 px-2 text-xs font-bold text-teal-700 disabled:opacity-40">Mark all as read</button></header>
-                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notifications…</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path);}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
+                <div className="max-h-[410px] overflow-y-auto divide-y divide-slate-100">{notificationsLoading&&!bellItems.length?<p className="p-6 text-center text-sm text-slate-500">Loading notifications…</p>:bellItems.length?bellItems.map(n=><BellRow key={n.id} item={n} open={async item=>{if(item.unread)await markRead(item.id);if(item.target_path){setIsNotificationsOpen(false);navigate(item.target_path,{state:{fromNotification:Date.now()}});}}}/>):<p className="p-7 text-center text-sm text-slate-500">No notifications yet.</p>}</div>
                 <button onClick={()=>{setIsNotificationsOpen(false);navigate('/notifications');}} className="w-full min-h-12 bg-slate-50 text-sm font-bold text-slate-800 hover:bg-teal-50">View all notifications &rarr;</button>
               </section>}
             </div>
@@ -478,7 +482,7 @@ const MainLayout = () => {
         <main id="main-content" tabIndex={-1} className="vz-main flex-1 overflow-y-auto overflow-x-hidden">
           <div key={location.pathname} className="w-full min-w-0 vz-route-stage">
             <HandoverCodeBanner />
-            <PharmacyBasketProvider><Outlet /></PharmacyBasketProvider>
+            <PharmacyBasketProvider><Outlet key={`${pageKey}:${notifMark}`} /></PharmacyBasketProvider>
           </div>
         </main>
       </div>

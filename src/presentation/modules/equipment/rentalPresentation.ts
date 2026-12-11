@@ -149,7 +149,9 @@ export function rentalTimeline(o: RentalOrder): BookingTimelineEntry[] {
     ['OUT_FOR_DELIVERY', 'Out for delivery', o.delivery_address.dispatched_at || at('OUT_FOR_DELIVERY')],
     ['ARRIVED', 'Agent arrived', at('ARRIVED')],
     ['DELIVERED', 'Delivered – in use', o.delivered_at || at('DELIVERED')],
-    ['RETURN_SCHEDULED', 'Return scheduled', o.delivery_address.return_schedule?.scheduled_at || at('RETURN_SCHEDULED')],
+    ['RETURN_SCHEDULED', o.delivery_address.return_schedule?.requested_date ? `Return scheduled · preferred ${new Date(o.delivery_address.return_schedule.requested_date.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Return scheduled', o.delivery_address.return_schedule?.scheduled_at || at('RETURN_SCHEDULED')],
+    // R6: an agent is assigned as soon as the return is requested; 'on the way' only when the agent starts the trip.
+    ['PICKUP_ASSIGNED', 'Pickup agent assigned', at('PICKUP_ON_THE_WAY', 'PICKUP_ARRIVED', 'RETURN_COLLECTED', 'RETURNED') || (o.delivery_address.return_schedule?.scheduled_at ?? null)],
     ['PICKUP_ON_THE_WAY', 'Pickup agent on the way', at('PICKUP_ON_THE_WAY')],
     ['PICKUP_ARRIVED', 'Pickup agent arrived', at('PICKUP_ARRIVED')],
     ['RETURNED', 'Returned', o.delivery_address.return_schedule?.collected_at || at('RETURN_COLLECTED', 'RETURNED', 'COMPLETED')],

@@ -351,13 +351,15 @@ export const equipmentService = {
    * Whole approved catalogue for the browse screen. Unlike getCatalogue it THROWS on failure so the
    * screen can show an error with Retry. The API caps a page at 50 items, so pages are followed.
    */
-  async loadCatalogue(filters?: Partial<EquipmentFilterState>, pincode?: string): Promise<PatientEquipmentItem[]> {
+  async loadCatalogue(filters?: Partial<EquipmentFilterState>, pincode?: string, near?: { lat?: number | null; lng?: number | null } | null): Promise<PatientEquipmentItem[]> {
     const limit = 50;
     const all: PatientEquipmentItem[] = [];
     for (let page = 1; page <= 10; page += 1) {
       const params: Record<string, any> = { page, limit };
       if (filters?.search?.trim()) params.search = filters.search.trim();
       if (pincode) params.pincode = pincode;
+      // S10: branches within 10 km of the patient also show (store pickup), like pharmacy.
+      if (near?.lat != null && near?.lng != null) { params.lat = near.lat; params.lng = near.lng; params.radius_km = 10; }
       const res = await apiClient.get('/rental/patient/products', { params });
       const raw = Array.isArray(res.data) ? res.data : res.data?.items;
       if (!Array.isArray(raw)) throw new Error('Invalid equipment catalogue response.');
@@ -539,11 +541,24 @@ export const equipmentService = {
   /**
    * Submit real rental order to backend with atomic stock verification
    */
+  /** R2/R14: the server's fee for pickup or doorstep delivery to this address (what the order will charge). */
+  async deliveryQuote(p: { productId: string; method: 'doorstep' | 'pickup'; pincode?: string; latitude?: number | string | null; longitude?: number | string | null; addressLine?: string }) {
+    const params: Record<string, string> = { product_id: String(p.productId), method: p.method };
+    if (p.pincode) params.pincode = p.pincode;
+    if (p.latitude != null && p.latitude !== '') params.latitude = String(p.latitude);
+    if (p.longitude != null && p.longitude !== '') params.longitude = String(p.longitude);
+    if (p.addressLine) params.address_line = p.addressLine;
+    const res = await apiClient.get('/rental/patient/orders/delivery-quote', { params });
+    return res.data as { ok: boolean; method: 'doorstep' | 'pickup'; fee?: number; distance_km?: number | null; message?: string; store: { name: string; address: string; city: string; pincode: string; phone: string } | null; delivery_available: boolean };
+  },
+
   async createOrder(payload: {
     item: PatientEquipmentItem;
     quote: RentalQuote;
     deliveryAddress: PatientRentalOrder['deliveryAddress'];
     paymentMethod: string;
+    /** R14: store pickup or doorstep delivery. */
+    deliveryMethod?: 'doorstep' | 'pickup';
     quantity?: number;
     /** true = only check the booking rules (no payment, no order) before opening Razorpay. */
     validateOnly?: boolean;
@@ -560,7 +575,7 @@ export const equipmentService = {
         quantity: payload.quantity || 1,
         start_date: payload.quote.startDate,
         end_date: payload.quote.endDate,
-        delivery_method: 'doorstep',
+        delivery_method: payload.deliveryMethod || 'doorstep',
         delivery_fee: payload.quote.deliveryFee,
         delivery_address: payload.deliveryAddress,
       };

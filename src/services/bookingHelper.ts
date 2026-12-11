@@ -36,6 +36,9 @@ export interface ProviderDetail {
 }
 
 export interface Branch {
+  /** Bug #7: set when this is a hospital branch where the doctor works (book it through the hospital flow). */
+  hospital_partner_id?: string | null;
+  hospital_name?: string | null;
   hours?: {day:string;open:string;close:string}[];
   facility_id: number;
   name: string;

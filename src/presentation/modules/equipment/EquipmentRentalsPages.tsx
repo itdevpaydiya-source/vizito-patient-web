@@ -39,7 +39,7 @@ import { paymentMethodLabel } from '../../../utils/paymentLabels';
 import { getProviderReviewsApi, type ProviderReviewSummary } from '../../../services/reviewHelper';
 import { getProvidersApi } from '../../../services/patientHelper';
 import { createTicketApi } from '../../../services/supportHelper';
-import { rentalOrdersApi, type EarlyReturnQuote, type ExtensionPreview, type RentalOrder, type RentalProfile } from './rentalOrdersApi';
+import { rentalOrdersApi, deliveryFeeLabel, type EarlyReturnQuote, type ExtensionPreview, type RentalOrder, type RentalProfile } from './rentalOrdersApi';
 import {
   categoryLabels,
   dueSoon,
@@ -334,7 +334,7 @@ function printRentalInvoice(o: RentalOrder) {
     `${pluralize(o.duration_days, 'day')} × ${money(o.daily_rental_price)} × ${o.quantity}`,
     money(o.bill.rental_fee)
   );
-  addRow('Delivery & handover fee', 'One-time', money(o.bill.delivery_fee));
+  addRow(deliveryFeeLabel(o.delivery_address.fulfilment).replace('Delivery fee', 'Delivery & handover fee'), 'One-time', money(o.bill.delivery_fee));
   addRow('Discount', '—', money(o.bill.discount_amount));
   addRow('Rental total', '', money(o.bill.total_amount), 'inv-total-row');
   addRow('Total paid', '', money(paidAmount(o)), 'inv-summary-row');
@@ -493,10 +493,17 @@ function ActionDialog({
   // No pay later (owner, 8 Dec 2026): on a prepaid order the extension is paid when confirmed (wallet first, Razorpay the rest).
   const walletBal = useWalletBalance();
   const [useWallet, setUseWallet] = useState(true);
-  const extCharge = preview?.pay_now ? Number(preview.additional_total) : 0;
+  // R10 (9 Dec 2026): ask first; pay only after the provider approves.
+  const xr = o.extension_request || null;
+  const extStage: 'ask' | 'waiting' | 'pay' = xr?.status === 'PENDING' ? 'waiting' : o.can_pay_extension ? 'pay' : 'ask';
+  const extCharge = extStage === 'pay' ? Number(xr?.amount || 0) : 0;
   const extSplit = walletSplit(extCharge > 0 ? extCharge : null, walletBal, useWallet);
   const [date, setDate] = useState('');
-  const [address, setAddress] = useState(rentalAddress(o));
+  // R14: a store-pickup order is returned at the same counter (no agent visit).
+  const atStore = o.delivery_method === 'pickup' || o.delivery_address.fulfilment?.method === 'pickup';
+  const storeInfo = o.delivery_address.fulfilment?.store || null;
+  const storeLine = [storeInfo?.name || o.provider.name, storeInfo?.address || o.provider.address, storeInfo?.city, storeInfo?.pincode].filter(Boolean).join(', ');
+  const [address, setAddress] = useState(atStore ? storeLine : rentalAddress(o));
   const [windowVal, setWindowVal] = useState('');
   const [notes, setNotes] = useState('');
   const [ticket, setTicket] = useState<string | null>(null);
@@ -535,7 +542,7 @@ function ActionDialog({
 
   const canConfirm =
     action.kind === 'extend'
-      ? o.can_extend && Boolean(preview) && preview?.new_end_date === end
+      ? extStage === 'waiting' || extStage === 'pay' || (o.can_extend && Boolean(preview) && preview?.new_end_date === end)
       : action.kind === 'return'
       ? o.can_schedule_return && Boolean(date) && Boolean(address.trim()) && earlyChecked === date && (!early || Boolean(fullReason))
       : action.kind === 'cancel'
@@ -549,12 +556,14 @@ function ActionDialog({
     setBusy(true);
     setError('');
     try {
-      if (action.kind === 'extend') {
+      if (action.kind === 'extend' && extStage === 'ask') await rentalOrdersApi.requestExtension(o.id, end);
+      else if (action.kind === 'extend' && extStage === 'waiting') await rentalOrdersApi.cancelExtensionRequest(o.id);
+      else if (action.kind === 'extend') {
         const online = extCharge > 0 ? (extSplit.online ?? extCharge) : 0;
         let payment: unknown;
         try { payment = online > 0 ? await payOnline({ amount: online, purpose: 'equipment_rental', description: `Rental extension ${o.order_number}` }) : undefined; }
         catch (e) { throw new Error(e instanceof PaymentCancelled ? e.message : 'Payment failed. Try again.'); }
-        await rentalOrdersApi.extend(o.id, end, { payment, use_wallet: extCharge > 0 && extSplit.wallet > 0 ? true : undefined });
+        await rentalOrdersApi.extend(o.id, xr!.to_end, { payment, use_wallet: extCharge > 0 && extSplit.wallet > 0 ? true : undefined });
       }
       else if (action.kind === 'return')
         await rentalOrdersApi.scheduleReturn(o.id, {
@@ -615,8 +624,28 @@ function ActionDialog({
         </div>
       ) : (
         <div className="er-dialog-fields">
-          {action.kind === 'extend' && (
+          {action.kind === 'extend' && extStage !== 'ask' && xr && (
             <div className="er-dialog-section">
+              <section className="er-extension-preview" aria-label="Extension request">
+                <p><strong>{extStage === 'waiting' ? 'Waiting for the provider' : 'Approved by the provider'}</strong></p>
+                <dl>
+                  <Row label="Current end date">{rentalDate(xr.from_end)}</Row>
+                  <Row label="New end date">{rentalDate(xr.to_end)}</Row>
+                  <Row label="Extra days">{xr.extra_days}</Row>
+                  <Row label="Extension cost"><strong>{money(xr.amount)}</strong></Row>
+                </dl>
+                <p>{extStage === 'waiting'
+                  ? 'You pay only after the provider approves. We will email you when they answer. You can withdraw the request until then.'
+                  : 'Pay now to confirm the new end date.'}</p>
+                {extStage === 'pay' && extCharge > 0 && <WalletPayPanel balance={walletBal} total={extCharge} on={useWallet} onChange={setUseWallet} disabled={busy} />}
+              </section>
+            </div>
+          )}
+          {action.kind === 'extend' && extStage === 'ask' && (
+            <div className="er-dialog-section">
+              {xr?.status === 'REJECTED' && (
+                <p role="status" className="er-unavailable">Your last request (to {rentalDate(xr.to_end)}) was declined{xr.reason ? `: ${xr.reason}` : '.'}</p>
+              )}
               <p>Current end date: {rentalDate(o.end_date)}</p>
               {o.max_rental_days != null && (
                 <p>Maximum rental period: {pluralize(o.max_rental_days, 'day')}.</p>
@@ -671,8 +700,7 @@ function ActionDialog({
                       <strong>{money(preview.additional_total)}</strong>
                     </Row>
                   </dl>
-                  <p>{preview.pay_when}</p>
-                  {extCharge > 0 && <WalletPayPanel balance={walletBal} total={extCharge} on={useWallet} onChange={setUseWallet} disabled={busy} />}
+                  <p>The provider approves the request first; then you pay {money(preview.additional_total)} to confirm it.</p>
                 </section>
               )}
             </div>
@@ -681,7 +709,7 @@ function ActionDialog({
           {action.kind === 'return' && (
             <div className="er-dialog-section">
               <label>
-                Preferred pickup date
+                {atStore ? 'Date you will bring it back' : 'Preferred pickup date'}
                 <input
                   type="date"
                   required
@@ -726,16 +754,26 @@ function ActionDialog({
                   <p>{early.refund_note} No extra charges. Delivery fee and deposit are unchanged.</p>
                 </section>
               )}
+              {atStore ? (
+                <section className="er-extension-preview" aria-label="Return at the store">
+                  <p><strong>Return at the store</strong></p>
+                  <p>{storeLine || 'The store you collected it from'}{storeInfo?.phone ? ` · ${storeInfo.phone}` : o.provider.phone ? ` · ${o.provider.phone}` : ''}</p>
+                  <p>Bring the equipment during store hours and show the return code from this page at the counter.</p>
+                </section>
+              ) : (
+                <>
+                  <label>
+                    Pickup address
+                    <textarea disabled={busy} required value={address} onChange={(e) => setAddress(e.target.value)} />
+                  </label>
+                  <label>
+                    Preferred time window (optional)
+                    <input disabled={busy} value={windowVal} onChange={(e) => setWindowVal(e.target.value)} />
+                  </label>
+                </>
+              )}
               <label>
-                Pickup address
-                <textarea disabled={busy} required value={address} onChange={(e) => setAddress(e.target.value)} />
-              </label>
-              <label>
-                Preferred time window (optional)
-                <input disabled={busy} value={windowVal} onChange={(e) => setWindowVal(e.target.value)} />
-              </label>
-              <label>
-                Condition or pickup notes (optional)
+                {atStore ? 'Condition notes (optional)' : 'Condition or pickup notes (optional)'}
                 <textarea disabled={busy} value={notes} onChange={(e) => setNotes(e.target.value)} />
               </label>
             </div>
@@ -814,7 +852,11 @@ function ActionDialog({
               {busy
                 ? 'Saving…'
                 : action.kind === 'extend'
-                ? (extCharge > 0 ? (extSplit.online === 0 ? 'Pay from wallet & extend' : `Pay ${money(extSplit.online ?? extCharge)} & extend`) : 'Confirm extension')
+                ? extStage === 'ask'
+                  ? 'Send request'
+                  : extStage === 'waiting'
+                  ? 'Withdraw request'
+                  : (extCharge > 0 ? (extSplit.online === 0 ? 'Pay from wallet & extend' : `Pay ${money(extSplit.online ?? extCharge)} & extend`) : 'Confirm extension')
                 : action.kind === 'return'
                 ? 'Confirm return'
                 : action.kind === 'cancel'
@@ -867,7 +909,9 @@ function RentalActions({
     e.currentTarget.closest('details')?.removeAttribute('open');
   };
 
-  const canExtend = Boolean(order.can_extend && rentalGroup(order) === 'active');
+  const xrStatus = order.extension_request?.status;
+  const canExtend = Boolean((order.can_extend || xrStatus === 'PENDING' || order.can_pay_extension) && rentalGroup(order) === 'active');
+  const extendLabel = order.can_pay_extension ? 'Pay for extension' : xrStatus === 'PENDING' ? 'Extension requested' : 'Extend rental';
   const onlyOneOverflowItem = !order.can_cancel && !order.invoice_number;
 
   return (
@@ -903,7 +947,7 @@ function RentalActions({
           className={`booking-button ${details ? 'primary' : ''}`}
           onClick={() => onAction({ kind: 'extend', order })}
         >
-          Extend rental
+          {extendLabel}
         </button>
       )}
       {order.can_schedule_return && (
@@ -1468,6 +1512,69 @@ const compactTimelineStamp = (s: string) =>
     minute: '2-digit',
   });
 
+/** R4: refund breakdown in plain words. Deposit back = deposit − deductions; early return gives back the unused days. */
+function RefundSummary({ order: o }: { order: RentalOrder }) {
+  const er = o.delivery_address.early_return;
+  const deducted = o.deposit.deductions.reduce((s, d) => s + Number(d.amount || 0), 0);
+  const settled = ['REFUNDED', 'PARTIALLY_REFUNDED', 'RETAINED'].includes(o.deposit.status);
+  const back = o.deposit.refund_amount != null ? Number(o.deposit.refund_amount) : Math.max(0, o.deposit.amount - deducted);
+  const status =
+    o.deposit.status === 'NOT_COLLECTED'
+      ? 'No deposit collected'
+      : o.deposit.status === 'HELD'
+      ? 'Held until the equipment is returned and checked'
+      : o.deposit.status === 'UNDER_REVIEW'
+      ? 'The store is checking the returned equipment'
+      : o.deposit.status === 'RETAINED'
+      ? 'Kept in full for damage'
+      : `Refunded to your Vizito wallet${o.deposit.refunded_at ? ` on ${rentalStamp(o.deposit.refunded_at)}` : ''}`;
+  return (
+    <dl>
+      <Row label="Rent paid">{money(er ? Number(er.new_rental_fee) + Number(er.reduction) : o.bill.rental_fee)}</Row>
+      {er ? (
+        <Row label="Days used">
+          {er.used_days} of {er.original_days} (billed {er.billed_days}{er.minimum_applied ? ', minimum period' : ''}) · {money(er.reduction)} rent back to your wallet
+        </Row>
+      ) : (
+        <Row label="Rental days">{o.duration_days}</Row>
+      )}
+      <Row label="Deposit paid">{money(o.deposit.amount)}</Row>
+      <Row label="Deductions">
+        {o.deposit.deductions.length === 0
+          ? settled ? 'None' : 'None so far'
+          : o.deposit.deductions.map((d, i) => (
+              <span key={`${d.reason}-${i}`} style={{ display: 'block' }}>− {money(d.amount)} · {d.reason}</span>
+            ))}
+      </Row>
+      {/* R17: the damage photos the provider took at return inspection */}
+      {!!o.delivery_address.maintenance?.photos?.length && (
+        <Row label="Damage photos">
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {o.delivery_address.maintenance.photos.map((u, i) => (
+              <a key={u} href={u} target="_blank" rel="noreferrer" aria-label={`Damage photo ${i + 1}`}>
+                <img src={u} alt={`Damage photo ${i + 1}`} style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid #e2e8f0' }} />
+              </a>
+            ))}
+          </span>
+        </Row>
+      )}
+      {/* R19: the Vizito fee is for the booking itself, so it is kept once the rental has run. */}
+      {(Number(o.bill.platform_fee || 0) > 0 || o.bill.fee_waived) && (
+        <Row label="Vizito fee">{o.bill.fee_waived ? 'Waived (free rebook)' : `${money(o.bill.platform_fee || 0)} · kept, not refunded`}</Row>
+      )}
+      <div className="er-fact er-bill-highlight">
+        <dt>{settled ? 'Deposit refunded' : 'Deposit to come back'}</dt>
+        <dd>{money(back)}</dd>
+      </div>
+      <div className="er-fact er-bill-highlight">
+        <dt>{settled ? 'Total back to your wallet' : 'Total to come back'}</dt>
+        <dd>{money(back + Number(er?.reduction || 0))}</dd>
+      </div>
+      <Row label="Status">{status}{settled && back > 0 ? <> · <ViewWalletLink /></> : null}</Row>
+    </dl>
+  );
+}
+
 /** Adaptive rental lifecycle timeline: horizontal on desktop, highlighted vertical stepper on mobile. */
 function RentalResponsiveTimeline({ order }: { order: RentalOrder }) {
   const entries = rentalTimeline(order);
@@ -1675,6 +1782,14 @@ export function EquipmentRentalDetails() {
             </section>
 
             <Handover order={o} />
+            {(o.delivery_address as any)?.feedback?.provider_response?.response_text && (
+              <section className="po-panel er-review-reply" aria-label="Reply to your review">
+                <p className="er-review-reply-head">
+                  <Star aria-hidden="true" /> You rated {(o.delivery_address as any).feedback.rating}/5 · {o.provider.name} replied
+                </p>
+                <p className="er-review-reply-text">“{(o.delivery_address as any).feedback.provider_response.response_text}”</p>
+              </section>
+            )}
             {actionError && (
               <p role="alert" className="er-error">
                 {actionError}
@@ -1689,7 +1804,7 @@ export function EquipmentRentalDetails() {
 
             <div className="er-detail-grid">
               <div className="er-left">
-                <Panel title="Provider details" icon={<Package aria-hidden="true" />}>
+                <Panel title="Provider details" icon={<Package aria-hidden="true" />} className="er-provider-panel">
                   <div className="er-provider">
                     <ProviderImage
                       type="equipment"
@@ -1838,7 +1953,7 @@ export function EquipmentRentalDetails() {
                     >
                       {money(o.bill.rental_fee)}
                     </Row>
-                    <Row label="Delivery fee">{money(o.bill.delivery_fee)}</Row>
+                    <Row label={deliveryFeeLabel(o.delivery_address.fulfilment)}>{money(o.bill.delivery_fee)}</Row>
                     {(Number(o.bill.platform_fee || 0) > 0 || o.bill.fee_waived) && (
                       <Row label={o.bill.fee_waived ? 'Vizito fee (free rebook)' : 'Vizito platform fee'}>{money(o.bill.platform_fee || 0)}</Row>
                     )}
@@ -1921,27 +2036,8 @@ export function EquipmentRentalDetails() {
                       }
                     </span>
                   </div>
-                  <dl>
-                    <Row label="Collected on">
-                      {o.deposit.collected_at ? rentalStamp(o.deposit.collected_at) : null}
-                    </Row>
-                    <Row label="Refunded on">
-                      {o.deposit.refunded_at ? rentalStamp(o.deposit.refunded_at) : null}
-                    </Row>
-                    <Row label="Refund amount">
-                      {o.deposit.refund_amount != null ? money(o.deposit.refund_amount) : null}
-                    </Row>
-                  </dl>
-                  {o.deposit.deductions.length > 0 && (
-                    <div>
-                      <h3>Deductions</h3>
-                      {o.deposit.deductions.map((deduction, i) => (
-                        <p key={`${deduction.reason}-${i}`}>
-                          {money(deduction.amount)} · {deduction.reason}
-                        </p>
-                      ))}
-                    </div>
-                  )}
+                  {/* R4 (9 Dec 2026): what was paid, what was used, what is kept and why, what comes back and where it is. */}
+                  <RefundSummary order={o} />
                   {o.deposit.review_note && <p>{o.deposit.review_note}</p>}
                 </Panel>
 

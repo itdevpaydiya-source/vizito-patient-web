@@ -42,7 +42,7 @@ export default function NotificationsScreen(){
  const load=useCallback(async()=>{const version=++request.current;setLoading(true);setError('');try{const data=await getPatientNotificationFeedApi({page,page_size:pageSize,tab,q:q||undefined,...dates});if(version!==request.current)return;setFeed(data);setUnreadCount(data.counts.unread);}catch(e){if(version===request.current)setError(err(e));}finally{if(version===request.current)setLoading(false);}},[page,pageSize,tab,q,dates,setUnreadCount]);
  useEffect(()=>{void load();return()=>{request.current++;};},[load]);
  useEffect(()=>()=>{if(undoTimer.current)window.clearTimeout(undoTimer.current);},[]);
- const open=async(n:PatientNotification)=>{const to=opdPath(n);if(!to)return;if(n.unread){try{await markRead(n.id);}catch{return;}}navigate(to);};
+ const open=async(n:PatientNotification)=>{const to=opdPath(n);if(!to)return;if(n.unread){try{await markRead(n.id);}catch{return;}}navigate(to,{state:{fromNotification:Date.now()}});};
  const remove=async(n:PatientNotification)=>{try{const result=await deleteNotificationApi(n.id);setUnreadCount(result.unread_count);setDeleted({id:n.id,token:result.undo_token});setNotice('Notification deleted');if(undoTimer.current)window.clearTimeout(undoTimer.current);undoTimer.current=window.setTimeout(()=>setDeleted(null),10000);await load();}catch(e){setNotice(err(e));}};
  const undo=async()=>{if(!deleted)return;try{await undoDeleteNotificationApi(deleted.id,deleted.token);setDeleted(null);setNotice('Notification restored');await load();await refreshBell();}catch(e){setDeleted(null);setNotice(err(e));}};
  const allRead=async()=>{await markAllRead();setNotice('All notifications marked as read');await load();};

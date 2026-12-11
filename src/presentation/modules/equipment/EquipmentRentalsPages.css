@@ -2120,3 +2120,21 @@ dialog.vizito-dialog.er-dialog .themed-select {
   position: relative;
   z-index: 60;
 }
+
+/* R13: the business's reply to the patient's review */
+.er-review-reply { margin-top: 12px; padding: 14px 16px; }
+.er-review-reply-head { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--color-text-primary, #0f172a); }
+.er-review-reply-head svg { width: 15px; height: 15px; color: #f59e0b; fill: #fbbf24; }
+.er-review-reply-text { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--color-text-secondary, #475569); }
+
+/* R25 (mobile): provider details sit right under the equipment summary; the ⋮ menu stays above other cards. */
+.er-actions .po-menu > div { z-index: 40; }
+@media (max-width: 767px) {
+  .er-detail { display: flex; flex-direction: column; gap: 16px; }
+  .er-detail > * { order: 3; margin-top: 0; margin-bottom: 0; }
+  .er-detail > .er-mobile-back, .er-detail > .er-breadcrumb { order: 0; }
+  .er-detail > .er-summary { order: 1; }
+  .er-detail .er-detail-grid, .er-detail .er-left { display: contents; }
+  .er-detail .er-left > *, .er-detail .er-center, .er-detail .er-right { order: 3; }
+  .er-detail .er-left > .er-provider-panel { order: 2; }
+}

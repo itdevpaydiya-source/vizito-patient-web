@@ -35,7 +35,7 @@ export interface LabConfirmationOrder extends MyLabOrderDetail {
 export const fetchLabTestsApi = async (): Promise<LabTestDef[]> => (await apiClient.get('/lab-tests')).data;
 export const findLabsApi = async (codes: string[], city?: string, near?:{lat:number;lng:number;pincode?:string|null;radius_km?:5|10|25}): Promise<LabHit[]> =>
   (await apiClient.get('/lab-tests/labs', { params: { tests: codes.join(','), city: near?undefined:city || undefined,...near } })).data;
-export interface LabSlot { time: string; available: boolean; left: number | null }
+export interface LabSlot { time: string; end?: string; available: boolean; left: number | null }
 export interface LabAvailabilityDay { date: string; weekday: string | number; open: boolean; slots: LabSlot[] }
 export interface LabAvailability {
   timezone: string; visit_type: 'LAB_VISIT' | 'HOME'; location_id: number; capacity: number | null;

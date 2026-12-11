@@ -37,7 +37,9 @@ import './PharmacyV2.css';
 
 const norm = (value: string | null | undefined) => (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-const packText = (medicine: { packaging_type?: string | null; units_per_pack?: number | null }) => {
+const packText = (medicine: { packaging_type?: string | null; units_per_pack?: number | null; sell_loose?: boolean; dosage_form?: string | null }) => {
+  // P11: loose-sold medicines are priced and ordered per single unit.
+  if (medicine.sell_loose) return `Price per ${String(medicine.dosage_form || 'unit').toLowerCase()}${medicine.units_per_pack ? ` (${medicine.packaging_type || 'pack'} of ${medicine.units_per_pack})` : ''}`;
   if (medicine.packaging_type && medicine.units_per_pack) return `${medicine.packaging_type} of ${medicine.units_per_pack}`;
   if (medicine.packaging_type) return medicine.packaging_type;
   if (medicine.units_per_pack) return `Pack of ${medicine.units_per_pack}`;
@@ -1013,7 +1015,7 @@ export default function PharmacyV2() {
         <Search />
         <input
           type="search" value={term} autoComplete="off"
-          onChange={(event) => { setTerm(event.target.value); setSuggestOpen(true); }}
+          onChange={(event) => { setTerm(event.target.value); setSuggestOpen(true); if (!event.target.value.trim() && (query || params.get('medicine'))) goSearch(''); }}
           onFocus={() => setSuggestOpen(true)}
           onBlur={() => setTimeout(() => setSuggestOpen(false), 150)}
           onKeyDown={(event) => { if (event.key === 'Escape') setSuggestOpen(false); }}
@@ -1222,7 +1224,7 @@ export default function PharmacyV2() {
                         <p className="ph3-line"><MapPin />{p.branch ? <b>{p.branch.name} branch · </b> : null}{p.distance_km != null ? `${p.distance_km < 1 ? 'Under 1 km' : `${p.distance_km} km`} away · ` : ''}{p.address || 'Address not provided'}</p>
                         <p className="ph3-line">
                           {p.home_delivery ? <><Truck />Home delivery{p.delivery_fee != null ? (p.delivery_fee > 0 ? ` ${money(p.delivery_fee)}` : ' free') : ''}</> : <><Store />Store pickup only</>}
-                          {p.available_qty != null && p.available_qty <= 10 && <span className="ph3-low"> · Only {p.available_qty} left</span>}
+                          {p.available_qty != null && p.available_qty <= 10 && <span className="ph3-low"> · Only {p.available_qty} {(p as any).sell_loose ? 'single units' : 'left'}{(p as any).sell_loose ? ' left' : ''}</span>}
                         </p>
                       </div>
                       <div className="ph3-pharmacy-buy">
@@ -1574,7 +1576,7 @@ export default function PharmacyV2() {
                   <span><b>Pay online now</b><small>{onlineAvailable === false ? 'Online payment is not available right now.' : 'UPI, card or net banking · secured by Razorpay.'}</small></span>
                 </button>
               </div>
-              <CancellationRefundPolicy service="pharmacy" compact className="ph2-policy" />
+              <CancellationRefundPolicy service="pharmacy" brief className="ph2-policy" />
               {placeError && <p className="ph2-error" style={{ marginTop: 10 }}>{placeError}</p>}
               <button
                 type="button"

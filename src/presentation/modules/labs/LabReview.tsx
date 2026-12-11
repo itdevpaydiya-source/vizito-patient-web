@@ -437,11 +437,21 @@ export default function LabReview(p: LabReviewProps) {
                   />
                   <div className="min-w-0">
                     <strong className="text-xs font-bold block">
-                      {option.value === 'UPI' ? 'Pay online securely' : option.label}
+                      {option.value === 'UPI'
+                        ? (p.walletPart || 0) > 0 && p.amountDue === 0
+                          ? 'Paid from Vizito wallet'
+                          : (p.walletPart || 0) > 0
+                          ? 'Pay now: wallet + online'
+                          : 'Pay online securely'
+                        : option.label}
                     </strong>
                     <span className="text-[11px] text-slate-500 block mt-0.5">
                       {option.value === 'UPI'
-                        ? 'UPI, Credit/Debit cards, Net Banking & Wallets'
+                        ? (p.walletPart || 0) > 0 && p.amountDue === 0
+                          ? 'Nothing to pay online'
+                          : (p.walletPart || 0) > 0 && p.amountDue != null
+                          ? `${rupees(p.walletPart!)} from wallet + ${rupees(p.amountDue)} online`
+                          : 'UPI, Credit/Debit cards, Net Banking & Wallets'
                         : option.label === 'Pay the collector'
                         ? 'Pay via cash or UPI to sample collector'
                         : 'Pay at the diagnostic centre desk'}

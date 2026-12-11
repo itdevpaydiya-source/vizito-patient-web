@@ -137,6 +137,7 @@ export interface OrderItemMedicine {
   dosage_form?: string | null;
   packaging_type?: string | null;
   units_per_pack?: number | null;
+  sell_loose?: boolean;
   id: string;
   medicine_name: string;
   requires_prescription: boolean;

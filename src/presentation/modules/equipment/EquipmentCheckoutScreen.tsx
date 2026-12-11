@@ -11,6 +11,7 @@ import {
   Minus,
   Plus,
   ShieldCheck,
+  Store,
   Truck,
 } from 'lucide-react';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
@@ -41,6 +42,16 @@ interface Provider {
   rentalPrice: number;
   deposit: number;
   image: string;
+}
+
+interface FulfilmentQuote {
+  ok: boolean;
+  method: 'doorstep' | 'pickup';
+  fee?: number;
+  distance_km?: number | null;
+  message?: string;
+  store: { name: string; address: string; city: string; pincode: string; phone: string } | null;
+  delivery_available: boolean;
 }
 
 interface CheckoutState {
@@ -131,6 +142,29 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
 
+  // R14 (9 Dec 2026): every item can be collected at the store; doorstep delivery only where the store has an agent.
+  // R2: the delivery fee comes from the server (distance slabs), the same number the order will charge.
+  const [method, setMethod] = useState<'doorstep' | 'pickup'>('doorstep');
+  const [fq, setFq] = useState<FulfilmentQuote | null>(null);
+  const [fqLoading, setFqLoading] = useState(false);
+  useEffect(() => {
+    if (!item) return;
+    let live = true;
+    setFqLoading(true);
+    const t = setTimeout(() => {
+      equipmentService
+        .deliveryQuote({ productId: item.id, method, pincode: address.pincode, latitude: address.latitude, longitude: address.longitude, addressLine: address.line })
+        .then((q) => { if (live) setFq(q); })
+        .catch(() => { if (live) setFq({ ok: false, method, message: 'Could not work out the delivery fee. Try again.', store: null, delivery_available: false }); })
+        .finally(() => { if (live) setFqLoading(false); });
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [item, method, address.pincode, address.latitude, address.longitude, address.line]);
+  // No agent at this store: pickup is the only option.
+  useEffect(() => {
+    if (method === 'doorstep' && fq && !fq.ok && fq.delivery_available === false && /no delivery agent/i.test(fq.message || '')) setMethod('pickup');
+  }, [fq, method]);
+
   useEffect(() => {
     let live = true;
     getPatientProfileApi()
@@ -197,8 +231,11 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   const duration = span(start, end);
   const stock = item.availableStock ?? item.totalStock ?? 1;
   const rentalFee = provider.rentalPrice * duration * quantity;
-  // Must equal the server fee (flat doorstep delivery, RENTAL_DELIVERY_FEE) or online payment is refused.
-  const deliveryFee = item.deliveryFee ?? 250;
+  // Must equal the server fee or online payment is refused: always the server quote.
+  const isPickup = method === 'pickup';
+  const quoteOk = Boolean(fq?.ok) && fq?.method === method && !fqLoading;
+  const deliveryFee = isPickup ? 0 : quoteOk ? Number(fq!.fee || 0) : 0;
+  const store = fq?.store || null;
   const total = rentalFee + deliveryFee;
   const deposit = provider.deposit * quantity;
   // Policy 8 Dec: ₹10 Vizito platform fee (0 with a free rebook). The server charges the same; pay waits until it loads.
@@ -211,14 +248,16 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   const split = walletSplit(payNow, walletBal, useWallet);
   const onlineNow = split.online ?? payNow;
 
-  const validAddress =
-    Boolean(address.recipientName.trim()) &&
-    isValidIndianMobile(address.phone) &&
-    Boolean(address.line.trim()) &&
-    Boolean(address.city.trim()) &&
-    /^\d{6}$/.test(address.pincode);
+  const validContact = Boolean(address.recipientName.trim()) && isValidIndianMobile(address.phone);
+  const validAddress = isPickup
+    ? validContact
+    : validContact &&
+      Boolean(address.line.trim()) &&
+      Boolean(address.city.trim()) &&
+      /^\d{6}$/.test(address.pincode);
 
   const notServed =
+    !isPickup &&
     validAddress &&
     Boolean(item.servicePincodes?.length) &&
     !item.servicePincodes!.includes(address.pincode);
@@ -253,7 +292,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
   };
 
   const submit = async () => {
-    if (busy || invalid || !validAddress || notServed) return;
+    if (busy || invalid || !validAddress || notServed || !quoteOk) return;
     setBusy(true);
     setError('');
     try {
@@ -263,9 +302,11 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         addressLine: address.line,
         city: address.city,
         pincode: address.pincode,
+        ...(address.latitude != null && address.latitude !== '' ? { latitude: Number(address.latitude) } : {}),
+        ...(address.longitude != null && address.longitude !== '' ? { longitude: Number(address.longitude) } : {}),
       };
       // Check every booking rule (dates, stock, branch, pincode) BEFORE taking money.
-      const check = await equipmentService.createOrder({ item, quote, quantity, deliveryAddress, paymentMethod: 'ONLINE', validateOnly: true });
+      const check = await equipmentService.createOrder({ item, quote, quantity, deliveryAddress, deliveryMethod: method, paymentMethod: 'ONLINE', validateOnly: true });
       if (!check.success) {
         setError(check.message);
         return;
@@ -298,6 +339,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
         quote,
         quantity,
         deliveryAddress,
+        deliveryMethod: method,
         paymentMethod: payChoice === 'online' ? 'ONLINE' : 'PAY_ON_DELIVERY',
         useWallet: split.wallet > 0,
       });
@@ -470,12 +512,73 @@ export const EquipmentCheckoutScreen: React.FC = () => {
             </div>
           </section>
 
-          {/* 2. Delivery Address */}
+          {/* 2. Delivery or store pickup (R14) */}
           <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-3">
+            <h2 className="text-base font-extrabold text-slate-900">2. How do you want it?</h2>
+            <div role="radiogroup" aria-label="Delivery or store pickup" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                ['doorstep', 'Doorstep delivery', Truck],
+                ['pickup', 'Store pickup', Store],
+              ] as const).map(([value, label, Icon]) => {
+                const noDelivery = value === 'doorstep' && fq != null && fq.delivery_available === false && /no delivery agent/i.test(fq.message || '');
+                const sel = method === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={sel}
+                    disabled={busy || noDelivery}
+                    onClick={() => { setMethod(value); setError(''); }}
+                    className={`text-left rounded-xl border-2 p-3.5 min-h-[64px] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${sel ? 'border-[#B45F28] bg-[#FDF7F1]' : 'border-[#E7DDD3] bg-white hover:bg-[#FDFCFB]'}`}
+                  >
+                    <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                      <Icon className="h-4 w-4 text-[#9C4119] shrink-0" aria-hidden="true" />
+                      {label}
+                    </span>
+                    <span className="mt-1 block pl-6 text-xs text-slate-600">
+                      {value === 'pickup'
+                        ? 'Free · collect and return at the store'
+                        : noDelivery
+                        ? 'Not available from this store right now'
+                        : method === 'doorstep' && quoteOk
+                        ? `${formatInr(deliveryFee)}${fq?.distance_km != null ? ` · about ${fq.distance_km} km` : ''}`
+                        : 'Fee depends on distance from the store'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {method === 'doorstep' && fqLoading && <p className="text-xs text-slate-500" aria-live="polite">Working out the delivery fee…</p>}
+            {method === 'doorstep' && !fqLoading && fq && !fq.ok && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                {fq.message}{' '}
+                <button type="button" onClick={() => setMethod('pickup')} className="underline font-bold cursor-pointer">Choose store pickup</button>
+              </p>
+            )}
+          </section>
+
+          {/* 3. Contact + address (or the store, for pickup) */}
+          <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-3">
+            {isPickup && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm space-y-1">
+                <p className="flex items-center gap-2 font-bold text-emerald-950">
+                  <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Collect from {store?.name || item.providerName || 'the store'}
+                </p>
+                {store && (
+                  <p className="pl-6 text-xs text-emerald-900 leading-relaxed">
+                    {[store.address, store.city, store.pincode].filter(Boolean).join(', ')}
+                    {store.phone ? <> · <a className="underline font-semibold" href={`tel:${store.phone}`}>{store.phone}</a></> : null}
+                  </p>
+                )}
+                <p className="pl-6 text-xs text-emerald-900">The store tells you when it is ready. Show the code from My Rentals at the counter.</p>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[#9C4119]" aria-hidden="true" />
-                <span>2. Delivery address</span>
+                <span>{isPickup ? '3. Your contact details' : '3. Delivery address'}</span>
               </h2>
               <button
                 type="button"
@@ -507,7 +610,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
                     </span>
                   )}
                 </p>
-                <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
+                {!isPickup && <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
                   {address.line.trim() ? (
                     formatCheckoutAddress(address.line, address.city, address.pincode)
                   ) : (
@@ -518,19 +621,21 @@ export const EquipmentCheckoutScreen: React.FC = () => {
                         : ''}
                     </span>
                   )}
-                </p>
+                </p>}
               </div>
             )}
 
-            <p className="flex items-center gap-2 text-xs text-slate-600 pt-0.5">
-              <Truck className="h-4 w-4 text-[#9C4119] shrink-0" aria-hidden="true" />
-              <span>Doorstep delivery &amp; setup arranged by the provider · Provider will confirm timing after booking.</span>
-            </p>
+            {!isPickup && (
+              <p className="flex items-center gap-2 text-xs text-slate-600 pt-0.5">
+                <Truck className="h-4 w-4 text-[#9C4119] shrink-0" aria-hidden="true" />
+                <span>Doorstep delivery &amp; setup arranged by the provider · Provider will confirm timing after booking.</span>
+              </p>
+            )}
           </section>
 
-          {/* 3. Payment Option (full width, zero empty right grid slot) */}
+          {/* 4. Payment Option (full width, zero empty right grid slot) */}
           <section className="rounded-2xl border border-[#E7DDD3] bg-white p-5 shadow-2xs space-y-3">
-            <h2 className="text-base font-extrabold text-slate-900">3. Payment</h2>
+            <h2 className="text-base font-extrabold text-slate-900">4. Payment</h2>
             <button
               type="button"
               aria-pressed={payChoice === 'online'}
@@ -583,12 +688,15 @@ export const EquipmentCheckoutScreen: React.FC = () => {
                 <strong className="text-slate-900 tabular-nums shrink-0">{formatInr(rentalFee)}</strong>
               </p>
               <p className="flex justify-between gap-3 text-slate-700">
-                <span>Delivery fee (one time)</span>
-                <strong className="text-slate-900 tabular-nums shrink-0">{formatInr(deliveryFee)}</strong>
-              </p>
-              <p className="flex justify-between gap-3 border-t border-slate-200 pt-3 text-base font-extrabold text-slate-900">
-                <span>Total (excluding deposit)</span>
-                <span className="tabular-nums shrink-0">{formatInr(total)}</span>
+                <span>
+                  {isPickup ? 'Store pickup' : 'Delivery fee (one time)'}
+                  {!isPickup && quoteOk && fq?.distance_km != null && (
+                    <span className="block text-xs text-slate-500">About {fq.distance_km} km from the store</span>
+                  )}
+                </span>
+                <strong className="text-slate-900 tabular-nums shrink-0">
+                  {isPickup ? 'Free' : quoteOk ? formatInr(deliveryFee) : fqLoading ? '…' : '—'}
+                </strong>
               </p>
             </div>
 
@@ -622,7 +730,12 @@ export const EquipmentCheckoutScreen: React.FC = () => {
             {feeError && <p role="alert" className="text-xs font-semibold text-rose-800">Could not load the Vizito fee. Refresh the page to try again; nothing has been charged.</p>}
             <CancellationRefundPolicy service="rental" compact />
             <p className="flex justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-base font-extrabold text-slate-900">
-              <span>Pay now (incl. refundable deposit)</span>
+              <span>
+                Total to pay now
+                <span className="block text-xs font-medium text-slate-500">
+                  Rent {formatInr(rentalFee)} + {isPickup ? 'pickup free' : `delivery ${formatInr(deliveryFee)}`} + deposit {formatInr(deposit)} + Vizito fee {formatInr(platformFee)}
+                </span>
+              </span>
               <span className="tabular-nums shrink-0">{formatInr(payNow)}</span>
             </p>
             <WalletPayPanel balance={walletBal} total={payNow} on={useWallet} onChange={setUseWallet} disabled={busy} />
@@ -636,7 +749,9 @@ export const EquipmentCheckoutScreen: React.FC = () => {
             {!validAddress && profileState !== 'loading' && (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1.5">
                 <p className="font-semibold">
-                  Complete your name, valid 10-digit mobile (starting 6–9), street address, city, and 6-digit PIN code to place your order.
+                  {isPickup
+                    ? 'Add your name and a valid 10-digit mobile (starting 6–9) to place your order.'
+                    : 'Complete your name, valid 10-digit mobile (starting 6–9), street address, city, and 6-digit PIN code to place your order.'}
                 </p>
                 <button
                   type="button"
@@ -662,7 +777,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
 
             <button
               type="button"
-              disabled={busy || invalid || !validAddress || notServed || !feeQuote || (payChoice === 'online' && !online)}
+              disabled={busy || invalid || !validAddress || notServed || !quoteOk || !feeQuote || (payChoice === 'online' && !online)}
               onClick={submit}
               className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#B45F28] px-4 py-3 text-base font-bold text-white hover:bg-[#93491D] disabled:bg-slate-200 disabled:text-slate-600 transition-colors cursor-pointer"
             >
@@ -685,7 +800,7 @@ export const EquipmentCheckoutScreen: React.FC = () => {
               </li>
               <li className="flex items-start gap-2">
                 <Clock className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>Cancel anytime before the order leaves for delivery: rent, delivery and deposit back to your Vizito wallet (the ₹10 Vizito fee is kept).</span>
+                <span>{isPickup ? 'Cancel anytime before you collect it' : 'Cancel anytime before the order leaves for delivery'}: rent, delivery and deposit back to your Vizito wallet (the ₹10 Vizito fee is kept).</span>
               </li>
               <li className="flex items-start gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#9C4119] shrink-0 mt-0.5" aria-hidden="true" />

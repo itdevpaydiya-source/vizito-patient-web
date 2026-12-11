@@ -14,7 +14,7 @@ import { bookingReceiptPage, invoicePages, openDocWindow, renderDocWindow, showA
 import { pharmacyInvoiceToDoc, pharmacyOrderToInvoiceDoc, type PharmacyInvoice } from '../pharmacy/pharmacyInvoiceDoc';
 import apiClient from '../../../services/index';
 import { getPatientProfileApi } from '../../../services/patientHelper';
-import { getDashboardApi } from '../../../services/dashboardHelper';
+import { getDashboardApi, type VisitMoney } from '../../../services/dashboardHelper';
 import ShareBooking from '../../components/ShareBooking';
 import { homeVisitView, FIND_ANOTHER_DOCTOR, VISIT_CODE_HINT } from '../consultations/homeVisitStatus';
 import { addressOf, canCancel, canReschedule, dateLabel, dateOf, permissionsOf, placeOf, refOf, statusClass, statusText, timeRange, typeOf, type Booking } from './bookingsPresentation';
@@ -81,9 +81,20 @@ export function printAppointmentDocument(b: Booking, w: Window = openDocWindow()
     }, payment ? {
       receiptNumber: payment.receipt_number, bookingId: ref, transactionId: payment.transaction_number || payment.payment_reference, paidAt: payment.paid_at, mode: paymentMethodLabel(payment.method),
       amount: Number(payment.amount), statusLabel: 'Paid', doctor: doctorName, speciality: doc?.speciality || b.department, clinic: b.kind === 'VIDEO_CONSULT' ? 'Video consultation' : place?.name || b.business?.name,
-      date, time, lines: [{ label: 'Consultation Fee', amount: Number(payment.amount) }],
+      date, time, lines: receiptLines(b, Number(payment.amount)),
+      patient: b.patientName || me?.fullName || null, bookingType: type, clinicAddress: address,
     } : null);
   });
+}
+/** H11: consultation fee, ₹10 platform fee, wallet part and any refund, from the visit's money record. */
+function receiptLines(b: Booking, paid: number) {
+  const m = (b as { visit?: { money?: VisitMoney | null } }).visit?.money;
+  if (!m) return [{ label: 'Consultation Fee', amount: paid }];
+  const lines = [{ label: 'Consultation Fee', amount: Number(m.price) }];
+  if (Number(m.platform_fee) > 0) lines.push({ label: 'Platform Fee', amount: Number(m.platform_fee) });
+  if ((m.paid_via?.wallet ?? 0) > 0) lines.push({ label: 'Paid from Vizito wallet', amount: Number(m.paid_via!.wallet) });
+  if (m.refund && Number(m.refund.amount) > 0) lines.push({ label: `Refunded to ${m.refund.to === 'BANK' ? 'bank' : 'Vizito wallet'}`, amount: -Number(m.refund.amount) });
+  return lines;
 }
 /** From a just-made booking id (confirmation screens): open the window now, load the saved booking, render it. */
 export function printAppointmentById(id: string) {

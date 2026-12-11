@@ -72,7 +72,7 @@ export default function PharmacyPaymentDialog({ order, onClose, onPaid }: {
         <div><dt>Platform fee{feeQuote?.waived&&<small style={{display:'block',fontWeight:400,color:'#047857'}}>Free rebook (waived)</small>}</dt><dd>{platformFee != null ? money(platformFee) : 'Checking…'}</dd></div>
         <div><dt><b>Total</b></dt><dd><b>{payTotal != null ? money(payTotal) : '—'}</b></dd></div>
       </dl>
-      <CancellationRefundPolicy service="pharmacy" compact className="ph2-policy" />
+      <CancellationRefundPolicy service="pharmacy" brief className="ph2-policy" />
       <WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={busy} />
       {online > 0 && <p>Pay {money(online)} securely with UPI, card or net banking{config?.test_mode ? ' (test mode)' : ''}.</p>}
       <p className="ph2-muted">If you cancel, the order total goes back to your Vizito wallet (the platform fee is not refunded). If the pharmacy cancels, everything comes back.</p>

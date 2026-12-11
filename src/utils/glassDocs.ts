@@ -22,6 +22,8 @@ export interface ReceiptDoc {
   amount: number; statusLabel: string;
   doctor: string; speciality?: string | null; clinic?: string | null; date: string; time?: string | null;
   lines: { label: string; amount: number }[];
+  // H11: full details on the receipt.
+  patient?: string | null; bookingType?: string | null; clinicAddress?: string | null; gstin?: string | null;
 }
 
 export interface InvoiceItemRow {
@@ -416,8 +418,8 @@ export function receiptPage(r: ReceiptDoc) {
   return page(`${header('Payment Receipt', 'card', r.receiptNumber ? `Receipt No: ${r.receiptNumber}` : `Booking ID: ${r.bookingId}`)}
 <section class="glass hero rcpt-hero"><span class="ri">${docIcon}${paid ? tick() : ''}</span><span class="div"></span><div><h1>${paid ? 'Payment Successful' : esc(r.statusLabel)}</h1><p>${paid ? 'Your payment for the appointment has been received.' : 'This is the payment record for your appointment.'}</p></div></section>
 <section class="glass amount"><div><div class="label">Amount Paid</div><div class="value">${rupees(r.amount, true)}</div></div><span class="div"></span><span class="paid-btn${paid ? '' : ' warn'}">${paid ? `<svg viewBox="0 0 24 24" ${P} stroke-width="3.2">${ICON.check}</svg>` : ''}${esc(r.statusLabel)}</span></section>
-<section class="glass card"><h2>${icon('card')}Payment Details</h2><div class="rc">${kv([['Booking ID', esc(r.bookingId)], ['Transaction ID', r.transactionId ? esc(r.transactionId) : null], ['Payment Date & Time', paidAt ? esc(paidAt) : null], ['Payment Mode', r.mode ? esc(r.mode) : null], ['Payment Status', paid ? `<span class="badge">${tick('sm')}${esc(r.statusLabel)}</span>` : `<span class="badge warn">${esc(r.statusLabel)}</span>`]])}${RECEIPT_ILLUS}</div></section>
-<section class="glass card"><h2>${icon('calendar')}Appointment Summary</h2><div class="rc">${kv([['Doctor', esc(r.doctor), 'strong'], ['Speciality', r.speciality ? esc(r.speciality) : null], ['Clinic', r.clinic ? esc(r.clinic) : null], ['Visit Date', esc(r.date)], ['Visit Time', r.time ? esc(r.time) : null]])}${CLINIC_ILLUS}</div></section>
+<section class="glass card"><h2>${icon('card')}Payment Details</h2><div class="rc">${kv([['Booking ID', esc(r.bookingId)], ['Transaction ID', r.transactionId ? esc(r.transactionId) : null], ['Payment Date & Time', paidAt ? esc(paidAt) : null], ['Payment Mode', r.mode ? esc(r.mode) : null], ['Patient', r.patient ? esc(r.patient) : null], ['Booking Type', r.bookingType ? esc(r.bookingType) : null], ['Payment Status', paid ? `<span class="badge">${tick('sm')}${esc(r.statusLabel)}</span>` : `<span class="badge warn">${esc(r.statusLabel)}</span>`]])}${RECEIPT_ILLUS}</div></section>
+<section class="glass card"><h2>${icon('calendar')}Appointment Summary</h2><div class="rc">${kv([['Doctor', esc(r.doctor), 'strong'], ['Speciality', r.speciality ? esc(r.speciality) : null], ['Clinic', r.clinic ? esc(r.clinic) : null], ['Address', r.clinicAddress ? esc(r.clinicAddress) : null], ['GSTIN', r.gstin ? esc(r.gstin) : null], ['Visit Date', esc(r.date)], ['Visit Time', r.time ? esc(r.time) : null]])}${CLINIC_ILLUS}</div></section>
 <section class="glass card"><h2>${icon('coins')}Payment Summary</h2>${r.lines.map(l => `<div class="sum"><span>${esc(l.label)}</span><b>${rupees(l.amount, true)}</b></div>`).join('')}<div class="total"><span>Amount Paid</span><b>${rupees(r.amount, true)}</b></div></section>`);
 }
 
@@ -652,7 +654,7 @@ export function prescriptionPages(d: PrescriptionDoc): string[] {
 export function renderDocHtml(title: string, pages: string[], autoPrint = false): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>${CSS}</style></head><body><div class="toolbar"><button class="primary" onclick="window.print()">Download PDF / Print</button><button onclick="window.close()">Close</button></div>${pages.join('')}
+<style>${CSS}</style></head><body><div class="toolbar"><button class="primary" onclick="window.print()">Download PDF / Print</button><button onclick="if(navigator.share){navigator.share({title:document.title,text:document.title}).catch(function(){})}else{window.print()}">Share</button><button onclick="window.close()">Close</button></div>${pages.join('')}
 ${autoPrint ? '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})</script>' : ''}</body></html>`;
 }
 

@@ -1,4 +1,4 @@
-import {useRef} from 'react';
+import {useEffect,useRef} from 'react';
 import {AlertTriangle,BellRing,Clock,DoorOpen,RefreshCw,Stethoscope,WifiOff} from 'lucide-react';
 import {useLiveQueue} from './useLiveQueue';
 import {doctorStatus,isLiveCandidate,ordinal,reachBy,timeText} from './liveQueue';
@@ -6,9 +6,12 @@ import type {DoctorBooking} from './doctorAppointmentsData';
 import './LiveQueueCard.css';
 
 /** OPD QMS Phase 4 — patient's live queue status for today's in-clinic appointment (P1 before arrival, P2 checked in). */
-export default function LiveQueueCard({booking:b,compact=false,onTerminal}:{booking:DoctorBooking;compact?:boolean;onTerminal?:()=>void}){
+export default function LiveQueueCard({booking:b,compact=false,onTerminal,onStale}:{booking:DoctorBooking;compact?:boolean;onTerminal?:()=>void;onStale?:()=>void}){
  const ref=useRef<HTMLElement|null>(null),enabled=isLiveCandidate(b);
  const {live,state,updatedAt,busy,refresh}=useLiveQueue(b.appointmentId,enabled,ref,onTerminal,{doctorId:b.providerId,facilityId:b.facilityId,date:b.appointmentDate});
+ // Bug #5: the list row was loaded earlier; when the live status moves on (checked in, called…), let the list refetch.
+ const liveStatus=live?String(live.status).toUpperCase():null,staleFor=useRef<string|null>(null);
+ useEffect(()=>{if(!liveStatus||!onStale||liveStatus===String(b.appointmentStatus||'').toUpperCase()||staleFor.current===liveStatus)return;staleFor.current=liveStatus;onStale();},[liveStatus,b.appointmentStatus,onStale]);
  if(!enabled||state==='gone')return null;
  const stop=(e:React.MouseEvent)=>e.stopPropagation();
  const footer=<div className="lq-foot">

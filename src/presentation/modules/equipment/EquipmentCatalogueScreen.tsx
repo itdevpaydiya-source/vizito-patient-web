@@ -112,7 +112,7 @@ export const EquipmentCatalogueScreen: React.FC = () => {
           setLoading(true);
           setError(false);
         }
-        return equipmentService.loadCatalogue(undefined, pin);
+        return equipmentService.loadCatalogue(undefined, pin, area);
       })
       .then((x) => {
         if (live) {

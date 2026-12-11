@@ -112,6 +112,7 @@ export interface MedicineSearchResult {
   image_url?: string | null;
   packaging_type?: string | null;
   units_per_pack?: number | null;
+  sell_loose?: boolean;
   available_quantity?: number | null;
   in_stock?: boolean;
   id: string;
@@ -153,6 +154,7 @@ export interface PharmacyMedicine extends MedicineSearchResult {
   manufacturer: string | null;
   packaging_type: string | null;
   units_per_pack: number | null;
+  sell_loose?: boolean;
   category_name: string | null;
   in_stock: boolean;
 }
@@ -211,6 +213,7 @@ export interface MedicineNearResult {
   manufacturer: string | null;
   packaging_type: string | null;
   units_per_pack: number | null;
+  sell_loose?: boolean;
   category_name: string | null;
   pharmacies_near: number;
   nearest: MedicineNearPharmacy | null;

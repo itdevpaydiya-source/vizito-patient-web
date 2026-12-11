@@ -20,6 +20,17 @@ const listeners = new Set<Listener>();
 let socket: Socket | null = null;
 let token: string | null = null;
 let started = false;
+// S8: how many mounted screens reload themselves (useLiveRefresh). If none, the layout re-mounts the page instead.
+let liveScreens = 0;
+export const hasLiveScreen = () => liveScreens > 0;
+/** True when re-mounting the page now would not lose anything the person is doing (typing, an open dialog). */
+export function safeToRemount(): boolean {
+  const a = document.activeElement as HTMLElement | null;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return false;
+  return !document.querySelector('[role="dialog"], [aria-modal="true"]');
+}
+/** S8: ask the layout to re-mount the open page (it listens for this event). */
+export const requestPageRefresh = () => window.dispatchEvent(new Event('vizito:page-refresh'));
 const emit = (k: Kind) => listeners.forEach((l) => { try { l(k); } catch { /* one screen must not break others */ } });
 
 function connect() {
@@ -71,6 +82,7 @@ export function useLiveRefresh(load: () => unknown, opts: { enabled?: boolean; f
   const fallbackMs = opts.fallbackMs ?? 300000;
   useEffect(() => {
     if (!enabled) return;
+    liveScreens += 1;
     let timer: number | undefined;
     let pending = false;
     const run = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (document.visibilityState === "visible") void cb.current(); else pending = true; }, 400); };
@@ -80,6 +92,6 @@ export function useLiveRefresh(load: () => unknown, opts: { enabled?: boolean; f
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     const safety = fallbackMs > 0 ? window.setInterval(() => { if (document.visibilityState === "visible") void cb.current(); }, fallbackMs) : undefined;
-    return () => { off(); window.clearTimeout(timer); window.clearInterval(safety); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { liveScreens -= 1; off(); window.clearTimeout(timer); window.clearInterval(safety); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVisible); };
   }, [enabled, fallbackMs]);
 }

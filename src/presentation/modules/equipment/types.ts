@@ -199,6 +199,8 @@ export interface PatientRentalOrder {
     city: string;
     pincode: string;
     instructions?: string;
+    latitude?: number;
+    longitude?: number;
   };
   deliveryTimeline: DeliveryTimelineStep[];
   deliveryCode?: string;

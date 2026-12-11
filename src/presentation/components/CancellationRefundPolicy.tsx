@@ -9,6 +9,8 @@ interface Props {
   service: PolicyService;
   className?: string;
   compact?: boolean;
+  /** P5: show only the first two points and a "Read policy" button that opens the full text in place. */
+  brief?: boolean;
   /** Hide the "Full policy" link (used on the policy page itself). */
   noLink?: boolean;
 }
@@ -83,9 +85,39 @@ export function useWalletPolicy(): WalletPolicy {
   return p;
 }
 
-export default function CancellationRefundPolicy({ service, className = '', compact = false, noLink = false }: Props) {
+export default function CancellationRefundPolicy({ service, className = '', compact = false, noLink = false, brief = false }: Props) {
   const policy = policyFor(service, useWalletPolicy());
   const more = !noLink && <Link to={`/cancellation-policy#${service}`} className="text-teal-700 font-bold hover:underline">Full policy</Link>;
+  const [readOpen, setReadOpen] = useState(false);
+  useEffect(() => {
+    if (!readOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setReadOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readOpen]);
+
+  if (brief) {
+    return (
+      <div className={`rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 space-y-1 ${className}`} data-testid="cancellation-policy">
+        {policy.points.slice(0, 2).map((pt, i) => <p key={i}><strong className="text-slate-700">{pt.title}:</strong> {pt.desc}</p>)}
+        <button type="button" onClick={() => setReadOpen(true)} className="text-teal-700 font-bold hover:underline cursor-pointer">Read policy</button>
+        {readOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setReadOpen(false)}>
+            <div role="dialog" aria-modal="true" aria-labelledby="policy-read-title" className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl space-y-3 text-left" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3">
+                <h2 id="policy-read-title" className="text-base font-extrabold text-slate-900">{policy.title}</h2>
+                <button type="button" autoFocus onClick={() => setReadOpen(false)} aria-label="Close policy" className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100 cursor-pointer">✕</button>
+              </div>
+              <ul className="space-y-2 text-sm text-slate-700">
+                {policy.points.map((pt, i) => <li key={i}><strong className="text-slate-900">{pt.title}:</strong> {pt.desc}</li>)}
+              </ul>
+              {more && <p className="text-xs">{more}</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (compact) {
     return (
