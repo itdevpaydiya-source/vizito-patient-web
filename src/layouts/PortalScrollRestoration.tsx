@@ -25,8 +25,8 @@ export default function PortalScrollRestoration(){
   if(main.firstElementChild)observer.observe(main.firstElementChild);
   const user=()=>{touched=true;observer.disconnect();};
   const save=()=>positions.current.set(location.key,main.scrollTop);
-  main.addEventListener('scroll',save,{passive:true});main.addEventListener('wheel',user,{passive:true});main.addEventListener('touchstart',user,{passive:true});main.addEventListener('keydown',user);
-  return()=>{positions.current.set(location.key,main.scrollTop);observer.disconnect();cancelAnimationFrame(frame);main.removeEventListener('scroll',save);main.removeEventListener('wheel',user);main.removeEventListener('touchstart',user);main.removeEventListener('keydown',user);history.scrollRestoration=old;};
+  main.addEventListener('scroll',save,{passive:true});main.addEventListener('wheel',user,{passive:true});main.addEventListener('touchstart',user,{passive:true});main.addEventListener('keydown',user);main.addEventListener('pointerdown',user,{passive:true});
+  return()=>{positions.current.set(location.key,main.scrollTop);observer.disconnect();cancelAnimationFrame(frame);main.removeEventListener('scroll',save);main.removeEventListener('wheel',user);main.removeEventListener('touchstart',user);main.removeEventListener('keydown',user);main.removeEventListener('pointerdown',user);history.scrollRestoration=old;};
  },[location.key,location.hash,location.search,navigation]);
  return null;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ambulanceError, urgentAvailableApi } from '../../../services/ambulanceHelper';
 import { Crumb } from './JourneyParts';
+import { Call108 } from './AmbulanceV2Parts';
 import ScheduledBookingForm from './ScheduledBookingForm';
 import UrgentRequestStatus from './urgent/UrgentRequestStatus';
 import './urgent/urgent.css';
@@ -23,12 +24,13 @@ export default function UrgentAmbulanceScreen() {
           <h1>Request an ambulance</h1>
         </div>
       </header>
+      <Call108 />
       {open ? <UrgentRequestStatus id={open} />
         : enabled ? <ScheduledBookingForm mode="urgent" onSent={(id) => setParams({ open: id })} />
         : (
           <section className="ur-card" aria-label="Availability">
             {error ? <p className="ur-err" role="alert">{error} <button type="button" onClick={load}>Retry</button></p>
-              : <p className="ur-hint" role="status">{enabled === null ? 'Checking ambulance availability…' : 'Urgent ambulance requests are unavailable right now.'}</p>}
+              : <p className="ur-hint" role="status">{enabled === null ? 'Checking ambulance availability…' : 'Urgent booking is not available right now. Please call 108.'}</p>}
           </section>
         )}
     </div>

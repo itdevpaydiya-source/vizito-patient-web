@@ -73,6 +73,15 @@ export default function EmergencySosSheet({
 {/* Content Body */}
 
 <div className="p-6 space-y-4">
+          {/* Government emergency lines: always one tap away */}
+          <div className="grid grid-cols-2 gap-2">
+            <a href="tel:112" data-testid="sos-call-112" className="py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-black text-sm flex items-center justify-center gap-2">
+              <PhoneCall className="w-4 h-4" /> Call 112
+            </a>
+            <a href="tel:108" data-testid="sos-call-108" className="py-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-black text-sm flex items-center justify-center gap-2">
+              <PhoneCall className="w-4 h-4" /> Ambulance 108
+            </a>
+          </div>
           {/* Agency On-Call Desk */}
           <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 space-y-2">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">

@@ -28,7 +28,7 @@ export interface HcOrder extends BookingActions {
   referral_document?: {id:string;file_name:string;mime_type:string;doc_type:string;doc_date:string|null}|null;
   agency_phone: string | null; branch_name?: string | null; branch_phone?: string | null; payments: HcPayment[]; timeline: HcTimelineStep[];
   home_pin?: { lat: number; lng: number } | null;
-  reschedule_visit_id?: string | null; next_visit?: NextCareVisit | null;
+  reschedule_visit_id?: string | null; rebook_missed?: boolean; next_visit?: NextCareVisit | null;
   id: string; order_number: string; agency_id: string; agency_name: string | null; service_name: string; category: HcCategory; category_label: string; kind: 'VISIT' | 'SHIFT';
   duration_minutes: number | null; shift_hours: number | null; unit_price: number; sessions: number; schedule_text: string | null;
   patient_name: string | null; patient_profile_id?: string; patient_user_id?: string; address: string; pincode: string; landmark: string | null; care_needs: string | null; preferred_gender: string | null;
@@ -57,6 +57,9 @@ export const hcCatalogueApi = async (pincode: string, category?: HcCategory, lat
 /** Where a LIVE agency works (pincodes) and which care types it offers; 404 for draft / not live. */
 export interface HcCoverage { id: string; name: string; pincodes: string[]; categories: HcCategory[] }
 export const hcCoverageApi = async (agencyId: string): Promise<HcCoverage> => (await apiClient.get(`/home-care/agencies/${encodeURIComponent(agencyId)}/coverage`)).data;
+/** Start times nobody at the agency can cover for every session (time -> reason). */
+export const hcUnstaffedTimesApi = async (serviceId: string, p: { pincode: string; date: string; times: string[]; sessions: number }): Promise<Record<string, string>> =>
+  (await apiClient.get(`/home-care/services/${serviceId}/unstaffed-times`, { params: { pincode: p.pincode, date: p.date, times: p.times.join(','), sessions: p.sessions } })).data?.blocked || {};
 export const hcBookApi = async (body: any): Promise<HcOrder> => (await apiClient.post('/home-care/orders', body)).data;
 export const hcMineApi = async (): Promise<HcOrder[]> => (await apiClient.get('/home-care/orders/mine')).data;
 export const hcMinePageApi = async (params:{page:number;page_size:10|20;q?:string;status?:string;date_from?:string;date_to?:string}):Promise<{items:HcOrder[];page:number;page_size:10|20;total:number;total_pages:number}> => (await apiClient.get('/home-care/orders/mine',{params})).data;

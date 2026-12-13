@@ -17,7 +17,7 @@ main:has(.bb-page) > div {
 }
 .bb-centre-photo{width:300px;height:180px;object-fit:cover;border-radius:10px;background:#eef3f7}
 @media(max-width:700px){.bb-centre-photo{width:90px;height:90px}}
-.bb-request-form-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(280px,1fr);align-items:start}.bb-request-form-grid>section:first-child{grid-column:1;grid-row:1/5}.bb-request-form-grid>section:not(:first-child),.bb-request-form-grid>button{grid-column:2}.bb-request-form-grid>p{grid-column:1}.bb-what-next ol{list-style:none;counter-reset:next;padding:0;margin:0}.bb-what-next li{counter-increment:next;position:relative;padding:0 0 20px 42px}.bb-what-next li:before{content:counter(next);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#087b70;color:#fff;font-weight:800}.bb-what-next li:not(:last-child):after{content:"";position:absolute;left:13px;top:29px;bottom:1px;border-left:2px solid #b8ded8}.bb-what-next small{display:block;color:#61779b;margin-top:3px}.bb-request .bb-badge+.bb-badge{margin-left:7px}
+.bb-request-form-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(280px,1fr);align-items:start}.bb-request-form-grid>section:first-child{grid-column:1;grid-row:1/6}.bb-request-form-grid>section:not(:first-child),.bb-request-form-grid>button{grid-column:2}.bb-request-form-grid>p{grid-column:1}.bb-what-next ol{list-style:none;counter-reset:next;padding:0;margin:0}.bb-what-next li{counter-increment:next;position:relative;padding:0 0 20px 42px}.bb-what-next li:before{content:counter(next);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#087b70;color:#fff;font-weight:800}.bb-what-next li:not(:last-child):after{content:"";position:absolute;left:13px;top:29px;bottom:1px;border-left:2px solid #b8ded8}.bb-what-next small{display:block;color:#61779b;margin-top:3px}.bb-request .bb-badge+.bb-badge{margin-left:7px}
 @media(max-width:700px){.bb-request-form-grid{display:flex}.bb-request-form-grid>section:first-child{order:0}.bb-request-form-grid>section:not(:first-child){order:1}.bb-request-form-grid>p{order:2}.bb-request-form-grid>button{order:3}}
 .bb-page * {
   box-sizing: border-box;
@@ -1181,3 +1181,17 @@ main:has(.bb-page) > div {
 }
 .bb-request .bb-change-bank { min-height: 36px; padding: 6px 14px; font-size: 13px; }
 .bb-request-v2 .bb-steps { max-width: none; }
+/* Signature on the request form */
+.bb-sign h2 small { font-size: 13px; font-weight: 500; color: #61779b; }
+.bb-sign-pad { position: relative; height: 176px; border: 1.5px dashed #b9c6da; border-radius: 12px; background: #fff; overflow: hidden; }
+.bb-sign-pad::after { content: ""; position: absolute; left: 24px; right: 24px; bottom: 44px; border-bottom: 1.5px solid #cdd7e6; pointer-events: none; }
+.bb-sign-pad canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.bb-sign-pad.is-error { border: 1.5px solid #be123c; }
+.bb-sign-pad.is-signed { border: 1.5px solid #dfe6f0; display: grid; place-items: center; }
+.bb-sign-pad.is-signed::after { content: none; }
+.bb-sign-pad img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.bb-sign-hint { position: absolute; left: 24px; bottom: 14px; font-size: 13px; color: #5f6f91; pointer-events: none; }
+.bb-sign-ok { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 14px; color: #047857; }
+.bb-sign-row { display: flex; gap: 10px; }
+.bb-sign-row .bb-btn { flex: 1; min-height: 46px; }
+.bb-sign-row .bb-sign-remove { color: #be123c; }

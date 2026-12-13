@@ -2,7 +2,7 @@ import { NoticeToast } from '../../components/motion/Motion';
 import { dedupeAddressParts } from '../../../utils/address';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CalendarDays, Filter, MapPin, MoreVertical, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Filter, MapPin, MoreVertical, Plus, Search, ShieldAlert, X } from 'lucide-react';
 import { hcMineApi, hcOrderApi, type HcOrder } from '../../../services/homecareHelper';
 import { getProvidersApi } from '../../../services/patientHelper';
 import type { ProviderItem } from '../../../services/types';
@@ -20,6 +20,7 @@ import TodayVisits from './TodayVisits';
 import EnquiriesList from './components/EnquiriesList';
 import { CareActionsChip } from './HomeCareCare';
 import { OrderCard } from './HomeCareMine';
+import EmergencySosSheet from './components/EmergencySosSheet';
 import '../bookings/BookingsReference.css';
 import '../labs/LabBookingsReference.css';
 import './HomeCareVisits.css';
@@ -51,6 +52,7 @@ export default function HomeCareVisits({ onBookAgain, doctorVisits }: { onBookAg
   const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState('');
   const [action, setAction] = useState<'reschedule' | 'cancel' | null>(null);
+  const [sosOpen, setSosOpen] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   // Under "All", past groups show the first few; "Show all" reveals the rest (they used to start collapsed).
@@ -133,7 +135,15 @@ export default function HomeCareVisits({ onBookAgain, doctorVisits }: { onBookAg
           <button aria-label="Back to my care" onClick={() => { setAction(null); update({ open: '', view: '' }); }}><ArrowLeft /></button>
           <h1>{missing ? 'Visit not found' : error ? 'Unable to load visit details' : 'Home care visit details'}</h1>
           {detail && <CareLiveStatus status={careStatus(detail)} />}
+          {/* QA M1 (safety): SOS must be one tap away on any open booking, not inside a menu. */}
+          {detail && !['COMPLETED', 'CANCELLED'].includes(detail.status) && (
+            <button type="button" className="care-sos-button" data-testid="details-sos-btn" onClick={() => setSosOpen(true)}><ShieldAlert aria-hidden="true" />Emergency SOS</button>
+          )}
         </header>
+        {detail && sosOpen && (
+          <EmergencySosSheet isOpen onClose={() => setSosOpen(false)} orderId={detail.id} agencyName={detail.agency_name || undefined}
+            agencyPhone={(detail as any).agency_emergency_phone || (detail as any).branch_phone || undefined} patientName={detail.patient_name || undefined} />
+        )}
         {extraError && (
           <p className="lab-action-error" role="alert">{extraError} <button className="booking-button" onClick={loadProviders}>Retry agency details</button></p>
         )}

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Ambulance, ArrowRight, Check, ChevronRight, Loader2, RotateCw, Star, type LucideIcon } from 'lucide-react';
+import ProviderImage from '../bookings/ProviderImage';
+import { AlertTriangle, Ambulance, ArrowRight, Check, ChevronRight, KeyRound, Loader2, MapPin, Phone, RotateCw, Star, type LucideIcon } from 'lucide-react';
 import { Skeleton, StateIllustration } from '../../components/motion/Motion';
 import type { MyTrip } from '../../../services/ambulanceHelper';
 import './AmbulanceV2.css';
@@ -108,6 +109,49 @@ export function OperatorRating({ rating, reviewCount }: { rating?: number | null
       <b>{Number(rating).toLocaleString('en-IN', { maximumFractionDigits: 1 })}</b>
       {count > 0 && <small>({count} review{count === 1 ? '' : 's'})</small>}
     </span>
+  );
+}
+
+/** The agency that took the trip (same card as the booking details page). Nothing until somebody has accepted. */
+export function AgencyCard({ operator }: { operator?: MyTrip['operator'] | null }) {
+  if (!operator?.name) return null;
+  const to = operator.latitude != null && operator.longitude != null ? `${operator.latitude},${operator.longitude}` : operator.address;
+  return (
+    <section className="amb2-agency" aria-label="Ambulance agency">
+      <ProviderImage type="ambulance" name={operator.name} url={operator.image_url} size="medium" />
+      <div className="amb2-agency-copy">
+        <small>Ambulance agency</small>
+        <b>{operator.name}</b>
+        {operator.rating != null ? <OperatorRating rating={operator.rating} reviewCount={operator.review_count} /> : <small>New on Vizito</small>}
+        {operator.address && <p><MapPin size={13} aria-hidden="true" />{operator.address}</p>}
+      </div>
+      <div className="amb2-agency-acts">
+        {operator.phone && <a className="amb2-agency-btn" href={`tel:${operator.phone}`}><Phone size={15} aria-hidden="true" />Call</a>}
+        {to && <a className="amb2-agency-btn" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}`}><MapPin size={15} aria-hidden="true" />Directions</a>}
+      </div>
+    </section>
+  );
+}
+
+/** The 4 digits the driver asks for at the pickup. */
+export function PickupCode({ code }: { code?: string | null }) {
+  if (!code) return null;
+  return (
+    <div className="amb2-code" role="group" aria-label="Pickup code">
+      <KeyRound size={20} aria-hidden="true" />
+      <p><b>Pickup code</b>Share this code with the driver when the ambulance reaches you.</p>
+      <strong aria-hidden="true">{code}</strong><span className="sr-only">{code.split('').join(' ')}</span>
+    </div>
+  );
+}
+
+/** For life-threatening emergencies: the free government ambulance. */
+export function Call108() {
+  return (
+    <div className="amb2-108" role="note">
+      <p><b>Life-threatening emergency?</b>Call 108 for the free government ambulance.</p>
+      <a href="tel:108"><Phone size={16} aria-hidden="true" />Call 108</a>
+    </div>
   );
 }
 

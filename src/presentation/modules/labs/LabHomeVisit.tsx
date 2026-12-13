@@ -28,8 +28,8 @@ export default function LabHomeVisit({o,onReschedule,onCancel,hero=false}:{o:MyL
   <h2 id={`home-visit-${o.id}`}><Home aria-hidden/>Home sample collection</h2>
   <div className="lab-home-status" role="status" aria-live="polite"><strong>{v.headline}</strong>{v.detail&&<p>{v.detail}</p>}</div>
   {v.steps.length>0&&<>
-   <ol className="lab-home-steps" aria-label="Home collection progress">{v.steps.map((s,i)=><li key={s.label} className={`is-${s.state}`} aria-current={s.state==='current'||s.state==='failed'?'step':undefined}>
-    <span className="lab-home-dot" aria-hidden>{s.state==='done'||(s.state==='current'&&i===v.steps.length-1)?<Check/>:s.state==='failed'?<X/>:null}</span>
+   <ol className="lab-home-steps" aria-label="Home collection progress">{v.steps.map(s=><li key={s.label} className={`is-${s.state}`} aria-current={s.state==='current'||s.state==='failed'?'step':undefined}>
+    <span className="lab-home-dot" aria-hidden>{s.state==='done'||s.state==='current'?<Check/>:s.state==='failed'?<X/>:null}</span>
     <span className="lab-home-label">{s.label}<span className="sr-only">{s.state==='done'?' (done)':s.state==='current'?' (current)':s.state==='failed'?' (problem)':''}</span></span></li>)}</ol>
    <p className="lab-home-stepcount" aria-hidden>{(()=>{const i=v.steps.findIndex(s=>s.state==='current'||s.state==='failed');return i<0?null:`Step ${i+1} of ${v.steps.length}: ${v.steps[i]!.label}`;})()}</p>
   </>}

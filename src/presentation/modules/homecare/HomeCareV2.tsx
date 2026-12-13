@@ -11,6 +11,7 @@ import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
   type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
+  hcUnstaffedTimesApi,
 } from '../../../services/homecareHelper';
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
 import { getFamilyMembersApi, getMyUserId, type PatientFamilyMember } from '../../../services/familyHelper';
@@ -1148,7 +1149,22 @@ export function SchedulePage({
   const alertRef = useRef<HTMLDivElement>(null);
   const days = dayChips(8);
   const minDate = earliestDate(service);
-  const groups = slotGroups(service, draft.date);
+  const rawGroups = slotGroups(service, draft.date);
+  const rawKey = rawGroups.flatMap(g => g.slots).join(',');
+  // QA G1/G3/W1/V3: hide times nobody on the agency's team can cover (hours, days off, leave, live-in, already booked).
+  const [staffing, setStaffing] = useState<{ key: string; blocked: Record<string, string> } | null>(null);
+  const staffKey = `${service.id}|${draft.date}|${draft.address.pincode}|${draft.sessions}|${rawKey}`;
+  useEffect(() => {
+    if (!rawKey || !/^[1-9]\d{5}$/.test(draft.address.pincode)) return;
+    let live = true;
+    hcUnstaffedTimesApi(service.id, { pincode: draft.address.pincode, date: draft.date, times: rawKey.split(','), sessions: draft.sessions })
+      .then(blocked => { if (live) setStaffing({ key: staffKey, blocked }); })
+      .catch(() => { if (live) setStaffing({ key: staffKey, blocked: {} }); });
+    return () => { live = false; };
+  }, [staffKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blocked = staffing?.key === staffKey ? staffing.blocked : {};
+  const hiddenCount = Object.keys(blocked).length;
+  const groups = rawGroups.map(g => ({ ...g, slots: g.slots.filter(s => !blocked[s]) })).filter(g => g.slots.length);
   const allSlots = groups.flatMap(g => g.slots);
   const genders = service.team?.available_genders?.length ? service.team.available_genders : ['FEMALE', 'MALE'] as const;
   const total = service.price * draft.sessions;
@@ -1225,7 +1241,7 @@ export function SchedulePage({
     if (!addr) { setAddressSheet(false); setError(''); onAddressEdited?.(); }
   };
 
-  const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
+  const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].map(s => (s || '').trim()).filter((s, i, a) => s && a.findIndex(x => x.toLowerCase() === s.toLowerCase()) === i).join(', ');
   const member = draft.who ? family.find(f => String(f.memberUserId) === draft.who) : null;
   const whoText = member ? `${member.name} · ${member.relationship}` : `${SELF_NAME} · Myself`;
   const reasonText = draft.reason ? [draft.reason, draft.condition.trim()].filter(Boolean).join(' — ') : 'Required';
@@ -1354,7 +1370,8 @@ export function SchedulePage({
                       </TabsContent>
                     ))}
                   </Tabs>
-                ) : <p className="hc2-warn">No times left on this date. Choose another date.</p>}
+                ) : <p className="hc2-warn">{hiddenCount ? `${service.agency.name} has no one free on this date${draft.sessions > 1 ? ` for all ${draft.sessions} ${unit}s` : ''}. Choose another date${draft.sessions > 1 ? ` or fewer ${unit}s` : ''}.` : 'No times left on this date. Choose another date.'}</p>}
+                {groups.length > 0 && hiddenCount > 0 && <p className="hc2-muted">{hiddenCount} time{hiddenCount === 1 ? '' : 's'} hidden: no professional free{draft.sessions > 1 ? ` for every ${unit}` : ''}.</p>}
               </AccordionContent>
             </AccordionItem>
 
@@ -1515,12 +1532,17 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
   const person = member?.name || (draft.who ? 'Family member' : SELF_NAME);
   const personSub = member?.relationship || (draft.who ? 'Family member' : 'Self');
   const end = draft.time ? endTime(draft.time, service.kind === 'SHIFT' ? (service.shift_hours || 12) * 60 : (service.duration_minutes || 60)) : null;
-  const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].filter(Boolean).join(', ');
+  const addressText = [draft.address.line, draft.address.area, draft.address.city, draft.address.pincode].map(s => (s || '').trim()).filter((s, i, a) => s && a.findIndex(x => x.toLowerCase() === s.toLowerCase()) === i).join(', ');
 
   const book = async () => {
     if (busy || payTotal == null) return;
     setBusy(true); setError('');
     let payment: PaidOnline | undefined;
+    // Re-check staffing just before money moves (someone may have booked the last free professional).
+    try {
+      const gone = await hcUnstaffedTimesApi(service.id, { pincode: draft.address.pincode, date: draft.date, times: [draft.time], sessions: draft.sessions });
+      if (gone[draft.time]) { setError(`${service.agency.name} has no one free at this time any more (${gone[draft.time]}). Go back and choose another time. Nothing was charged.`); setBusy(false); return; }
+    } catch { /* the booking itself checks again */ }
     if (onlineDue > 0) try {
       payment = await payOnline({ amount: onlineDue, purpose: 'home_care', description: `${pkg.name} · ${draft.sessions} ${unit}${draft.sessions === 1 ? '' : 's'}` });
     } catch (e) {
@@ -1549,7 +1571,8 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
       });
       onBooked(order);
     } catch (e) {
-      setError(`${labError(e, 'Unable to book home care. Please try again.')}${payment ? ' Your payment is being refunded (5–7 working days).' : split.wallet > 0 ? ' Nothing was taken from your wallet.' : ''}`);
+      const msg = labError(e, 'Unable to book home care. Please try again.');
+      setError(`${msg}${payment && !/refunded/i.test(msg) ? ' Your payment is being refunded (3–5 working days).' : !payment && split.wallet > 0 ? ' Nothing was taken from your wallet.' : ''}`);
     } finally { setBusy(false); }
   };
 
@@ -1687,8 +1710,9 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
   if (!order) return null;
 
   const cancelled = order.status === 'CANCELLED';
-  const visit = order.visits?.[0];
-  const proVisit = order.visits.find(v => v.professional) || visit;
+  // The next visit still to happen (multi-visit/shift bookings): its code is the one to share at the door.
+  const visit = order.visits?.find(v => !['COMPLETED', 'CANCELLED', 'FAILED', 'NO_SHOW'].includes(v.status)) || order.visits?.[0];
+  const proVisit = (visit?.professional ? visit : order.visits.find(v => v.professional)) || visit;
   const pro = proVisit?.professional || null;
   const byWallet = order.payment_mode === 'WALLET';
   const paidOnline = order.payment_mode === 'UPI' || order.payment_mode === 'ONLINE' || byWallet;
@@ -1717,7 +1741,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
           <span className="hc2-confirm-check">{cancelled ? <X /> : <Check />}</span>
           <div>
             <h1>{cancelled ? 'Home care cancelled' : 'Home care booked'}</h1>
-            <p>{cancelled ? (refund?.status === 'REFUNDED' ? 'Your booking was cancelled and the refund is recorded.' : 'Your booking was cancelled.') : order.status === 'CONFIRMED' ? 'Your home care service has been confirmed.' : 'Your booking is in. The agency will confirm your professional.'}</p>
+            <p>{cancelled ? (refund?.status === 'REFUNDED' ? 'Your booking was cancelled and the refund is recorded.' : 'Your booking was cancelled.') : order.status === 'CONFIRMED' ? 'Your home care service has been confirmed.' : order.status === 'IN_PROGRESS' ? 'Your care is under way. Each visit is listed in Progress.' : 'Your booking is in. The agency will confirm your professional.'}</p>
             <div className="hc2-booking-id">
               <span>Booking ID: <b>{order.order_number}</b></span>
               <button type="button" aria-label="Copy booking ID" onClick={() => void copy(order.order_number, 'order')}>{copied === 'order' ? <Check /> : <Copy />}</button>

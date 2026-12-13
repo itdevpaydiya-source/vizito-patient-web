@@ -59,8 +59,8 @@ export function policyFor(service: PolicyService, p: WalletPolicy): { title: str
       wallet, feeRule('home care booking'),
     ] };
     case 'ambulance': return { label: 'Ambulance', title: 'Ambulance cancellation & refund policy', points: [
-      { icon: CheckCircle, title: 'Free before the ambulance sets out', desc: 'Cancel before the ambulance is on its way and the fare goes back to your wallet.' },
-      { icon: Clock, title: 'Charge once it is on the way', desc: 'After the ambulance sets out, a cancellation charge based on the distance it has covered is kept. The exact table is shown before you book.' },
+      { icon: CheckCircle, title: 'Free in good time', desc: 'Before an ambulance accepts, more than 2 hours before a scheduled pickup, or within 2 minutes of an urgent ambulance accepting: fare back, ₹10 Vizito fee kept.' },
+      { icon: Clock, title: 'Charge after that', desc: 'Cancelling later costs ₹200, or more by distance once the ambulance has set out. The exact table is shown before you book.' },
       wallet, feeRule('ambulance booking'),
     ] };
     case 'rental': return { label: 'Medical equipment', title: 'Equipment rental cancellation & refund policy', points: [

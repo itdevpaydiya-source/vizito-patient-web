@@ -78,7 +78,11 @@ export default function ReviewsScreen() {
           where: o.location_name, when: o.visit_date, forWhom: o.patient_name || null, submit: (r, t, g) => rateMyLabOrderApi(o.id, r, t, g) });
       }
       for (const t of Array.isArray(trips) ? trips : []) {
-        if (!t.can_rate) continue;
+        if (t.my_rating && !reviewed.has(String(t.id))) {
+          reviews.push({ id: `amb-rev-${t.id}`, booking_id: t.id, doctor_id: null, doctor_name: null, reviewer_name: t.patient_name || null, rating: Number(t.my_rating), review: t.my_review || null, status: 'Pending',
+            partner_response: null, responded_at: null, created_at: t.rated_at || t.created_at || null, tags: t.my_rating_tags || [], partner_id: t.operator?.partner_id || null, provider_name: t.operator?.name || 'Ambulance service', consultation_type: `Ambulance trip ${t.trip_number}`, location: null });
+        }
+        if (!t.can_rate || t.my_rating) continue;
         items.push({ key: `a:${t.id}`, kind: 'ambulance', provider: (t as any).operator?.name || 'Ambulance service', partnerId: null,
           what: `Ambulance trip ${t.trip_number}${(t as any).vehicle_type_label ? ` · ${(t as any).vehicle_type_label}` : ''}`, where: null, when: (t as any).scheduled_at || t.created_at || null, forWhom: (t as any).patient_name || null,
           submit: (r, txt, g) => rateTripApi(t.id, r, txt, g) });
@@ -161,14 +165,14 @@ export default function ReviewsScreen() {
   const kindOf = (x: any): CareKind => (tab === 'rate' ? x.kind : kindOfReview(x));
   const filtered = useMemo(() => list.filter((x: any) => kind === 'all' || kindOf(x) === kind || (kind === 'doctor' && kindOf(x) === 'hospital')), [list, kind, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const pagination = useVizitoPagination(filtered as any[], 'reviews');
-  const kinds: (CareKind | 'all')[] = ['all', 'doctor', 'lab', 'pharmacy', 'homecare', 'equipment'];
+  const kinds: (CareKind | 'all')[] = ['all', 'doctor', 'lab', 'pharmacy', 'homecare', 'ambulance', 'equipment'];
   const countOf = (k: CareKind | 'all') => list.filter((x: any) => k === 'all' || kindOf(x) === k || (k === 'doctor' && kindOf(x) === 'hospital')).length;
 
   return (
     <div className="space-y-5 pb-12 w-full">
       <div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Ratings & Reviews</h1>
-        <p className="text-sm text-slate-500 mt-1">Rate the care you received from doctors, hospitals, labs, pharmacies, home care and equipment rentals. Your reviews help other patients choose, and providers reply here.</p>
+        <p className="text-sm text-slate-500 mt-1">Rate the care you received from doctors, hospitals, labs, pharmacies, home care, ambulances and equipment rentals. Your reviews help other patients choose, and providers reply here.</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Summary">
@@ -215,7 +219,7 @@ export default function ReviewsScreen() {
         <div className="bg-white rounded-2xl border border-slate-200 py-14 text-center space-y-2 px-6">
           <Star className="w-9 h-9 text-amber-400 mx-auto" />
           <p className="font-extrabold text-slate-800">{tab === 'rate' ? 'Nothing waiting for a rating' : 'No reviews yet'}</p>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">{tab === 'rate' ? 'Completed consultations, lab reports, pharmacy orders and home care visits appear here so you can rate them.' : 'Reviews you write appear here with the provider’s reply.'}</p>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">{tab === 'rate' ? 'Completed consultations, lab reports, pharmacy orders, home care visits and ambulance trips appear here so you can rate them.' : 'Reviews you write appear here with the provider’s reply.'}</p>
         </div>
       ) : (
         <ul className="space-y-3">

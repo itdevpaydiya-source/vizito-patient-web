@@ -485,7 +485,7 @@ main.vz-main :is(.amb2, .aj, .ur) {
   --a-primary: var(--vz-cta);
   --a-primary-dark: var(--vz-cta-hover);
   --ur-teal: var(--vz-brand);
-  --ur-teal-dark: var(--vz-brand-dark);
+  --ur-teal-dark: var(--vz-brand-hover);
   max-width: 1200px;
   margin-inline: auto;
 }

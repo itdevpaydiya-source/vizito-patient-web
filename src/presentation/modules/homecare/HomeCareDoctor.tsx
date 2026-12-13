@@ -275,7 +275,7 @@ export default function HomeCareDoctor() {
     }
   };
 
-  const addressText = [addr.line, addr.area, addr.city, pincode].map((s) => s.trim()).filter(Boolean).join(', ');
+  const addressText = [addr.line, addr.area, addr.city, pincode].map((s) => s.trim()).filter((s, i, a) => s && a.findIndex((x) => x.toLowerCase() === s.toLowerCase()) === i).join(', ');
   const member = family.find((f) => String(f.memberUserId) === familyMemberId);
   const groups = (slots || []).reduce<{ label: string; slots: string[] }[]>((acc, t) => {
     const label = partOfDay(t);
@@ -469,7 +469,7 @@ export default function HomeCareDoctor() {
                     {!slots ? (
                       <p className="hc2-muted" role="status">Loading times…</p>
                     ) : !slots.length ? (
-                      <p className="hc2-warn">{doc.name} has no home-visit time free that day. Choose another day.</p>
+                      <p className="hc2-warn">{doc.name} has no home-visit time free that day. {date === days[0].iso ? 'Visits must be booked at least 2 hours ahead. ' : ''}Choose another day.</p>
                     ) : (
                       <Tabs defaultValue={groups.find((g) => g.slots.includes(time))?.label || groups[0].label} key={date} className="hc2-slot-tabs">
                         <TabsList aria-label="Part of day">

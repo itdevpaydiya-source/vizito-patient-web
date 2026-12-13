@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import TripInvoiceActions, { hasInvoice } from './TripInvoice';
 import ViewWalletLink from '../../components/ViewWalletLink';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Ambulance, ArrowRight, Check, CheckCircle2, Clock3, Download, PhoneCall, Plus, Share2, Star, Users, X } from 'lucide-react';
+import { AlertTriangle, Ambulance, ArrowRight, Check, CheckCircle2, Clock3, PhoneCall, Plus, Share2, Star, Users } from 'lucide-react';
 import MediaImage from '../../components/MediaImage';
 import VizitoDialog from '../../components/dialogs/VizitoDialog';
 import VizitoPagination from '../../components/navigation/VizitoPagination';
 import TripTrackingMap from './TripTrackingMap';
+import TripArrivalPanel, { TripReadyTips } from './TripArrivalPanel';
 import { toast } from 'sonner';
 import { payOnline, PaymentCancelled, paymentErrorText, type PaidOnline } from '../../../services/razorpayCheckout';
 import './scheduled/Payment.css';
@@ -13,13 +15,13 @@ import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../componen
 import { PAYMENTS_SIMULATED } from '../../../config/payments';
 import {
   ambulanceError, cancelPreviewApi, cancelScheduledApi, cancelTripApi, refundChip, refundInfo, paidHowText, myScheduledApi, myTripApi, myTripsPageApi, newIdempotencyKey,
-  payTripApi, rateTripApi, ratesText, rupees, tripReceiptApi,
-  type CancelPreview, type DriverLocation, type RefundInfo, type MyTrip, type ScheduledBooking, type TripReceipt,
+  payTripApi, rateTripApi, ratesText, refundOnWay, REFUND_TIME, rupees,
+  type CancelPreview, type DriverLocation, type RefundInfo, type MyTrip, type ScheduledBooking,
 } from '../../../services/ambulanceHelper';
 import { dateText } from './JourneyParts';
 import { destinationAddress, timelineTime, trackingSubtitle, trackingTitle } from './TrackingDetails';
 import {
-  AmbCrumb, DetailRows, ErrorNote, LoadingBlock, OperatorRating, StateCard, StatusPill, VehicleThumb,
+  AgencyCard, AmbCrumb, DetailRows, ErrorNote, LoadingBlock, OperatorRating, PickupCode, StateCard, StatusPill, VehicleThumb,
   completedAt, kmText, paymentText,
 } from './AmbulanceV2Parts';
 import { useLiveRefresh } from '../../../utils/useNotificationSocket';
@@ -82,7 +84,7 @@ export default function MyAmbulanceTripsScreen() {
       <div className="amb2-page-head">
         <div>
           <h1>My ambulance trips</h1>
-          <p>Every ambulance request and trip on your account. Open a trip for live status, the receipt or to rate it.</p>
+          <p>Every ambulance request and trip on your account. Open a trip for live status, the trip invoice or to rate it.</p>
         </div>
         <Link className="amb2-btn" to="/book-ambulance"><Plus size={16} aria-hidden="true" />Book an ambulance</Link>
       </div>
@@ -109,7 +111,7 @@ export default function MyAmbulanceTripsScreen() {
           : error
             ? <StateCard title="Your trips could not be loaded" text={error} onRetry={load} />
             : rows && rows.length === 0
-              ? <StateCard title="No ambulance trips yet" text="Book a planned transfer or request an urgent ambulance; the trip and its receipt will appear here." action={<Link className="amb2-btn amb2-btn--outline amb2-btn--sm" to="/book-ambulance?transfer=DISCHARGE">Book an ambulance</Link>} />
+              ? <StateCard title="No ambulance trips yet" text="Book a planned transfer or request an urgent ambulance; the trip and its invoice will appear here." action={<Link className="amb2-btn amb2-btn--outline amb2-btn--sm" to="/book-ambulance?transfer=DISCHARGE">Book an ambulance</Link>} />
               : <>
                 <div className="amb2-trip-head" aria-hidden="true">
                   <span>Date &amp; time</span><span>Route</span><span>Status</span><span>Ambulance</span><span>Fare</span><span />
@@ -193,13 +195,13 @@ function TripFacts({ trip }: { trip: MyTrip }) {
       ['Service', trip.is_urgent ? 'Emergency' : trip.transfer_type_label || 'Scheduled transfer'],
       ['Pickup', trip.pickup_address],
       ['Drop', drop === 'Not specified' ? null : drop],
-      ['Distance', trip.actual_km !== null && trip.actual_km !== undefined ? kmText(trip.actual_km) : trip.estimated_km !== null && trip.estimated_km !== undefined ? `${kmText(trip.estimated_km)} (estimate)` : null],
+      ['Trip distance', trip.actual_km !== null && trip.actual_km !== undefined ? kmText(trip.actual_km) : trip.estimated_km !== null && trip.estimated_km !== undefined ? `${kmText(trip.estimated_km)} (estimate)` : null],
       ['Waiting', trip.waiting_minutes !== null && trip.waiting_minutes !== undefined ? `${trip.waiting_minutes} min` : null],
       ['Ambulance', trip.vehicle_type_label],
       ['Vehicle', [trip.vehicle_model, trip.vehicle_registration].filter(Boolean).join(' · ') || null],
       ['Patient', trip.patient_name],
       ['Driver', trip.driver_name],
-      ['Scheduled', dateText(trip.scheduled_at)],
+      [trip.is_urgent ? 'Requested for' : 'Scheduled', dateText(trip.scheduled_at)],
     ]} />
   );
 }
@@ -212,7 +214,7 @@ function CrewList({ crew }: { crew: MyTrip['crew'] }) {
         <li key={`${member.name}-${index}`}>
           <Users size={13} aria-hidden="true" />
           <b>{member.name}</b>
-          <small>{[member.role, member.qualification].filter(Boolean).join(' · ')}</small>
+          <small>{[member.role ? member.role.charAt(0).toUpperCase() + member.role.slice(1).toLowerCase().replaceAll('_', ' ') : '', member.qualification].filter(Boolean).join(' · ')}</small>
         </li>
       ))}
     </ul>
@@ -235,10 +237,13 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const events = trip.timeline || [];
   const milestones: [string, string][] = [['REQUESTED', 'Requested'], ['ASSIGNED', 'Driver assigned'], ['EN_ROUTE', 'On the way'], ['AT_PICKUP', 'Arrived'], ['ON_BOARD', 'On board'], ['COMPLETED', 'Completed']];
-  const times = milestones.map(([code]) => events.find(event => event.status === code)?.at);
-  let current = times.reduce((last, at, index) => (at ? index : last), -1);
-  if (current < 0) current = 0;
-  const route = location?.state === 'LIVE' && location.route?.available ? location.route : null;
+  // The step reached follows the trip's own status: a trip handed back by its operator is waiting again.
+  const current = Math.max(0, ['REQUESTED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'ON_BOARD', 'COMPLETED'].indexOf(trip.status));
+  const times = milestones.map(([code], index) => index > current ? undefined
+    : index === 0 ? trip.created_at || events.find(event => event.status === code)?.at : [...events].reverse().find(event => event.status === code)?.at);
+  const accepted = !!trip.operator.name && trip.status !== 'REQUESTED';
+  // The arrival panel says it all once the ambulance is moving or here.
+  const arriving = ['EN_ROUTE', 'AT_PICKUP', 'ON_BOARD'].includes(trip.status);
   const cancelReason = trip.cancel_unavailable_reason || 'Cancellation is not available for this trip. Contact support for help.';
 
   const share = async () => {
@@ -285,8 +290,8 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
     <div className="amb2-stack">
       <ol className="amb2-milestones" aria-label="Trip progress">
         {milestones.map(([code, label], index) => (
-          <li key={code} className={`amb2-milestone ${index < current ? 'done' : index === current ? 'current' : ''}`} aria-current={index === current ? 'step' : undefined}>
-            <span className="amb2-milestone-dot">{index < current ? <Check size={13} aria-hidden="true" /> : <span>{index + 1}</span>}</span>
+          <li key={code} className={`amb2-milestone ${index <= current ? 'done' : ''} ${index === current ? 'current' : ''}`} aria-current={index === current ? 'step' : undefined}>
+            <span className="amb2-milestone-dot">{index <= current ? <Check size={13} aria-hidden="true" /> : <span>{index + 1}</span>}</span>
             <b>{label}</b>
             <time dateTime={times[index]}>{times[index] ? timelineTime(times[index]!) : '—'}</time>
           </li>
@@ -297,18 +302,17 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
         <section className="amb2-card amb2-track-card" aria-labelledby="amb2-live-title">
           <div className="amb2-track-head">
             <div>
-              <StatusPill status={confirmationTone(trip)} label={confirmationLabel(trip)} />
+              {!arriving && <StatusPill status={confirmationTone(trip)} label={confirmationLabel(trip)} />}
               <h1 id="amb2-live-title">{trackingTitle(trip.status, trip.status_label)}</h1>
-              {!trip.confirmation?.detail && <p>{trackingSubtitle(trip.status)}</p>}
+              {!trip.confirmation?.detail && !arriving && <p>{trackingSubtitle(trip.status)}</p>}
               {trip.confirmation?.detail && <p className="amb2-muted">{trip.confirmation.detail}</p>}
               {trip.confirm_by && <p className="amb2-muted">The operator confirms by {dateText(trip.confirm_by)}</p>}
               {trip.status_reason && <p className="amb2-muted">{trip.status_reason}</p>}
             </div>
-            {route?.eta_minutes !== null && route?.eta_minutes !== undefined && (
-              <div className="amb2-eta"><small>ETA</small><b>{route.eta_minutes} min</b></div>
-            )}
           </div>
 
+          <TripArrivalPanel trip={trip} location={location} />
+          <PickupCode code={trip.pickup_code} />
           {trip.tracking === 'STARTS_WHEN_DRIVER_SETS_OFF' ? (
             <div className="amb2-map-wrap amb2-card" role="status"><p className="amb2-muted">Live tracking starts when the driver sets off</p></div>
           ) : (
@@ -333,13 +337,13 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
                 <b>{trip.driver_name || 'Awaiting driver assignment'}</b>
                 <small>{trip.driver_name ? 'Your assigned driver' : 'Driver details appear once a vehicle is assigned.'}</small>
               </div>
-              {trip.driver_name && trip.operator.phone && <a className="amb2-btn amb2-btn--ghost amb2-btn--sm" href={`tel:${trip.operator.phone}`} aria-label="Call the operator to reach the driver"><PhoneCall size={14} aria-hidden="true" />Call</a>}
+              {trip.driver_name && trip.operator.phone && <a className="amb2-btn amb2-btn--ghost amb2-btn--sm" href={`tel:${trip.operator.phone}`} ><PhoneCall size={14} aria-hidden="true" />Call operator</a>}
             </div>
             <div className="amb2-vehicle-row">
               <VehicleThumb />
               <div className="amb2-vehicle-copy">
                 <b>{trip.vehicle_model || trip.vehicle_type_label}</b>
-                <p>{trip.vehicle_registration || 'Registration appears once assigned.'}</p>
+                {trip.vehicle_registration ? <span className="amb2-plate" aria-label={`Number plate ${trip.vehicle_registration}`}>{trip.vehicle_registration}</span> : <p>Registration appears once assigned.</p>}
                 <div className="amb2-chip-row"><span>{trip.vehicle_type_label}</span>{trip.operator.name && <span>{trip.operator.name}</span>}</div>
                 {!!trip.equipment?.length && <div className="amb2-equipment">{trip.equipment.slice(0, 6).map(item => <span key={item}>{item.replaceAll('_', ' ').toLowerCase()}</span>)}</div>}
                 <small>Representative image</small>
@@ -350,7 +354,6 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
 
           <div className="amb2-actions-row amb2-live-actions">
             <button type="button" className="amb2-btn amb2-btn--ghost" onClick={share}><Share2 size={15} aria-hidden="true" />Share trip link</button>
-            {trip.operator.phone && <a className="amb2-btn amb2-btn--ghost" href={`tel:${trip.operator.phone}`}><PhoneCall size={15} aria-hidden="true" />Call operator</a>}
             <button type="button" className="amb2-btn amb2-btn--danger" disabled={!canCancel(trip) || busy} aria-describedby={!canCancel(trip) ? `amb2-cancel-why-${trip.id}` : undefined} onClick={openCancel}>Cancel booking</button>
           </div>
           {shareMsg && <p role="status" className="amb2-share-status">{shareMsg}</p>}
@@ -359,17 +362,13 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
         </section>
 
         <div className="amb2-stack">
+          <TripReadyTips trip={trip} />
+          {accepted && <AgencyCard operator={trip.operator} />}
           <section className="amb2-card">
             <div className="amb2-card-head">
-              <div><h2>Trip details</h2><p>{trip.operator.name || 'Operator not recorded'}</p></div>
-              <OperatorRating rating={trip.operator.rating} reviewCount={trip.operator.review_count} />
+              <div><h2>Trip details</h2>{!accepted && <p>Waiting for an ambulance to accept</p>}</div>
             </div>
             <TripFacts trip={trip} />
-          </section>
-
-          <section className="amb2-card">
-            <h2>Crew</h2>
-            {trip.crew?.length ? <div className="amb2-crew amb2-crew--plain"><CrewList crew={trip.crew} /></div> : <p className="amb2-muted">Crew details appear once the vehicle is assigned.</p>}
           </section>
 
           <section className="amb2-card">
@@ -383,7 +382,7 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
 
           <section className="amb2-card">
             <h2>Need help?</h2>
-            <p className="amb2-muted">Call the operator for updates on the ambulance, or contact Vizito support about the booking.</p>
+            <p className="amb2-muted">{accepted && trip.operator.phone ? 'Call the operator for updates on the ambulance, or contact Vizito support about the booking.' : 'Contact Vizito support about this booking. In an emergency, call 108.'}</p>
             <div className="amb2-actions-row">
               {trip.operator.phone && <a className="amb2-btn amb2-btn--ghost" href={`tel:${trip.operator.phone}`}><PhoneCall size={15} aria-hidden="true" />Call operator</a>}
               <Link className="amb2-btn amb2-btn--ghost" to="/help">Contact support</Link>
@@ -418,7 +417,7 @@ function LiveTrip({ trip, location, onLocation, onChanged, onCancelled, error }:
             <div className="amb2-cancel-preview amb2-cx-refund" role="status">
               <span>Refund</span>
               <b>{rupees(preview.refund)}</b>
-              <p>To your Vizito wallet straight away. Use it on your next booking{PAYMENTS_SIMULATED ? ' (test mode, no real money moves)' : ''}.</p>
+              <p>To your Vizito wallet, {REFUND_TIME}. Use it on your next booking{PAYMENTS_SIMULATED ? ' (test mode, no real money moves)' : ''}.</p>
               {preview.charge > 0 && <p className="amb2-muted">{rupees(preview.charge)} cancellation charge: {preview.reason}</p>}
               {(preview.fee_kept ?? 0) > 0 && <p className="amb2-muted">{rupees(preview.fee_kept)} Vizito platform fee is not refunded when you cancel.</p>}
             </div>
@@ -453,9 +452,9 @@ const TEST_SUFFIX = PAYMENTS_SIMULATED ? ' (test payment)' : '';
 function refundHeadline(info: RefundInfo) {
   switch (info.state) {
     case 'REFUNDED': return info.toWallet ? `${rupees(info.amount)} refunded to your Vizito wallet.` : `${rupees(info.amount)} refunded to your original payment method${TEST_SUFFIX}.`;
-    case 'PENDING': return info.toWallet ? `${rupees(info.amount)} refund started — it reaches your Vizito wallet in a few minutes.` : `${rupees(info.amount)} refund started — back in 5–7 working days${TEST_SUFFIX}.`;
+    case 'PENDING': return info.toWallet ? refundOnWay(info.amount) : `${rupees(info.amount)} refund started — back in 5–7 working days${TEST_SUFFIX}.`;
     case 'NEEDS_SUPPORT': return `Vizito support is completing your ${rupees(info.amount)} refund.`;
-    case 'NONE': return `No refund — the ${rupees(info.charge)} cancellation charge covers the amount paid.`;
+    case 'NONE': return `No refund. The ${rupees(info.charge)} kept covers the amount paid.`;
     default: return 'You were not charged, so there is nothing to refund.';
   }
 }
@@ -496,10 +495,11 @@ function RefundCard({ trip }: { trip: MyTrip }) {
       {info.state !== 'NOT_CHARGED' && <>
         <dl className="amb2-refund-lines">
           <div><dt>Paid</dt><dd>{rupees(info.paid)}</dd></div>
-          <div><dt>Cancellation charge</dt><dd>{info.charge > 0 ? `− ${rupees(info.charge)}` : rupees(0)}</dd></div>
+          {info.cancelCharge > 0 && <div><dt>Cancellation charge</dt><dd>− {rupees(info.cancelCharge)}</dd></div>}
+          {info.fee > 0 && <div><dt>Vizito fee (not refunded)</dt><dd>− {rupees(info.fee)}</dd></div>}
           <div className="amb2-refund-total"><dt>Refund</dt><dd>{rupees(info.amount)}</dd></div>
         </dl>
-        {info.charge > 0 && trip.cancel_reason && <p className="amb2-muted">{trip.cancel_reason}</p>}
+        {info.cancelCharge > 0 && trip.cancel_reason && <p className="amb2-muted">{trip.cancel_reason}</p>}
         {info.amount > 0 && (
           <ol className="amb2-refund-steps" aria-label="Refund progress">
             {steps.map(([label, at], index) => (
@@ -543,41 +543,18 @@ function CancelledTrip({ trip, justCancelled, onChanged }: { trip: MyTrip; justC
         />
       </section>
       <section className="amb2-card">
-        <div className="amb2-card-head"><div><h2>Trip details</h2><p>{trip.operator.name || 'Operator not recorded'}</p></div><StatusPill status={trip.status} label={trip.status_label} /></div>
+        <div className="amb2-card-head"><div><h2>Trip details</h2>{trip.operator.name && <p>{trip.operator.name}</p>}</div><StatusPill status={trip.status} label={trip.status_label} /></div>
         <TripFacts trip={trip} />
+        {hasInvoice(trip) && <div className="amb2-actions-row"><TripInvoiceActions trip={trip} /></div>}
       </section>
     </div>
   );
 }
 
 function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: () => void; error: string | null }) {
-  const [receipt, setReceipt] = useState<TripReceipt | null>(null);
-  const [receiptBusy, setReceiptBusy] = useState(false);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
   const breakdown = trip.fare_breakdown;
   const finished = completedAt(trip);
   const total = breakdown?.total ?? trip.final_fare;
-
-  const loadReceipt = async () => {
-    setReceiptBusy(true);
-    setReceiptError(null);
-    try { setReceipt(await tripReceiptApi(trip.id)); }
-    catch (e) { setReceiptError(ambulanceError(e, 'Could not load the receipt.')); }
-    finally { setReceiptBusy(false); }
-  };
-  const downloadReceipt = async () => {
-    setReceiptBusy(true);
-    setReceiptError(null);
-    try {
-      const data = receipt || await tripReceiptApi(trip.id);
-      setReceipt(data);
-      saveReceipt(data);
-    } catch (e) {
-      setReceiptError(ambulanceError(e, 'Could not download the receipt.'));
-    } finally {
-      setReceiptBusy(false);
-    }
-  };
 
   return (
     <div className="amb2-stack">
@@ -595,9 +572,9 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
       <div className="amb2-completed-grid">
         <section className="amb2-card" aria-labelledby="amb2-completed-details">
           <div className="amb2-card-head">
-            <div><h2 id="amb2-completed-details">Trip details</h2><p>{trip.operator.name || 'Operator not recorded'}</p></div>
-            <OperatorRating rating={trip.operator.rating} reviewCount={trip.operator.review_count} />
+            <div><h2 id="amb2-completed-details">Trip details</h2></div>
           </div>
+          <AgencyCard operator={trip.operator} />
           <TripFacts trip={trip} />
           <div className="amb2-detail-section">
             <h3>Crew</h3>
@@ -620,6 +597,7 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
               <div className="amb2-fare-line"><span>Waiting ({breakdown.waiting_minutes} min)</span><b>{rupees(breakdown.waiting_charge)}</b></div>
               {breakdown.night_charge > 0 && <div className="amb2-fare-line"><span>Night charge</span><b>{rupees(breakdown.night_charge)}</b></div>}
               <div className="amb2-fare-total"><span>Total fare</span><b>{rupees(total)}</b></div>
+              {trip.prepaid && (trip.patient_fee ?? 0) > 0 && <><div className="amb2-fare-line"><span>Vizito fee</span><b>{rupees(trip.patient_fee)}</b></div><div className="amb2-fare-total"><span>Total paid</span><b>{rupees(trip.paid_amount)}</b></div></>}
               {breakdown.note && <p className="amb2-fare-note">{breakdown.note}</p>}
             </> : <div className="amb2-fare-total"><span>Total fare</span><b>{total !== null && total !== undefined ? rupees(total) : 'Not recorded'}</b></div>}
 
@@ -634,9 +612,6 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
             {payDue(trip) && <p className="amb2-muted">Pay online using the card at the top of this page.</p>}
           </section>
 
-          {receipt && <ReceiptPanel receipt={receipt} onClose={() => setReceipt(null)} />}
-          {receiptError && <section className="amb2-card"><ErrorNote error={receiptError} onRetry={loadReceipt} /></section>}
-
           {trip.can_rate
             ? <RatingCard tripId={trip.id} onRated={onChanged} />
             : trip.my_rating
@@ -644,32 +619,13 @@ function CompletedTrip({ trip, onChanged, error }: { trip: MyTrip; onChanged: ()
               : null}
 
           <div className="amb2-completed-actions">
-            {trip.has_receipt && <button type="button" className="amb2-btn amb2-btn--ghost" onClick={receipt ? () => setReceipt(null) : loadReceipt} disabled={receiptBusy}>{receiptBusy ? 'Loading…' : receipt ? 'Hide receipt' : 'View receipt'}</button>}
-            {trip.has_receipt && <button type="button" className="amb2-btn amb2-btn--ghost" onClick={downloadReceipt} disabled={receiptBusy}><Download size={15} aria-hidden="true" />Download receipt</button>}
+            <TripInvoiceActions trip={trip} />
             <Link className="amb2-btn" to="/book-ambulance">Book again</Link>
           </div>
           <ErrorNote error={error} onRetry={onChanged} />
         </div>
       </div>
     </div>
-  );
-}
-
-function ReceiptPanel({ receipt, onClose }: { receipt: TripReceipt; onClose: () => void }) {
-  const drop = destinationAddress(receipt.drop_address);
-  return (
-    <section className="amb2-receipt" aria-label="Receipt">
-      <div className="amb2-card-head">
-        <div><h3>Receipt {receipt.trip_number}</h3><p>{receipt.operator || 'Operator not recorded'}</p></div>
-        <button type="button" className="amb2-link" onClick={onClose} aria-label="Close receipt"><X size={15} aria-hidden="true" />Close</button>
-      </div>
-      <p className="amb2-muted">{receipt.vehicle_type}{receipt.vehicle_registration ? ` · ${receipt.vehicle_registration}` : ''}</p>
-      <p className="amb2-muted">Pickup: {receipt.pickup_address}</p>
-      {drop !== 'Not specified' && <p className="amb2-muted">Drop: {drop}</p>}
-      {receipt.lines.map((line, index) => <div className="amb2-receipt-line" key={`${line.label}-${index}`}><span>{line.label}</span><b>{rupees(line.amount)}</b></div>)}
-      <div className="amb2-receipt-total"><span>Total ({receipt.payment})</span><b>{rupees(receipt.total)}</b></div>
-      <p className="amb2-muted">Paid {dateText(receipt.paid_at)}{receipt.refunded ? ' · Refunded' : ''}</p>
-    </section>
   );
 }
 
@@ -725,36 +681,6 @@ function RatingCard({ tripId, onRated }: { tripId: string; onRated: () => void }
       {!rating && <p id="amb2-rating-why" className="amb2-rate-why">Choose a star rating to submit.</p>}
     </section>
   );
-}
-
-function saveReceipt(receipt: TripReceipt) {
-  const drop = destinationAddress(receipt.drop_address);
-  const text = [
-    'Vizito ambulance receipt',
-    `Trip: ${receipt.trip_number}`,
-    `Operator: ${receipt.operator || 'Not recorded'}${receipt.operator_phone ? ` (${receipt.operator_phone})` : ''}`,
-    receipt.patient_name ? `Patient: ${receipt.patient_name}` : '',
-    `Ambulance: ${receipt.vehicle_type}${receipt.vehicle_registration ? ` · ${receipt.vehicle_registration}` : ''}`,
-    `Pickup: ${receipt.pickup_address}`,
-    `Drop: ${drop}`,
-    `Scheduled: ${dateText(receipt.scheduled_at)}`,
-    receipt.completed_at ? `Completed: ${dateText(receipt.completed_at)}` : '',
-    '',
-    ...receipt.lines.map(line => `${line.label}: ${rupees(line.amount)}`),
-    '',
-    `Total: ${rupees(receipt.total)}`,
-    `Payment: ${receipt.payment}${receipt.refunded ? ' (refunded)' : ''}`,
-    `Paid at: ${dateText(receipt.paid_at)}`,
-  ].filter(line => line !== '').join('\n');
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `vizito-receipt-${receipt.trip_number}.txt`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 export function AwaitingDriver({ highlight }: { highlight: string | null }) {

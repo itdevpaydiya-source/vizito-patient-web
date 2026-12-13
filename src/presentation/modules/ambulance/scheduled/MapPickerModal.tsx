@@ -1,9 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Building2, Crosshair, Loader2, MapPin, Search, X } from 'lucide-react';
 import { addressAt, findPlaces, getSearchArea, LOCATE_ERROR_TEXT, locateOnce, type LocateError } from '../../../../services/location';
 import { ambulanceError, searchHospitalsApi } from '../../../../services/ambulanceHelper';
+import { addressText, type PatientAddress } from '../../../../services/patientHelper';
+import { savedIcon, savedName, useSavedAddresses } from './SavedPlaces';
 
 // One map window per point (pickup or destination). The pin stays fixed in the centre and the person moves the map
 // under it, so placement is exact and a tap never moves anything. The view re-centres only when the window opens or a
@@ -11,14 +14,20 @@ import { ambulanceError, searchHospitalsApi } from '../../../../services/ambulan
 const TILES = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const DEFAULT_CENTER: [number, number] = [17.4126, 78.4392];
 
-export interface PickedPoint { lat: number; lng: number; label: string; source: 'PIN' | 'DEVICE'; hospitalId?: string }
-interface Hit { key: string; title: string; sub?: string | null; lat: number | null; lng: number | null; hospitalId?: string }
+/** The chosen place keeps its own name while the pin stays this close to it (fine-tuning the entrance). */
+const SAME_PLACE_M = 300;
+const joinLabel = (name: string, address?: string | null) => (!address ? name : address.toLowerCase().startsWith(name.toLowerCase()) ? address : `${name}, ${address}`);
 
-export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm }: {
+export interface PickedPoint { lat: number; lng: number; label: string; source: 'PIN' | 'DEVICE'; hospitalId?: string; /** Name of the chosen place (hospital, building, saved address). */ place?: string }
+interface Hit { key: string; title: string; sub?: string | null; address?: string | null; lat: number | null; lng: number | null; hospitalId?: string }
+
+export default function MapPickerModal({ kind, initial, hint, seed, onClose, onConfirm }: {
   kind: 'pickup' | 'drop';
   initial: PickedPoint | null;
   /** Shown above the map, e.g. "Pin the exact entrance of Care Hospital". */
   hint?: string | null;
+  /** A saved address without a map pin: open around it and keep its text as the label. */
+  seed?: { label: string; query: string } | null;
   onClose: () => void;
   onConfirm: (p: PickedPoint) => void;
 }) {
@@ -39,7 +48,11 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
   const [hospitalId, setHospitalId] = useState(initial?.hospitalId || '');
   // DEVICE only while the map still sits exactly on the phone's location; any move makes it a chosen pin.
   const source = useRef<'PIN' | 'DEVICE'>(initial?.source || 'PIN');
-  const keepLabel = useRef(!!initial?.label);
+  // The place the person chose by name. Its name is what the crew sees; the pin's street address never replaces it
+  // unless the pin is moved clearly away from it.
+  const chosen = useRef<{ lat: number; lng: number; label: string; hospitalId?: string; pinned: boolean; place?: string } | null>(initial?.label ? { lat: initial.lat, lng: initial.lng, label: initial.label, hospitalId: initial.hospitalId, pinned: !!initial.place, place: initial.place } : null);
+  const lastCentre = useRef<{ lat: number; lng: number } | null>(null);
+  const { rows: savedRows } = useSavedAddresses();
   const isPickup = kind === 'pickup';
   const title = isPickup ? 'Set the pickup point' : 'Set the destination';
 
@@ -51,31 +64,44 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
     const m = L.map(box.current, { center: start, zoom: initial ? 17 : area ? 14 : 12, zoomControl: true, attributionControl: true });
     L.tileLayer(TILES, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(m);
     let timer = 0;
-    m.on('movestart', () => { setLabelBusy(true); });
+    lastCentre.current = { lat: start[0], lng: start[1] };
     m.on('moveend', () => {
+      const at = m.getCenter();
+      // A resize (keyboard, longer address line) is not the person moving the pin.
+      if (lastCentre.current && at.distanceTo(lastCentre.current) < 3) return;
+      lastCentre.current = { lat: at.lat, lng: at.lng };
       window.clearTimeout(timer);
+      const c0 = chosen.current;
+      // The chosen place stays the label: near its pin, or (no pin of its own yet) while its entrance is being placed.
+      if (c0 && ((!c0.pinned && c0.place) || at.distanceTo([c0.lat, c0.lng]) <= (c0.pinned ? SAME_PLACE_M : 3))) { setLabel(c0.label); setHospitalId(c0.hospitalId || ''); setLabelBusy(false); return; }
+      setLabelBusy(true);
       // OpenStreetMap's usage policy: at most one reverse lookup per second, and only once the map has stopped.
       timer = window.setTimeout(() => {
-        if (keepLabel.current) { keepLabel.current = false; setLabelBusy(false); return; }
         const c = m.getCenter();
-        addressAt({ lat: c.lat, lng: c.lng } as never).then((a) => setLabel(a?.text || `Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`))
-          .catch(() => setLabel(`Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`))
-          .finally(() => setLabelBusy(false));
+        const fresh = () => { const n = m.getCenter(); return Math.abs(n.lat - c.lat) < 1e-5 && Math.abs(n.lng - c.lng) < 1e-5; };
+        setHospitalId('');
+        addressAt({ lat: c.lat, lng: c.lng }).then((a) => { if (fresh()) setLabel(a?.text || `Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`); })
+          .catch(() => { if (fresh()) setLabel(`Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`); })
+          .finally(() => { if (fresh()) setLabelBusy(false); });
       }, 900);
     });
     m.on('dragstart', () => { source.current = 'PIN'; });
     map.current = m;
     const t = window.setTimeout(() => m.invalidateSize(), 150);
-    return () => { window.clearTimeout(t); window.clearTimeout(timer); m.remove(); map.current = null; };
+    // Keep the fixed pin and the map's own centre together when the window's layout changes height.
+    const grow = new ResizeObserver(() => m.invalidateSize());
+    grow.observe(box.current);
+    if (seed) findPlaces(seed.query).catch(() => []).then((near) => { if (near[0] && map.current === m) recenter(near[0].lat, near[0].lng, seed.label, 'PIN', { name: seed.label, unpinned: true }); });
+    return () => { grow.disconnect(); window.clearTimeout(t); window.clearTimeout(timer); m.remove(); map.current = null; };
     // The initial point is read once, when the window opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const recenter = (lat: number, lng: number, newLabel: string, src: 'PIN' | 'DEVICE') => {
-    keepLabel.current = true;
-    setLabel(newLabel);
+  const recenter = (lat: number, lng: number, newLabel: string, src: 'PIN' | 'DEVICE', place?: { name?: string; hospitalId?: string; unpinned?: boolean }) => {
+    chosen.current = { lat, lng, label: newLabel, hospitalId: place?.hospitalId, pinned: !!place && !place.unpinned, place: place?.name };
+    setLabel(newLabel); setLabelBusy(false);
     source.current = src;
-    map.current?.setView([lat, lng], 17, { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches });
+    map.current?.setView([lat, lng], 17, { animate: false }); // exact at once: Confirm reads the map's centre
   };
 
   // Body scroll lock, Esc to close, focus kept inside the window.
@@ -113,7 +139,7 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
       // Nearest first: the same name often exists in other cities (e.g. "Hitech City" in Coimbatore).
       const c = map.current?.getCenter();
       const rows = (await findPlaces(query)).map((p) => ({ p, d: c ? c.distanceTo([p.lat, p.lng]) : 0 })).sort((a, b) => a.d - b.d).map((x) => x.p);
-      setPlaceHits(rows.map((p, i) => ({ key: `p:${i}`, title: p.label, sub: [p.city, p.pincode].filter(Boolean).join(' ') || null, lat: p.lat, lng: p.lng })));
+      setPlaceHits(rows.map((p, i) => ({ key: `p:${i}`, title: p.name || p.label, sub: p.address || [p.city, p.pincode].filter(Boolean).join(' ') || null, address: p.address || p.city || null, lat: p.lat, lng: p.lng })));
       if (!rows.length) setError('No place found. Try the area or a landmark, or move the map to the spot.');
     } catch (e) { setError(ambulanceError(e, 'Place search is not available right now. Move the map to the spot instead.')); }
     finally { setBusy(null); }
@@ -125,7 +151,7 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
     clearResults(); setError(null);
     if (h.hospitalId && h.lat !== null && h.lng !== null) {
       // A Vizito hospital with its own pin: nothing to adjust.
-      onConfirm({ lat: h.lat, lng: h.lng, label: h.title, source: 'PIN', hospitalId: h.hospitalId });
+      onConfirm({ lat: h.lat, lng: h.lng, label: joinLabel(h.title, h.sub === 'Hospital on Vizito' ? null : h.sub), source: 'PIN', hospitalId: h.hospitalId, place: h.title });
       return;
     }
     if (h.hospitalId) {
@@ -133,12 +159,23 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
       setHospitalId(h.hospitalId);
       setNote(`${h.title} has no map pin yet. Move the map so the pin sits on its entrance.`);
       const near = h.sub ? await findPlaces(h.sub).catch(() => []) : [];
-      if (near[0]) recenter(near[0].lat, near[0].lng, h.title, 'PIN');
-      else { keepLabel.current = true; setLabel(h.title); }
+      const name = joinLabel(h.title, h.sub === 'Hospital on Vizito' ? null : h.sub), c = map.current?.getCenter();
+      if (near[0]) recenter(near[0].lat, near[0].lng, name, 'PIN', { name: h.title, hospitalId: h.hospitalId, unpinned: true });
+      else if (c) { chosen.current = { lat: c.lat, lng: c.lng, label: name, hospitalId: h.hospitalId, pinned: false, place: h.title }; setLabel(name); }
       return;
     }
     setHospitalId('');
-    if (h.lat !== null && h.lng !== null) recenter(h.lat, h.lng, h.title, 'PIN');
+    if (h.lat !== null && h.lng !== null) recenter(h.lat, h.lng, joinLabel(h.title, h.address), 'PIN', { name: h.title });
+  };
+
+  const useSaved = async (a: PatientAddress) => {
+    const text = addressText(a), name = savedName(a);
+    clearResults(); setError(null); setHospitalId('');
+    if (a.pin) { onConfirm({ lat: a.pin.lat, lng: a.pin.lng, label: text || name, source: 'PIN', place: name }); return; }
+    setNote(`${name} has no map pin yet. Move the map so the pin sits on the exact spot.`);
+    const near = await findPlaces([a.addressLine2, a.city, a.pincode].filter(Boolean).join(', ') || text).catch(() => []);
+    if (near[0]) recenter(near[0].lat, near[0].lng, text || name, 'PIN', { name, unpinned: true });
+    else setError('That address could not be found on the map. Search a landmark near it instead.');
   };
 
   const locateMe = async () => {
@@ -156,11 +193,13 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
   const confirm = () => {
     const c = map.current?.getCenter();
     if (!c) return;
-    onConfirm({ lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)), label: label.trim() || `Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`, source: source.current, hospitalId: hospitalId || undefined });
+    onConfirm({ lat: Number(c.lat.toFixed(6)), lng: Number(c.lng.toFixed(6)), label: label.trim() || `Pinned location (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`, source: source.current, hospitalId: hospitalId || undefined, place: chosen.current?.label === label ? chosen.current.place : undefined });
   };
 
   const hits = [...(!isPickup && typing && query.trim().length >= 3 ? hospitalHits : []), ...(placeHits || [])];
-  return (
+  return createPortal(
+    // Straight under <body>, so no page container can clip or offset it; sb/amb2 carry the colours.
+    <div className="amb2 sb sb-portal">
     <div className="sb-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={dialog} className="sb-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <header className="sb-modal-head">
@@ -184,6 +223,11 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
             <button type="button" className="sb-link" onClick={() => void locateMe()} disabled={busy !== null}>
               {busy === 'gps' ? <Loader2 className="sb-spin" aria-hidden="true" /> : <Crosshair aria-hidden="true" />}Use my current location
             </button>
+          )}
+          {!hits.length && savedRows.length > 0 && (
+            <div className="sb-saved-chips" role="group" aria-label="Saved addresses">
+              {savedRows.slice(0, 6).map((a) => { const Icon = savedIcon(a); return <button key={a.addressId} type="button" className="sb-saved-chip" onClick={() => void useSaved(a)} title={addressText(a)}><Icon aria-hidden="true" />{savedName(a)}</button>; })}
+            </div>
           )}
           {hits.length > 0 && (
             <ul className="sb-results sb-results--float" aria-label="Search results">
@@ -212,5 +256,7 @@ export default function MapPickerModal({ kind, initial, hint, onClose, onConfirm
         </footer>
       </div>
     </div>
+    </div>,
+    document.body,
   );
 }

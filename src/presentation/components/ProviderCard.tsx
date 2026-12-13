@@ -45,7 +45,7 @@ export const providerRoute = (p: ProviderItem): string => {
     case 'homecare': return `/home-care?agency=${id}`;
     case 'equipment': return '/equipment-rental';
     case 'bloodbank': return '/find-blood';
-    case 'ambulance': return '/book-ambulance';
+    case 'ambulance': return `/book-ambulance?from=${encodeURIComponent(p.name)}`;
     default: return `/find-doctors?doctor=${id}`;
   }
 };

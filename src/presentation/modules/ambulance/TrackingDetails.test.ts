@@ -13,6 +13,6 @@ describe('urgent request trip progress', () => {
 
   it('uses the track page headings for every step', () => {
     expect(['ACCEPTED', 'ASSIGNED', 'EN_ROUTE', 'AT_PICKUP', 'ON_BOARD', 'COMPLETED'].map(s => trackingTitle(s, s)))
-      .toEqual(['Ambulance accepted', 'Your ambulance is assigned', 'Ambulance on the way', 'Ambulance at pickup', 'Patient onboard', 'Trip completed']);
+      .toEqual(['Ambulance accepted', 'Your ambulance is assigned', 'Ambulance on the way', 'Ambulance at pickup', 'Patient on board', 'Trip completed']);
   });
 });

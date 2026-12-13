@@ -170,7 +170,9 @@ function mapBooking(b: any): DashboardBooking {
 export const getDashboardApi = async (): Promise<DashboardData> => {
   const res = await apiClient.get(ENDPOINTS.PATIENTS.DASHBOARD);
   const d = res?.data?.data || {};
-  const arr = (x: any): any[] => (Array.isArray(x) ? x : []);
+  // Ambulance trips have their own screen; their payment record must never read as a doctor appointment.
+  const isAmbulance = (b: any) => [b?.booking_type, b?.kind].some((v) => /^AMBULANCE/i.test(String(v || ''))) || /^Ambulance trip/i.test(String(b?.appointment?.appointment_type || b?.notes || ''));
+  const arr = (x: any): any[] => (Array.isArray(x) ? x.filter((b) => !isAmbulance(b)) : []);
   return {
     active: arr(d.active).map(mapBooking),
     upcoming: arr(d.upcoming).map(mapBooking),

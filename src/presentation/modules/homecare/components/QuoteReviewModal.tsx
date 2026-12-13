@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { X, AlertTriangle, FileText, ArrowRight, XCircle, CreditCard } from 'lucide-react';
 import { hcQuoteAcceptApi, hcQuoteDeclineApi, type HcQuote, type HcOrder } from '../../../../services/homecareHelper';
 import CancellationRefundPolicy from '../../../components/CancellationRefundPolicy';
+import { usePlatformFeeQuote } from '../../../../services/walletPolicy';
 
 interface QuoteReviewModalProps {
   isOpen: boolean;
@@ -24,6 +25,9 @@ export default function QuoteReviewModal({
   const [declineReason, setDeclineReason] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // QA V1: the server adds the Vizito platform fee (or waives it once); charge exactly what it expects.
+  const feeQuote = usePlatformFeeQuote('HOME_CARE');
+  const platformFee = feeQuote?.fee ?? null;
 
   if (!isOpen || !quote) return null;
 
@@ -37,13 +41,14 @@ export default function QuoteReviewModal({
   const isRenewal = cycleNo > 1;
   const cycleLabel = totalCycles > 1 || isRenewal ? `Cycle ${cycleNo} of ${totalCycles}` : '1st Billing Cycle';
 
+  const payTotal = platformFee == null ? null : Number(quote.total) + platformFee;
   const handleAcceptAndPay = async () => {
-    if (loading) return;
+    if (loading || platformFee == null) return;
     setError(null);
     setLoading(true);
     let payment: PaidOnline | undefined;
     {
-      try { payment = await payOnline({ amount: Number(quote.total), purpose: 'home_care', description: 'Home care quote' }); }
+      try { payment = await payOnline({ amount: payTotal ?? Number(quote.total), purpose: 'home_care', description: 'Home care quote' }); }
       catch (e) { setError(e instanceof PaymentCancelled ? e.message : 'Payment failed. Please try again.'); setLoading(false); return; }
     }
     try {
@@ -54,7 +59,7 @@ export default function QuoteReviewModal({
     } catch (err: any) {
       const msg = err?.response?.data?.message;
       const text = Array.isArray(msg) ? msg.join(' ') : msg || 'Unable to accept quote. Please try again.';
-      setError(payment ? `${text} Your payment is being refunded (5–7 working days).` : text);
+      setError(payment && !/refund/i.test(text) ? `${text} If money left your account, contact support with this message.` : text);
     } finally {
       setLoading(false);
     }
@@ -189,11 +194,16 @@ export default function QuoteReviewModal({
                 </div>
               </div>
 
+              <div className="flex justify-between items-center text-slate-700">
+                <span>Vizito platform fee{feeQuote?.waived ? ' (free rebook, waived)' : ' · not refunded if you cancel'}</span>
+                <span className="font-semibold">{platformFee == null ? 'Checking…' : `₹${platformFee.toLocaleString('en-IN')}`}</span>
+              </div>
+
               {/* Total Advance */}
               <div className="flex justify-between items-center text-sm font-black text-slate-900 pt-2 border-t border-slate-200">
                 <span>Total Advance Deposit Required</span>
                 <span className="text-lg text-teal-800 font-black">
-                  ₹{quote.total.toLocaleString('en-IN')}
+                  ₹{(payTotal ?? quote.total).toLocaleString('en-IN')}
                 </span>
               </div>
             </div>
@@ -308,7 +318,7 @@ export default function QuoteReviewModal({
                   data-testid="accept-and-pay-btn"
                   className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs px-4 sm:px-6 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition"
                 >
-                  <span className="min-w-0 break-words">{loading ? 'Processing...' : `Pay ₹${quote.total.toLocaleString('en-IN')} & book`}</span>
+                  <span className="min-w-0 break-words">{loading ? 'Processing...' : payTotal == null ? 'Checking fee…' : `Pay ₹${payTotal.toLocaleString('en-IN')} & book`}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

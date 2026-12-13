@@ -630,6 +630,7 @@ export function OrderCard({
           onClose={() => setShowSos(false)}
           orderId={o.id}
           agencyName={o.agency_name || undefined}
+          agencyPhone={(o as any).agency_emergency_phone || (o as any).branch_phone || undefined}
           patientName={o.patient_name || undefined}
         />
       )}
@@ -784,9 +785,10 @@ function VisitRow({
           </div>
         ))}
 
-      {v.status === 'SCHEDULED' && (
+      {/* QA T1: a missed visit (patient not available) can be rebooked once */}
+      {(v.status === 'SCHEDULED' || v.status === 'NO_SHOW') && (
         <div className="mt-2 flex items-center gap-3">
-          {o.kind === 'SHIFT' && onRescheduleShift ? (
+          {o.kind === 'SHIFT' && onRescheduleShift && v.status === 'SCHEDULED' ? (
             <button
               type="button"
               onClick={() =>
@@ -811,7 +813,7 @@ function VisitRow({
               onClick={() => setMoving(true)}
               className="text-xs font-bold text-teal-700 inline-flex items-center gap-1"
             >
-              <CalendarClock className="w-3.5 h-3.5" /> Change date or time
+              <CalendarClock className="w-3.5 h-3.5" /> {v.status === 'NO_SHOW' ? 'Rebook this missed visit (once)' : 'Change date or time'}
             </button>
           ) : (
             <div className="flex flex-wrap items-end gap-2 pt-1">

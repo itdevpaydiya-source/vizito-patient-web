@@ -326,3 +326,48 @@
 .sb .patient-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; margin: 0; line-height: 1.5; }
 .sb .patient-line .link { min-height: 32px; font-weight: 700; }
 @media (max-width: 520px) { .sb .patient-line > span[aria-hidden="true"]:first-of-type { display: none; } .sb .patient-line > span:first-child { width: 100%; } }
+
+/* Map window lives under <body> (portal): it only borrows the colours, it has no box of its own. */
+.sb.sb-portal { display: contents; }
+.sb-portal .sb-modal-backdrop { z-index: 10050; }
+@media (min-width: 640px) and (min-height: 500px) { .sb-portal .sb-modal { height: min(90dvh, 640px); max-height: 640px; } }
+.sb .sb-centre-pin { transform: translate(-50%, calc(-100% - 6px)); }
+.sb .sb-saved-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.sb .sb-saved-chips::-webkit-scrollbar { display: none; }
+.sb .sb-saved-chip { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--a-line); border-radius: 999px; background: #fff; color: var(--a-ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+.sb .sb-saved-chip:hover { background: var(--a-pale); }
+.sb .sb-saved-chip svg { width: 15px; height: 15px; color: var(--sb-teal); }
+
+/* Pickup choices: saved addresses first, then current location / map. */
+.sb .sb-places { display: grid; gap: 10px; margin-top: 12px; }
+.sb .sb-places-title { margin: 0; font-size: 13px; font-weight: 800; }
+.sb .sb-places-list { display: grid; gap: 8px; }
+@media (min-width: 760px) { .sb .sb-places-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sb .sb-place { display: flex; align-items: center; gap: 12px; min-height: 60px; min-width: 0; padding: 10px 12px; border: 1px solid var(--a-line); border-radius: 14px; background: #fff; color: var(--a-ink); text-align: left; cursor: pointer; }
+.sb .sb-place:hover { border-color: #cbd5e1; }
+.sb .sb-place.is-on { border-color: var(--a-primary); background: #fffaf5; }
+.sb .sb-place-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--a-pale); color: var(--sb-teal); }
+.sb .sb-place-icon svg, .sb .sb-place-check { width: 18px; height: 18px; flex: none; }
+.sb .sb-place-check { color: var(--a-primary); }
+.sb .sb-place-body { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.sb .sb-place-body b { font-size: 14px; }
+.sb .sb-place-body em { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--sb-teal-soft); color: #065f46; font-size: 11px; font-style: normal; }
+.sb .sb-place-body small { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.sb .sb-places-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb .sb-places-more .sb-btn { flex: 1 1 200px; }
+
+/* Bill: fare, fee, wallet, then the one number that matters. The wallet switch's own rows are said here instead. */
+.sb .sb-bill { display: grid; gap: 10px; margin: 0; }
+.sb .sb-bill > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.sb .sb-bill dt { min-width: 0; }
+.sb .sb-bill dt small { display: block; margin-top: 2px; }
+.sb .sb-bill dd { margin: 0; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sb .sb-bill-wallet { color: #047857; }
+.sb .sb-bill > .sb-bill-total { align-items: baseline; padding-top: 12px; border-top: 1px solid var(--a-line); font-weight: 800; }
+.sb .sb-bill-total dd { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.sb .sb-price .wpp { margin: 14px 0; }
+.sb .sb-price .wpp-row, .sb .sb-price .wpp-full, .sb .sb-price .wpp-left { display: none; }
+.sb .sb-none { display: grid; gap: 8px; padding: 16px; border: 1px solid #fecaca; border-radius: 12px; background: #fff1f2; color: #9f1239; }
+.sb .sb-none b { font-size: 16px; }
+.sb a.sb-btn--danger { color: #fff; }
+.sb a.sb-btn--danger:hover { background: #a91522; color: #fff; }

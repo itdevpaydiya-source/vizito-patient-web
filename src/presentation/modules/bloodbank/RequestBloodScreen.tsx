@@ -30,6 +30,7 @@ import {
   type PatientFamilyMember,
 } from "../../../services/familyHelper";
 import { componentLabel } from "./FindBloodScreen";
+import SignatureCard, { type BloodSignature } from "./SignatureCard";
 import "./bloodbank.css";
 const money = (n: number | null) =>
   n === null
@@ -61,6 +62,7 @@ export default function RequestBloodScreen() {
     [requisition, setRequisition] = useState<
       (Requisition & { size_bytes: number }) | null
     >(null),
+    [signature, setSignature] = useState<BloodSignature>({ name: "", image: null }),
     [quote, setQuote] = useState<BloodQuote | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -88,6 +90,7 @@ export default function RequestBloodScreen() {
       reason,
       preference,
       requisition?.id,
+      signature,
     ],
   );
   useEffect(() => {
@@ -100,7 +103,7 @@ export default function RequestBloodScreen() {
         setBankId((current) => {
           // An old link may carry only the bank id: use that bank's first listed (main) centre.
           const linked = current && !current.includes(":") ? g.centres.find((c) => c.partner_id === current) : undefined;
-          return linked ? linked.centre_key : current || g.centres.find((centre) => centre.any_in_stock)?.centre_key || g.centres[0]?.centre_key || "";
+          return linked ? linked.centre_key : current; // no bank in the link: the patient chooses
         });
         setProfile(p);
         setComponent((c) => c || r.components[0]?.code || "");
@@ -173,6 +176,18 @@ export default function RequestBloodScreen() {
         ? member?.gender
         : profile?.gender;
   const bank = banks.find((b) => b.centre_key === bankId);
+  // Released stock of the chosen component, so the patient learns about a shortage before filling in the form.
+  const [stock, setStock] = useState<{ component: string; centres: BloodGridCentre[] } | null>(null);
+  useEffect(() => {
+    if (!component) return;
+    let alive = true;
+    bloodGridApi({ component }).then((g) => { if (alive) setStock({ component, centres: g.centres }); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [component, retry]);
+  const held = stock?.component === component && group ? stock.centres.find((c) => c.centre_key === bankId)?.stock[group] : undefined;
+  const short = !bank || !held || held.more || held.units >= quantity ? ""
+    : held.units > 0 ? `${bank.name} has only ${held.units} unit${held.units === 1 ? "" : "s"} of ${group} ${componentLabel(component)} right now. You asked for ${quantity}.`
+    : `${bank.name} has no ${group} ${componentLabel(component)} right now.`;
   const upload = async (file?: File) => {
     if (!file) return;
     if (
@@ -198,6 +213,7 @@ export default function RequestBloodScreen() {
       setBusy(false);
     }
   };
+  const payable = quote ? quote.payable ?? quote.total : null;
   const review = (e: FormEvent) => {
     e.preventDefault();
     if (
@@ -247,12 +263,12 @@ export default function RequestBloodScreen() {
           doctor_phone: clinical.doctor_phone.trim() || undefined,
           hb_g_dl: clinical.hb_g_dl.trim() ? Number(clinical.hb_g_dl) : undefined,
           platelet_count: clinical.platelet_count.trim() ? Number(clinical.platelet_count) : undefined,
-          // Only a Planned request has a planned time (the date field always holds a default).
           planned_at:
-            urgency === "Planned" && planned
+            urgency !== "Emergency" && planned
               ? new Date(`${planned}T${plannedTime}:00+05:30`).toISOString()
               : undefined,
           payment_preference: preference,
+          signature: signature.image ? { name: signature.name.trim(), image: signature.image } : undefined,
         },
         attempt,
       );
@@ -344,11 +360,16 @@ export default function RequestBloodScreen() {
                   <h3 title={`Licence No. ${bank.licence_number || "Not provided"}`}>{bank.name}</h3>
                   <p className="bb-muted">{bank.address || "Address not provided"}</p>
                   {bank.is_24x7 && <span className="bb-badge">24 × 7</span>}
-                  {bank.any_in_stock && <span className="bb-badge">Nearest centre with stock</span>}
                 </div>
               </div>
             ) : (
               <p>Choose a blood bank to continue.</p>
+            )}
+            {short && (
+              <div role="alert" className="bb-error">
+                {short}{" "}
+                <Link className="bb-link" to={`/find-blood?${new URLSearchParams({ view: "centres", group, component })}`}>Find a blood bank that has it</Link>
+              </div>
             )}
             {(!bankId || changing) && (
               <label>
@@ -600,11 +621,11 @@ export default function RequestBloodScreen() {
                     +
                   </button>
                 </div>
-                <h3>Needed by</h3>
+                {urgency !== "Emergency" && <><h3>Needed by</h3>
                 <div className="bb-fields">
                   <label data-f="date"><span>Date {req}</span><input required type="date" min={new Date().toLocaleDateString("en-CA")} max={new Date(Date.now()+30*86400000).toLocaleDateString("en-CA")} value={planned} onChange={e=>setPlanned(e.target.value)}/>{err("date")}</label>
                   <label data-f="time"><span>Time {req}</span><input required type="time" value={plannedTime} onChange={e=>setPlannedTime(e.target.value)}/>{err("time")}</label>
-                </div>
+                </div></>}
                 <h3>Urgency</h3>
                 <div className="bb-chips">
                   {["Emergency", "Within 24 hours", "Planned"].map((u) => (
@@ -743,9 +764,15 @@ export default function RequestBloodScreen() {
                           : money(quote.registration_fee)}
                       </span>
                     </div>
+                    {quote.platform_fee != null && quote.total != null && (
+                      <div className="bb-row">
+                        <span>Vizito platform fee</span>
+                        <span>{money(quote.platform_fee)}</span>
+                      </div>
+                    )}
                     <div className="bb-row">
                       <h3>Total amount</h3>
-                      <b>{money(quote.total)}</b>
+                      <b>{money(payable)}</b>
                     </div>
                     <p className="bb-muted">{quote.fixed_when}</p>
                     <h3>Payment method</h3>
@@ -775,6 +802,7 @@ export default function RequestBloodScreen() {
                   <p role="status">Loading processing charges…</p>
                 )}
               </section>
+              <SignatureCard value={signature} onChange={setSignature} />
               <section className="bb-card bb-stack bb-what-next">
                 <h2>What happens next?</h2>
                 <ol>
@@ -800,10 +828,10 @@ export default function RequestBloodScreen() {
               <button
                 className="bb-btn bb-primary"
                 style={{ width: "100%" }}
-                disabled={busy || !quote || !bank}
+                disabled={busy || !quote || !bank || !!short}
               >
                 Review request{" "}
-                {quote?.total != null ? `· Approx. ${money(quote.total)}` : ""}{" "}
+                {payable != null ? `· Approx. ${money(payable)}` : ""}{" "}
                 →
               </button>
             </form>
@@ -812,16 +840,16 @@ export default function RequestBloodScreen() {
               <h2>Review your request</h2>
               <p>
                 <b>{name}</b> · {group} · {componentLabel(component)} ·{" "}
-                {quantity} units
+                {quantity} unit{quantity === 1 ? "" : "s"}
               </p>
               <p>
                 {urgency} · {hospital} · {doctor}
               </p>
               <p>Requisition: {!requisition ? <b>Not added yet: add it later from My blood requests. The blood bank can accept only after checking it.</b> : requisition.source === "DOCTOR" ? `Written by Dr. ${requisition.doctor_name || "your doctor"} on Vizito` : requisition.file_name}</p>
               <p>
-                Approximate processing charge:{" "}
-                <b>{money(quote?.total ?? null)}</b>. Registration fee: Not
-                charged.
+                Approximate total: <b>{money(payable)}</b>
+                {quote?.total != null && quote.platform_fee ? ` (${money(quote.total)} processing charge + ${money(quote.platform_fee)} Vizito platform fee)` : ""}.
+                Registration fee: Not charged.
               </p>
               <p>
                 {
@@ -831,8 +859,8 @@ export default function RequestBloodScreen() {
                 . {quote?.fixed_when}
               </p>
               <p className="bb-info">
-                No payment is collected now. The blood bank must verify the
-                requisition and cross-match blood before it is ready.
+                Nothing to pay yet. The blood bank checks the requisition and
+                matches the blood first, then you pay online in the app.
               </p>
               <div className="bb-actions">
                 <button
@@ -848,9 +876,7 @@ export default function RequestBloodScreen() {
                   onClick={submit}
                 >
                   {busy ? "Submitting…" : "Submit request"}
-                  {quote?.total != null
-                    ? ` · Approx. ${money(quote.total)}`
-                    : ""}
+                  {payable != null ? ` · Approx. ${money(payable)}` : ""}
                 </button>
               </div>
             </section>

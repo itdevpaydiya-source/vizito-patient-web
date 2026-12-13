@@ -638,3 +638,85 @@
   .amb2-refund-head { font-size: 14px; }
   .amb2-refund-chip { white-space: normal; }
 }
+
+/* Reached milestones are ticked; the latest one also carries the ring. */
+.amb2-milestone.done.current .amb2-milestone-dot { border-color: #34a98d; background: #34a98d; color: #fff; box-shadow: 0 0 0 4px #d9f2ea; }
+
+/* Agency card, pickup code, Call 108: also used on the urgent screens, so no .amb2 scope. */
+.amb2-agency { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; text-align: left; }
+.amb2-agency .provider-image { width: 64px; height: 64px; border-radius: 12px; overflow: hidden; object-fit: cover; }
+.amb2-agency-copy { display: grid; gap: 2px; min-width: 0; justify-items: start; }
+.amb2-agency-copy > b { font-size: 16px; overflow-wrap: anywhere; }
+.amb2-agency-copy small { color: #64748b; font-size: 12px; }
+.amb2-agency-copy p { margin: 0; color: #475569; font-size: 13px; overflow-wrap: anywhere; }
+.amb2-agency-copy p svg { display: inline; margin-right: 4px; vertical-align: -2px; }
+.amb2-agency-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+a.amb2-agency-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a !important; font-size: 13px; font-weight: 700; text-decoration: none; }
+a.amb2-agency-btn:hover { background: #f8fafc; }
+@media (max-width: 640px) { .amb2-agency { grid-template-columns: auto minmax(0, 1fr); } .amb2-agency-acts { grid-column: 1 / -1; } a.amb2-agency-btn { flex: 1; } }
+.amb2-code { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 14px 16px; border: 1px solid #fed7aa; border-radius: 14px; background: #fff7ed; color: #7c2d12; }
+.amb2-code svg { flex: none; }
+.amb2-code p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.45; }
+.amb2-code p b { display: block; font-size: 14px; }
+.amb2-code strong { font-size: 28px; font-weight: 800; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.amb2-108 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid #fecaca; border-radius: 14px; background: #fff1f2; color: #7f1d1d; }
+.amb2-108 p { margin: 0; font-size: 13px; line-height: 1.45; }
+.amb2-108 p b { display: block; font-size: 14px; }
+.amb2-108 a { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #c81e2b; color: #fff !important; font-weight: 800; text-decoration: none; }
+.amb2-108 a:hover { background: #a91522; }
+
+/* Trip invoice window (a dialog under <body>). */
+.vizito-dialog.amb2-inv-dialog { max-width: min(620px, calc(100vw - 24px)); }
+.amb2-inv { display: grid; gap: 16px; color: #0f172a; font-size: 14px; }
+.amb2-inv p { margin: 2px 0 0; color: #64748b; font-size: 13px; }
+.amb2-inv-agency b { font-size: 17px; }
+.amb2-inv dl { display: grid; gap: 8px; margin: 0; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+.amb2-inv dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.amb2-inv dt { flex: none; max-width: 60%; color: #64748b; }
+.amb2-inv dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.amb2-inv-lines dt { color: #0f172a; }
+.amb2-inv-lines .is-total { padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 17px; }
+.amb2-inv-lines .is-total dt, .amb2-inv-lines .is-total dd { font-weight: 800; }
+.amb2-inv-lines .is-quiet dt { color: #64748b; }
+.amb2-inv-lines .is-refund { padding: 10px 12px; border-radius: 10px; background: #ecfdf5; }
+.amb2-inv-lines .is-refund dt, .amb2-inv-lines .is-refund dd { color: #065f46; font-weight: 700; }
+.amb2-inv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.amb2-inv-btn:hover { background: #f8fafc; }
+.amb2-inv-btn.is-primary { border-color: #e8590c; background: #e8590c; color: #fff; }
+.amb2-inv-btn.is-primary:hover { background: #c44707; }
+@media (max-width: 480px) { .amb2-inv-btn { flex: 1; padding: 0 8px; white-space: nowrap; } }
+.amb2 .amb2-from { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #fed7aa; border-radius: 12px; background: #fff7ed; font-size: 13px; }
+.amb2-agency { margin-bottom: 14px; }
+@media (max-width: 480px) { .amb2-inv-btn { font-size: 13px; gap: 4px; } }
+
+/* ── arrival panel (tracking page) ── */
+.amb2-arrive { margin-bottom: 12px; padding: 16px 18px; border-radius: 14px; background: #eaf6f2; color: #0b3b36; }
+.amb2-arrive--here { background: #fff4ec; color: #7a2e05; }
+.amb2-arrive-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.amb2 .amb2-arrive-head { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.amb2-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; }
+.amb2-live i { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+.amb2 .amb2-arrive-detail { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 0; font-size: 14px; }
+.amb2-arrive-bar { position: relative; height: 6px; margin: 22px 14px 10px; border-radius: 6px; background: #c3e2d9; }
+.amb2-arrive-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: #0f766e; transition: width .8s ease; }
+.amb2-arrive-van, .amb2-arrive-end { position: absolute; top: 50%; display: grid; place-items: center; border-radius: 50%; transform: translate(-50%, -50%); }
+.amb2-arrive-van { z-index: 1; width: 32px; height: 32px; background: #0f5c53; color: #fff; transition: left .8s ease; }
+.amb2-arrive-end { left: 100%; width: 26px; height: 26px; border: 2px solid #0f766e; background: #fff; color: #0f766e; }
+.amb2 .amb2-arrive-warn, .amb2 .amb2-arrive-wait { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 13px; }
+.amb2-arrive-warn { padding: 10px 12px; border-radius: 10px; background: #fef3c7; color: #78350f; }
+.amb2-arrive-warn svg { flex: none; margin-top: 2px; }
+.amb2-arrive-warn a { font-weight: 700; text-decoration: underline; }
+.amb2-plate { display: inline-block; margin: 4px 0 2px; padding: 3px 10px; border: 1.5px solid #0f172a; border-radius: 6px; background: #fff; color: #0f172a; font-size: 15px; font-weight: 800; letter-spacing: .06em; }
+.amb2-ready { padding: 16px 18px; border: 1px solid var(--a-line); border-radius: 12px; background: #fff; }
+.amb2 .amb2-ready ul { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 18px; list-style: disc; color: #334155; font-size: 13.5px; }
+.amb2 .amb2-ready-108 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--a-line-soft); font-size: 13px; font-weight: 650; }
+.amb2-ready-108 a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: var(--a-red); color: #fff; font-weight: 750; }
+@media (max-width: 640px) {
+  .amb2 .amb2-arrive-head { font-size: 26px; }
+  /* All six steps fit; only the current one is named. */
+  .amb2 .amb2-milestones { padding: 14px 8px 34px; overflow: visible; }
+  .amb2 .amb2-milestone { min-width: 0; padding: 0; }
+  .amb2 .amb2-milestone b, .amb2 .amb2-milestone time { display: none; }
+  .amb2 .amb2-milestone.current b { display: block; position: absolute; top: 36px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; }
+  .amb2 .amb2-milestone.current:first-child b { left: 0; transform: none; }
+}

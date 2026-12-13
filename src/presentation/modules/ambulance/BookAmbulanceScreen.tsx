@@ -47,9 +47,11 @@ export default function BookAmbulanceScreen() {
   const family = params.get('family_member_id');
   const urgentTo = family ? `/urgent-ambulance?family_member_id=${encodeURIComponent(family)}` : '/urgent-ambulance';
 
+  const from = params.get('from');
   return (
     <div className="amb2 aj">
       <AmbCrumb />
+      {from && <p className="amb2-from" role="note">Vizito sends your booking to the nearest free ambulances, so <b>{from.slice(0, 80)}</b> or another agency nearby may take it.</p>}
 
       <section className="amb2-hero" aria-labelledby="amb2-home-title">
         <div className="amb2-hero-copy">

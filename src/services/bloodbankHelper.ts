@@ -86,6 +86,9 @@ export interface MyBloodRequest {
   timeline?: { code: string; label: string; at: string }[];
   reserved_until?: string | null;
   paid_at?: string | null;
+  my_rating?: number | null;
+  my_review?: string | null;
+  can_rate?: boolean;
   payment_breakdown?: { charge: number; platform_fee: number; total: number; wallet_amount: number; refunded: number | null; fee_kept: number | null } | null;
   payment_method?: "CASH" | "ONLINE" | null;
   payment_reference?: string | null;
@@ -206,6 +209,9 @@ export const payBloodRequestApi = async (
       { headers: { "Idempotency-Key": idempotencyKey } },
     )
   ).data;
+export const rateBloodRequestApi = async (id: string, rating: number, review: string): Promise<void> => {
+  await apiClient.post(`/bloodbank/requests/mine/${encodeURIComponent(id)}/rate`, { rating, review });
+};
 export const newIdempotencyKey = key;
 
 // ── Donors (D3) ──
@@ -218,6 +224,7 @@ export interface DonorSessionRow {
   starts_at: string;
   ends_at: string;
   places_left: number;
+  min_weight_kg?: number | null;
   centre: { partner_id: string; name?: string; phone: string | null };
 }
 export interface DonorMe {
@@ -328,6 +335,9 @@ export interface BloodQuote {
   /** Null is handled by the UI as an unset charge; API clients should not calculate with it. */
   per_unit: number;
   total: number | null;
+  /** Vizito's fee on top of the processing charge, and the two together. */
+  platform_fee?: number;
+  payable?: number | null;
   registration_fee: number;
   currency: string;
   charge_set: boolean;

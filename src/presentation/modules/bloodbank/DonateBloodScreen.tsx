@@ -113,7 +113,7 @@ const DonateBloodScreen = () => {
   const eligibility = [
     "Age between 18-65 years",
     // Same values the blood bank screens against (critique #19).
-    "Weight 45 kg or more",
+    sessions.some((s) => (s.min_weight_kg || 0) > 45) ? "Weight 45 kg or more (some blood banks ask for more, shown with each camp)" : "Weight 45 kg or more",
     gapDays === null
       ? "I have not donated in the last 90 days (men) / 120 days (women)"
       : `Last recorded donation: ${new Date(lastDonation!).toLocaleDateString("en-IN")} (${gapDays} days ago)`,
@@ -126,6 +126,18 @@ const DonateBloodScreen = () => {
   const upcoming = me?.appointments?.find((a) =>
     ["BOOKED", "CHECKED_IN", "ELIGIBLE"].includes(a.status),
   );
+  // Why "Book slot" is off, in the order the patient can fix it.
+  const deferredUntil = me?.appointments?.find((a) => a.status === "DEFERRED")?.deferred_until;
+  const day = (d: string | number) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const bookingBlock = !me?.registered
+    ? "Register as a donor first"
+    : gapDays !== null && gapDays < 90
+      ? `You donated recently. You can book from ${day(new Date(lastDonation!).getTime() + 90 * 86400000)}`
+      : deferredUntil && new Date(deferredUntil).getTime() > Date.now()
+        ? new Date(deferredUntil).getFullYear() > 2100 ? "The blood bank has asked you not to donate" : `You can book after ${day(deferredUntil)}`
+        : !eligible
+          ? "Tick every point under “Am I eligible to donate?” first"
+          : "";
   return (
     <div className="bb-page bb-donate bb-stack" style={{ maxWidth: 900 }}>
       <nav className="bb-crumb">
@@ -366,11 +378,11 @@ const DonateBloodScreen = () => {
               )}
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs text-slate-500">
-                  {s.places_left} slots left
+                  {bookingBlock || (s.min_weight_kg ? `Minimum weight ${s.min_weight_kg} kg` : "")}
                 </span>
                 <button
                   disabled={
-                    busy || !eligible || !me.registered || s.places_left < 1
+                    busy || !!bookingBlock || s.places_left < 1
                   }
                   onClick={() =>
                     run(

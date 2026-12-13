@@ -14,7 +14,7 @@ import './WalletScreen.css';
 /** Patient wallet (design-refs/wallet/wallet-4-screens.png + wallet-empty.png). Closed wallet: refunds in, bookings out. */
 interface Row {
   id: string; type: 'CREDIT' | 'DEBIT'; amount: number; balance_after: number; source: 'REFUND' | 'PAYMENT' | 'REVERSAL';
-  business_type: string | null; business_name: string | null; reference: string | null; note: string | null; created_at: string;
+  business_type: string | null; business_name: string | null; reference: string | null; trip_number?: string | null; note: string | null; created_at: string;
 }
 interface Ledger { balance: number; items: Row[]; total: number; page: number; page_size: number; businesses: string[] }
 
@@ -48,7 +48,10 @@ export function walletTitle(r: Pick<Row, 'source' | 'business_type'>) {
 }
 
 /** Reference as the patient sees it on that service screen (old pharmacy rows were "#abcd1234"). */
-const refLabel = (r: { reference?: string | null; business_type?: string | null }) => {
+const refLabel = (r: { reference?: string | null; business_type?: string | null; trip_number?: string | null }) => {
+  if (r.trip_number) return `Trip ${r.trip_number}`;
+  // BK-/AU- numbers are Vizito's own payment records, not a trip the patient can look up.
+  if (r.business_type === "ambulance" && !/^AT-/i.test(String(r.reference || ""))) return `Ref ${r.reference}`;
   const raw = String(r.reference || "").replace(/^#/, "");
   const id = /^[0-9a-f]{8}$/i.test(raw) ? raw.toUpperCase() : raw;
   const what = r.business_type === "pharmacy" || r.business_type === "rental" ? "Order" : r.business_type === "bloodbank" ? "Request" : r.business_type === "ambulance" ? "Trip" : "Booking";
@@ -145,7 +148,7 @@ export default function WalletScreen() {
           <h2><Info aria-hidden="true" />How your wallet works</h2>
           <ul>
             <li><Check aria-hidden="true" />Filled only by refunds from cancelled bookings.</li>
-            <li><Check aria-hidden="true" />Use it at checkout for doctor and hospital appointments, lab tests, pharmacy orders and doctor home visits.</li>
+            <li><Check aria-hidden="true" />Use it at checkout for doctor and hospital appointments, lab tests, pharmacy orders, ambulance trips, home care and doctor home visits.</li>
             <li><Check aria-hidden="true" />No add money and no withdrawal to bank.</li>
             <li><Check aria-hidden="true" />Wallet money never expires.</li>
           </ul>

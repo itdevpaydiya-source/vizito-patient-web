@@ -177,8 +177,8 @@ function getPriceInfo(p: ProviderItem, kind: ProviderKind, fee: number | null) {
   if (kind === 'ambulance') {
     const val = fee || 0;
     return {
-      price: val ? `₹${val.toLocaleString('en-IN')}` : 'Ask for price',
-      label: val ? 'Emergency dispatch' : 'Confirmed before you book',
+      price: val ? `₹${val.toLocaleString('en-IN')}` : 'Fixed price',
+      label: val ? 'Starts from' : 'Shown before you pay',
     };
   }
   if (kind === 'bloodbank') {
@@ -221,7 +221,7 @@ function getAvailability(kind: ProviderKind) {
     return {icon: Calendar, text: 'See OPD days and times'};
   }
   if (kind === 'ambulance') {
-    return {icon: Clock, text: 'Request and track the ambulance'};
+    return {icon: Clock, text: 'The nearest free ambulance takes your trip'};
   }
   if (kind === 'equipment') {
     return {icon: Package, text: 'Delivery options shown when you rent'};

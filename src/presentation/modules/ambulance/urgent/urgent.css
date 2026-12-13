@@ -125,3 +125,10 @@
 .ur .trip-crew small{color:var(--ur-muted);font-size:12px}
 .ur .trip-crew .trip-vehicle{font-weight:600;overflow-wrap:anywhere}
 .ur .trip-crew .button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid #b9d7df;background:#fff;color:var(--ur-teal);font-weight:800;text-decoration:none;white-space:nowrap}
+
+.ur .trip-steps li.done.current i{background:#009881;border-color:#009881;color:#fff}
+.ur .trip-agency{margin-top:12px}
+/* Links here inherit the journey's teal link colour; a button keeps its own words readable on hover and focus too. */
+.ur a.ur-btn.primary,.ur a.ur-btn.primary:hover,.ur a.ur-btn.primary:focus,.ur a.ur-btn.primary:active{color:#fff!important;background-color:var(--ur-teal);border-color:var(--ur-teal);opacity:1}
+.ur a.ur-btn.primary:hover{background-color:var(--ur-teal-dark);border-color:var(--ur-teal-dark)}
+.ur .trip-steps li i{z-index:1}

@@ -24,6 +24,7 @@ import {
 
 import { BankMark, useBloodBankLogos } from "./BloodVisuals";
 import { componentLabel } from "./FindBloodScreen";
+import { BloodReceipt, BloodRating } from "./BloodReceipt";
 import "./bloodbank.css";
 import { usePlatformFeeQuote } from "../../../services/walletPolicy";
 import { WalletPayPanel, useWalletBalance, walletSplit } from "../../../components/wallet/WalletPayPanel";
@@ -271,7 +272,7 @@ const MyBloodRequestsScreen = () => {
                         ACCEPTED: "Requisition verified",
                         SAMPLE_RECEIVED: "Matching in progress",
                         CROSSMATCHED: "Cross-match done",
-                        READY: "Ready for pickup",
+                        READY: r.payment_status === "UNPAID" ? "Payment due" : "Ready for pickup",
                         ISSUED: "Issued",
                         CLOSED: "Completed",
                         REJECTED: "Requisition rejected",
@@ -282,6 +283,16 @@ const MyBloodRequestsScreen = () => {
                   <span className="bb-expand">{id === r.id ? "Hide details" : "View details"} {id === r.id ? <ChevronDown className="w-4 h-4" aria-hidden /> : <ChevronRight className="w-4 h-4" aria-hidden />}</span>
                 </span>
               </button>
+              <div className="bb-chips">
+              {r.can_pay && id !== r.id && (
+                <button
+                  type="button"
+                  className="bb-btn bb-primary"
+                  onClick={() => setParams(current => { const next=new URLSearchParams(current);next.set("open",r.id);next.set("pay","1");return next; })}
+                >
+                  Pay now
+                </button>
+              )}
               {phones[centreKeyOf({ partner_id: r.bloodbank_partner_id, facility_id: r.facility_id })] && (
                 <a
                   className="bb-call-bank"
@@ -291,6 +302,7 @@ const MyBloodRequestsScreen = () => {
                   <Phone className="w-4 h-4" aria-hidden /> Call blood bank
                 </a>
               )}
+              </div>
               <div className="bb-request-facts">
                 <span>
                   Blood group <b>{r.requested_group}</b>
@@ -406,8 +418,8 @@ export const RequestSheet = ({
       : {
           title: "Blood is ready — pay and collect",
           body: r.processing_charge
-            ? `Pay the processing charge below (or at the counter), then collect from ${bank}. The blood is held for you for a limited time.`
-            : `Pay the processing charge at the ${bank} counter and collect. The blood is held for you for a limited time.`,
+            ? `Pay the processing charge below, then collect from ${bank}. The blood is held for you for a limited time.`
+            : `${bank} has not set its processing charge yet. Please call them.`,
         },
     ISSUED: { title: "Blood collected", body: "This request is complete." },
     CLOSED: { title: "Completed", body: "This request is complete." },
@@ -422,6 +434,12 @@ export const RequestSheet = ({
   };
   const now = todo[r.status] || { title: statusLabel(r), body: "" };
   const [askCancel, setAskCancel] = useState(false);
+  // "Pay now" on the list opens the request at its payment section.
+  const payRef = (el: HTMLElement | null) => {
+    if (!el || new URLSearchParams(window.location.search).get("pay") !== "1" || el.dataset.seen) return;
+    el.dataset.seen = "1";
+    window.setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+  };
 
   return (
     <BloodRequestShell embedded={embedded} onClose={onClose}>
@@ -494,7 +512,7 @@ export const RequestSheet = ({
             {r.reserved_until && <p>Collect by {date(r.reserved_until)}</p>}
           </section>
         )}
-        <section className="bb-info bb-stack" aria-label="Pickup details">
+        {isOpen(r) && <><section className="bb-info bb-stack" aria-label="Pickup details">
           <h2>Pickup details</h2>
           <p>
             <b>{bank}</b>
@@ -544,7 +562,7 @@ export const RequestSheet = ({
             <li>Hospital documents / admission slip</li>
             <li>Payment receipt (if paid online)</li>
           </ul>
-        </section>
+        </section></>}
         <section
           aria-label="What to do now"
           hidden={embedded && r.status === "READY"}
@@ -606,6 +624,8 @@ export const RequestSheet = ({
             {bd.refunded != null && <> · {money(bd.refunded)} refunded to your wallet{bd.fee_kept ? ` (${money(bd.fee_kept)} platform fee not refunded)` : ""}</>}
           </p>
         )}
+        {bd && r.payment_status === "PAID" && <BloodReceipt r={r} />}
+        {(r.can_rate || r.my_rating != null) && <BloodRating r={r} onRated={onChanged} />}
         {!r.processing_charge && !ended && !paid && (
           <p className="text-xs text-slate-500">
             You pay only a processing charge, after the blood is matched and
@@ -618,6 +638,7 @@ export const RequestSheet = ({
           r.processing_charge && (
             <section
               aria-label="Pay processing charge"
+              ref={payRef}
               className="rounded-xl border border-slate-200 p-3 space-y-2"
             >
               <p className="text-xs text-slate-500">

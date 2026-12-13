@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAmbulanceSocket } from './useAmbulanceSocket';
-import { Check, PhoneCall } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { driverLocationApi, type DriverLocation, type MyTrip } from '../../../services/ambulanceHelper';
+import { AgencyCard, PickupCode } from './AmbulanceV2Parts';
 import { TRIP_STEPS, tripStepIndex } from './TrackingDetails';
 
 /**
@@ -25,13 +26,14 @@ export default function UrgentTripLive({ trip }: { trip: MyTrip }) {
       {step >= 0 && (
         <ol className="trip-steps" aria-label="Trip progress">
           {TRIP_STEPS.map((label, index) => (
-            <li key={label} className={index < step || step === 4 ? 'done' : index === step ? 'current' : ''} aria-current={index === step ? 'step' : undefined}>
-              <i aria-hidden="true">{index < step || step === 4 ? <Check size={12} /> : index + 1}</i>
+            <li key={label} className={`${index <= step ? 'done' : ''} ${index === step && step < 4 ? 'current' : ''}`} aria-current={index === step ? 'step' : undefined}>
+              <i aria-hidden="true">{index <= step ? <Check size={12} /> : index + 1}</i>
               <span>{label}</span>
             </li>
           ))}
         </ol>
       )}
+      {active && <PickupCode code={trip.pickup_code} />}
       {route?.eta_minutes != null && (
         <p className="trip-eta" aria-label="Arrival ETA">
           <b>{route.eta_minutes} min away</b>
@@ -45,15 +47,10 @@ export default function UrgentTripLive({ trip }: { trip: MyTrip }) {
             <small>Driver</small>
             <b>{trip.driver_name || 'Driver details appear once a vehicle is assigned.'}</b>
             {vehicle && <span className="trip-vehicle">{vehicle}</span>}
-            {trip.operator.name && <small>{trip.operator.name}</small>}
           </div>
-          {active && trip.operator.phone && (
-            <a className="button secondary" href={`tel:${trip.operator.phone}`} aria-label="Call the operator to reach the driver">
-              <PhoneCall size={15} aria-hidden="true" />Call operator
-            </a>
-          )}
         </div>
       )}
+      {step >= 0 && <div className="trip-agency"><AgencyCard operator={trip.operator} /></div>}
     </div>
   );
 }

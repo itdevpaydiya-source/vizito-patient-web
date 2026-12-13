@@ -19,8 +19,8 @@
 .lab-home-dot{position:relative;z-index:1;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid #d4deef;background:#fff;flex:none}
 .lab-home-dot svg{width:14px;height:14px;stroke-width:3}
 .is-done .lab-home-dot{background:#00a460;border-color:#00a460;color:#fff}
-.is-current .lab-home-dot{border-color:#075eff;box-shadow:0 0 0 4px #e2edff}
-.is-current .lab-home-dot:empty::after{content:'';width:10px;height:10px;border-radius:50%;background:#075eff}
+/* The current step has been reached (e.g. "Collector assigned"), so it is ticked too. */
+.is-current .lab-home-dot{background:#00a460;border-color:#00a460;color:#fff;box-shadow:0 0 0 4px #ddf7ea}
 .lab-home-steps li:last-child.is-current .lab-home-dot{background:#00a460;border-color:#00a460;color:#fff;box-shadow:0 0 0 4px #ddf7ea}
 .is-failed .lab-home-dot{background:#d0263d;border-color:#d0263d;color:#fff;box-shadow:0 0 0 4px #ffe4e9}
 .lab-home-steps .is-done{color:#0e235a}

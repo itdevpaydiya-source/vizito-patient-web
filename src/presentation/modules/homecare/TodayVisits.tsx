@@ -59,7 +59,7 @@ function fromDoctor(h: MyHomeVisit): TodayItem {
 
 function todayItems(orders: HcOrder[], doctor: MyHomeVisit[], today = todayIso()): TodayItem[] {
   const out: TodayItem[] = [];
-  for (const o of orders) if (o.status !== 'CANCELLED') for (const v of o.visits || []) if (v.date === today) out.push(fromAgency(o, v));
+  for (const o of orders) if (o.status !== 'CANCELLED') for (const v of o.visits || []) if (v.date === today && !['FAILED', 'NO_SHOW', 'CANCELLED'].includes(v.status)) out.push(fromAgency(o, v));
   for (const h of doctor) if (String(h.visit_date).slice(0, 10) === today) out.push(fromDoctor(h));
   return out.filter(it => it.tone !== 'off').sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'live' ? -1 : 1) || a.start.localeCompare(b.start));
 }

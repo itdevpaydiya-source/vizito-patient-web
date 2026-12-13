@@ -16,7 +16,9 @@ export interface MyTrip {
   confirmation?: { state: 'AWAITING' | 'CONFIRMED' | 'AT_RISK'; label: string; detail: string } | null;
   confirm_by?: string | null;
   tracking?: 'LIVE' | 'STARTS_WHEN_DRIVER_SETS_OFF' | 'ENDED' | null;
-  my_rating?: number | null; can_rate?: boolean;
+  my_rating?: number | null; my_review?: string | null; my_rating_tags?: string[] | null; rated_at?: string | null; can_rate?: boolean;
+  /** 4 digits the patient reads out to the driver; null once the patient is on board. */
+  pickup_code?: string | null;
   created_at?: string; transfer_type?: string | null; transfer_type_label?: string | null; patient_conditions?: {code:string;label:string}[];
   cancel_unavailable_reason?: string | null;
   crew?: {name:string;role:string;qualification:string|null}[];
@@ -154,16 +156,23 @@ export const validateAmbulanceFile = (file: File | null) => file && (!['applicat
 // ── Prepaid bookings (2026-11-23): fixed fare paid online before dispatch ──
 export type RefundStatus = null | 'PENDING' | 'REFUNDED' | 'NONE' | 'NEEDS_SUPPORT';
 export interface AmbulancePolicy { version: string; title: string; payment: string; rules: { when: string; charge: string; refund: string }[]; platform_fee?: string; refunds: string; never_more: string }
-export interface PrepaidQuote { km: number; minutes: number | null; minutes_high?: number | null; approx?: boolean; fare: Rates; fare_amount?: number; patient_fee?: number; standard_fee?: number; fee_waived?: boolean; amount: number; policy_version: string; online_enabled?: boolean }
+export interface PrepaidQuote { km: number; minutes: number | null; minutes_high?: number | null; approx?: boolean; fare: Rates; fare_amount?: number; patient_fee?: number; standard_fee?: number; fee_waived?: boolean; amount: number; policy_version: string; online_enabled?: boolean;
+  /** false: nobody can take this trip now (not asked to pay). Missing = available. */
+  available?: boolean; unavailable_reason?: string | null }
 export interface CancelPreview { charge: number; refund: number; paid: number; fee_kept?: number; reason: string; rule: string }
 export const ambulancePolicyApi = async (): Promise<AmbulancePolicy> => (await apiClient.get('/ambulance/policy')).data;
-export const prepaidQuoteApi = async (q: { vehicle_type: string; pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; at?: string }): Promise<PrepaidQuote> =>
+export const prepaidQuoteApi = async (q: { vehicle_type: string; pickup_lat: number; pickup_lng: number; drop_lat: number; drop_lng: number; at?: string; kind?: 'URGENT' | 'SCHEDULED' }): Promise<PrepaidQuote> =>
   (await apiClient.get('/ambulance/quote', { params: q })).data;
 export const cancelPreviewApi = async (id: string): Promise<CancelPreview> => (await apiClient.get(`/ambulance/trips/mine/${encodeURIComponent(id)}/cancel-preview`)).data;
+/** One wording everywhere for a wallet refund that has not landed yet. */
+export const REFUND_TIME = 'usually within a few minutes';
+export const refundOnWay = (amount?: number | null) => `${amount != null ? `${rupees(amount)} refund` : 'Your refund'} to your Vizito wallet is on its way, ${REFUND_TIME}.`;
+/** Booking refused because nobody can take it (POST 409 { code: 'NO_AMBULANCE' }). */
+export const isNoAmbulance = (e: unknown) => { const r = (e as { response?: { status?: number; data?: { code?: string; message?: unknown } } })?.response; return r?.data?.code === 'NO_AMBULANCE' || (r?.status === 409 && JSON.stringify(r?.data || '').includes('NO_AMBULANCE')); };
 /** Plain refund line after a cancellation; null when there is nothing to say. */
 export const refundText = (x: { refund_status?: RefundStatus; refund_amount?: number | null; cancel_charge?: number | null; refund_to?: 'WALLET' | 'BANK' | null }) =>
   x.refund_status === 'REFUNDED' ? (x.refund_to === 'WALLET' ? `${rupees(x.refund_amount)} refunded to your Vizito wallet. Use it on your next booking.` : `${rupees(x.refund_amount)} refunded to your original payment method${PAYMENTS_SIMULATED ? ' (test payment)' : ''}.`)
-    : x.refund_status === 'PENDING' ? `${rupees(x.refund_amount)} refund started — back in 5–7 working days.`
+    : x.refund_status === 'PENDING' ? x.refund_to === 'BANK' ? `${rupees(x.refund_amount)} refund started, back in 5–7 working days.` : refundOnWay(x.refund_amount)
       : x.refund_status === 'NONE' ? `No refund (cancellation charge ${rupees(x.cancel_charge)}).`
         : x.refund_status === 'NEEDS_SUPPORT' ? 'Vizito support is completing your refund.' : null;
 
@@ -172,19 +181,19 @@ export const refundText = (x: { refund_status?: RefundStatus; refund_amount?: nu
  * refund worker settles it shortly): that reads as a refund started for paid minus the cancellation charge.
  */
 export type RefundState = 'REFUNDED' | 'PENDING' | 'NEEDS_SUPPORT' | 'NONE' | 'NOT_CHARGED';
-export interface RefundInfo { state: RefundState; paid: number; charge: number; amount: number; toWallet: boolean }
+export interface RefundInfo { state: RefundState; paid: number; /** Everything kept: cancellation charge + Vizito fee. */ charge: number; cancelCharge: number; fee: number; amount: number; toWallet: boolean }
 export const refundInfo = (t: Pick<MyTrip, 'prepaid' | 'paid_amount' | 'cancel_charge' | 'refund_amount' | 'refund_status' | 'refund_to'> & { patient_fee?: number | null }): RefundInfo => {
   const paid = Number(t.paid_amount || 0);
   // A patient cancel (cancel_charge set) also keeps the ₹10 Vizito fee (policy 8 Dec).
   const fee = t.cancel_charge !== null && t.cancel_charge !== undefined ? Math.max(0, Number(t.patient_fee || 0)) : 0;
   const charge = Math.min(paid, Math.max(0, Number(t.cancel_charge || 0)) + fee);
   const amount = t.refund_amount !== null && t.refund_amount !== undefined ? Number(t.refund_amount) : Math.max(0, paid - charge);
-  if (!t.prepaid || paid <= 0) return { state: 'NOT_CHARGED', paid: 0, charge: 0, amount: 0, toWallet: false };
+  if (!t.prepaid || paid <= 0) return { state: 'NOT_CHARGED', paid: 0, charge: 0, cancelCharge: 0, fee: 0, amount: 0, toWallet: false };
   // New refunds go to the Vizito wallet; only older ones (refund_to BANK) went back to the bank.
   const toWallet = t.refund_to ? t.refund_to === 'WALLET' : true;
   const state: RefundState = t.refund_status === 'REFUNDED' || t.refund_status === 'NEEDS_SUPPORT' || t.refund_status === 'NONE' ? t.refund_status
     : amount <= 0 ? 'NONE' : 'PENDING';
-  return { state, paid, charge, amount, toWallet };
+  return { state, paid, charge, cancelCharge: Math.max(0, charge - fee), fee: Math.min(fee, charge), amount, toWallet };
 };
 /** How a prepaid trip was paid: online, from the wallet, or both. */
 export const paidHowText = (t: { paid_amount?: number | null; wallet_paid?: number | null }) => {
