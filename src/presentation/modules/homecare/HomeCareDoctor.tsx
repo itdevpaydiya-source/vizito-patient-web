@@ -510,7 +510,7 @@ export default function HomeCareDoctor() {
                 ))}
               </section>
               <section className="hc2-card hc2-policy">
-                <CancellationRefundPolicy service="homecare" />
+                <CancellationRefundPolicy service="doctor" />
               </section>
             </>
           )}
@@ -532,7 +532,7 @@ export default function HomeCareDoctor() {
             {time && <p className="hc2-sum-line"><Clock />{time12(time)}</p>}
           </div>
           {step === 'review' && <div className="hc2-sum-total hc2-sum-sub"><span>Platform fee{feeQuote?.waived && <small style={{ display: 'block', fontWeight: 400, color: '#047857' }}>Free rebook (waived)</small>}</span><b>{platformFee != null ? rupees(platformFee) : 'Checking…'}</b></div>}
-          <div className="hc2-sum-total"><span>Total</span><b>{rupees(step === 'review' && payTotal != null ? payTotal : doc.fee)}</b></div>
+          <div className="hc2-sum-total"><span>Total</span><b>{rupees(payTotal != null ? payTotal : doc.fee)}</b>{step !== 'review' && platformFee != null && platformFee > 0 && <small style={{ display: 'block', fontWeight: 400 }}>incl. {rupees(platformFee)} platform fee</small>}</div>
 
           {step === 'who' && (
             <button type="button" className="hc2-btn hc2-btn--primary hc2-btn--block" onClick={continueDetails}>Continue to review <ArrowRight /></button>
@@ -608,7 +608,8 @@ export function DoctorHomeVisits() {
     try {
       const r = await cancelHomeVisitApi(v.booking_id, 'Cancelled by patient');
       const refunded = r?.refund?.status === 'REFUNDED' || r?.data?.refund?.status === 'REFUNDED';
-      setMsg(refunded ? 'Cancelled. Your refund is in your Vizito wallet.' : 'Home visit cancelled.');
+      const amt = r?.refund?.amount ?? r?.data?.refund?.amount;
+      setMsg(refunded ? `Cancelled. ${amt != null ? rupees(amt) : 'Your refund'} is in your Vizito wallet.` : 'Home visit cancelled.');
       setCancelling(null);
       load();
     } catch (e) {
@@ -668,7 +669,7 @@ export function DoctorHomeVisits() {
               {v.status === 'REQUESTED' && <p className="hc2-muted">Waiting for the doctor to confirm. Your visit code appears here once they do.</p>}
               {['REQUESTED', 'SCHEDULED', 'FAILED'].includes(v.status) && (cancelling === v.id ? (
                 <div className="hcd-confirm">
-                  <span>Cancel this visit?{v.payment_status === 'PAID' ? ' Your payment will be refunded.' : ''}</span>
+                  <span>Cancel this visit?{v.payment_status === 'PAID' ? ` ${rupees(v.fee)} goes back to your Vizito wallet instantly${Number(v.total_amount ?? v.fee) > Number(v.fee) ? `; the ${rupees(Number(v.total_amount) - Number(v.fee))} platform fee is not refunded` : ''}.` : ''}</span>
                   <button type="button" className="hc2-btn hc2-btn--sm hcd-danger" onClick={() => void cancel(v)}>Yes, cancel</button>
                   <button type="button" className="hc2-btn hc2-btn--ghost hc2-btn--sm" onClick={() => setCancelling(null)}>Keep</button>
                 </div>

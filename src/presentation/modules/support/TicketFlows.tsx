@@ -31,10 +31,13 @@ export const ticketStatus = (s: string) =>
   })[s] || s;
 export function TicketForm({
   booking,
+  subject: presetSubject,
   onCancel,
   onCreated,
 }: {
   booking?: string | null;
+  /** Prefilled subject, e.g. "I was marked as missed but I attended" (N7). */
+  subject?: string | null;
   onCancel: () => void;
   onCreated: (ticket: SupportTicket) => void;
 }) {
@@ -42,7 +45,7 @@ export function TicketForm({
     [bookings, setBookings] = useState<RelatedSupportBooking[]>([]),
     [category, setCategory] = useState<string>(SUPPORT_CATEGORIES[0]),
     [reference, setReference] = useState(booking || ""),
-    [subject, setSubject] = useState(""),
+    [subject, setSubject] = useState(presetSubject || ""),
     [description, setDescription] = useState(""),
     [contact, setContact] = useState<"PHONE" | "EMAIL" | "">(""),
     [file, setFile] = useState<File | null>(null),

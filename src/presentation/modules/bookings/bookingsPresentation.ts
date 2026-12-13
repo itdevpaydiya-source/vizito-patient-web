@@ -178,7 +178,8 @@ export const withHomeVisits = <T extends Booking>(rows: T[], visits: MyHomeVisit
 export const statusText = (b: Booking) => {
   if (b.homeVisit) return homeVisitView(b.homeVisit).label;
   if (b.section === 'cancelled') return 'Cancelled';
-  if (b.section === 'completed') return 'Completed';
+  // N50: a visit the patient missed is "Missed", never "Completed".
+  if (b.section === 'completed') return /NO_SHOW/i.test(String((b as any).appointmentStatus || (b as any).status || '')) ? 'Missed' : 'Completed';
   if (b.section === 'active') {
     const s = String(b.appointmentStatus || b.status || '').toUpperCase();
     if (s === 'IN_PROGRESS' || s === 'IN_CONSULTATION' || s === 'STARTED' || s === 'ONGOING') return 'In consultation';

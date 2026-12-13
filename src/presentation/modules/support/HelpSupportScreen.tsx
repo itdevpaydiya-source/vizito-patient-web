@@ -188,6 +188,7 @@ export default function HelpSupportScreen() {
           </button>
           <TicketForm
             booking={params.get("booking")}
+            subject={params.get("subject")}
             onCancel={() => go({})}
             onCreated={(t) => {
               go({ ticket: t.id });

@@ -272,7 +272,7 @@ export const VideoWaitingRoom: React.FC<VideoWaitingRoomProps> = ({
               <div className="video-detail-item">
                 <FileText className="icon" />
                 <div>
-                  <div className="label">Consultation fee</div>
+                  <div className="label">Total paid</div>
                   <div className="value">₹{b.totalAmount.toLocaleString('en-IN')} (Video consultation)</div>
                 </div>
               </div>

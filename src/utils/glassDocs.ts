@@ -209,6 +209,11 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color
 .glass{position:relative;background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.48));backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1.5px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 8px 24px rgba(15,107,107,.10),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(160,225,220,.35)}
 .glass.hero{background:linear-gradient(110deg,rgba(255,255,255,.78) 0%,rgba(236,251,250,.6) 55%,rgba(190,238,234,.55) 100%);border-radius:20px}
 .glass.pill{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(232,250,248,.7))}
+/* O18: a prescription is a plain white page with one thin clinic-colour line (no gradients or glass). */
+.page.rx-page{background:#fff;border-top:5px solid #0f766e}
+.page.rx-page .bg{display:none}
+.page.rx-page .glass,.page.rx-page .glass.hero,.page.rx-page .glass.pill{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;border:1px solid #d8e2e2}
+.page.rx-page .tick,.page.rx-page .tick.no{box-shadow:none}
 .top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
 .brand{display:flex;flex-direction:column;align-items:flex-start}
 .brand .mark{display:flex;align-items:center;gap:8px}

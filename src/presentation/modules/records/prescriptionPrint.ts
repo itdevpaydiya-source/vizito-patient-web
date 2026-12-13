@@ -65,7 +65,7 @@ export function toPrescriptionDoc(rx: PatientPrescription): PrescriptionDoc {
     allergies: rx.allergies.length
       ? rx.allergies.map((a) => [a.allergen, a.reaction && `(${a.reaction})`, a.severity && `- ${a.severity}`].filter(Boolean).join(' ')).join('; ')
       : null,
-    allergyNote: rx.allergies.length ? null : rx.no_known_allergies ? 'Allergies: No known drug allergies' : null,
+    allergyNote: rx.allergies.length ? null : rx.no_known_allergies ? 'Allergies: No known allergies' : null,
     diagnosis: rx.diagnosis,
     complaint: rx.chief_complaint,
     medicines: rx.medicines.map((m) => {
