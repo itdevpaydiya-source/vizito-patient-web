@@ -5,6 +5,7 @@ import { X, AlertTriangle, FileText, ArrowRight, XCircle, CreditCard } from 'luc
 import { hcQuoteAcceptApi, hcQuoteDeclineApi, type HcQuote, type HcOrder } from '../../../../services/homecareHelper';
 import CancellationRefundPolicy from '../../../components/CancellationRefundPolicy';
 import { usePlatformFeeQuote } from '../../../../services/walletPolicy';
+import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../../components/wallet/WalletPayPanel';
 
 interface QuoteReviewModalProps {
   isOpen: boolean;
@@ -23,11 +24,17 @@ export default function QuoteReviewModal({
 }: QuoteReviewModalProps) {
   const [showDeclinePrompt, setShowDeclinePrompt] = useState<boolean>(false);
   const [declineReason, setDeclineReason] = useState<string>('');
+  // V12: the family can ask for a better price instead of only declining.
+  const [counterMode, setCounterMode] = useState(false);
+  const [targetRate, setTargetRate] = useState('');
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   // QA V1: the server adds the Vizito platform fee (or waives it once); charge exactly what it expects.
   const feeQuote = usePlatformFeeQuote('HOME_CARE');
   const platformFee = feeQuote?.fee ?? null;
+  // QA O11: the family can pay a quote from the Vizito wallet, or wallet + online.
+  const walletBal = useWalletBalance();
+  const [useWallet, setUseWallet] = useState(true);
 
   if (!isOpen || !quote) return null;
 
@@ -42,17 +49,19 @@ export default function QuoteReviewModal({
   const cycleLabel = totalCycles > 1 || isRenewal ? `Cycle ${cycleNo} of ${totalCycles}` : '1st Billing Cycle';
 
   const payTotal = platformFee == null ? null : Number(quote.total) + platformFee;
+  const split = walletSplit(payTotal, walletBal, useWallet);
+  const onlineDue = split.online ?? payTotal ?? Number(quote.total);
   const handleAcceptAndPay = async () => {
     if (loading || platformFee == null) return;
     setError(null);
     setLoading(true);
     let payment: PaidOnline | undefined;
-    {
-      try { payment = await payOnline({ amount: payTotal ?? Number(quote.total), purpose: 'home_care', description: 'Home care quote' }); }
+    if (onlineDue > 0) {
+      try { payment = await payOnline({ amount: onlineDue, purpose: 'home_care', description: 'Home care quote' }); }
       catch (e) { setError(e instanceof PaymentCancelled ? e.message : 'Payment failed. Please try again.'); setLoading(false); return; }
     }
     try {
-      const payload: any = { payment_mode: 'UPI', payment };
+      const payload: any = { payment_mode: payment ? 'UPI' : 'WALLET', payment, use_wallet: split.wallet > 0 || undefined };
       const order = await hcQuoteAcceptApi(quote.id, payload);
       onAccepted(order);
       onClose();
@@ -68,13 +77,13 @@ export default function QuoteReviewModal({
   const handleDecline = async () => {
     setError(null);
     if (declineReason.trim().length < 5) {
-      setError('Please provide a reason for declining this quote (at least 5 characters).');
+      setError(counterMode ? 'Tell the agency what would work for you (at least 5 characters).' : 'Please provide a reason for declining this quote (at least 5 characters).');
       return;
     }
 
     setLoading(true);
     try {
-      await hcQuoteDeclineApi(quote.id, declineReason.trim());
+      await hcQuoteDeclineApi(quote.id, declineReason.trim(), counterMode ? { target_rate: Number(targetRate) || undefined } : undefined);
       onDeclined();
       onClose();
     } catch (err: any) {
@@ -253,8 +262,17 @@ export default function QuoteReviewModal({
             <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-3 animate-in fade-in">
               <div className="flex items-center gap-2 text-rose-900 text-xs font-bold">
                 <XCircle className="w-4 h-4 text-rose-600" />
-                <span>{isRenewal ? `Decline ${cycleLabel} Quote` : 'Decline Care Quote'}</span>
+                <span>{counterMode ? 'Ask for a better price' : isRenewal ? `Decline ${cycleLabel} Quote` : 'Decline Care Quote'}</span>
               </div>
+              {counterMode && (
+                <>
+                  <p className="text-[11px] text-rose-800 font-medium">The agency is asked to send a revised quote. Your enquiry stays open.</p>
+                  <label className="block text-[11px] font-bold text-slate-700">Price you hoped for, per shift (optional)
+                    <input type="number" min={1} inputMode="numeric" value={targetRate} onChange={(e) => setTargetRate(e.target.value.replace(/\D/g, ''))}
+                      className="mt-1 w-40 rounded-lg border border-rose-300 bg-white p-2 text-xs text-slate-800" placeholder="e.g. 1500" />
+                  </label>
+                </>
+              )}
               {isRenewal && (
                 <p className="text-[11px] text-rose-800 font-medium">
                   Your current cycle continues as scheduled, and care will end after the current cycle finishes.
@@ -266,7 +284,7 @@ export default function QuoteReviewModal({
                 rows={2}
                 value={declineReason}
                 onChange={(e) => setDeclineReason(e.target.value)}
-                placeholder="Please tell us why you are declining (e.g. Rate higher than expected, timings not matching, alternate care arranged)..."
+                placeholder={counterMode ? 'e.g. Our budget is lower; can you include meals help in the same rate?' : 'Please tell us why you are declining (e.g. Rate higher than expected, timings not matching, alternate care arranged)...'}
                 className="w-full rounded-xl border border-rose-300 p-2.5 text-xs text-slate-800 focus:border-rose-600 focus:ring-4 focus:ring-rose-600/10"
                 required
               />
@@ -284,7 +302,7 @@ export default function QuoteReviewModal({
                   onClick={handleDecline}
                   className="px-4 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold transition disabled:opacity-50"
                 >
-                  {loading ? 'Declining...' : 'Confirm Decline'}
+                  {loading ? 'Sending...' : counterMode ? 'Send request' : 'Confirm Decline'}
                 </button>
               </div>
             </div>
@@ -293,12 +311,19 @@ export default function QuoteReviewModal({
 
 {/* Footer Actions */}
 
-<div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+<div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 min-w-0">
           {isActionable && !showDeclinePrompt ? (
             <>
+              <div className="w-full min-w-0"><WalletPayPanel balance={walletBal} total={payTotal} on={useWallet} onChange={setUseWallet} disabled={loading} /></div>
+              {!isRenewal && (
+                <button type="button" onClick={() => { setCounterMode(true); setShowDeclinePrompt(true); }}
+                  className="text-[var(--hc-deep)] font-bold text-xs px-3 py-2 transition">
+                  Ask for a better price
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setShowDeclinePrompt(true)}
+                onClick={() => { setCounterMode(false); setShowDeclinePrompt(true); }}
                 className="text-rose-700 hover:text-rose-800 font-bold text-xs px-3 py-2 transition"
               >
                 Decline Quote
@@ -318,7 +343,7 @@ export default function QuoteReviewModal({
                   data-testid="accept-and-pay-btn"
                   className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs px-4 sm:px-6 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition"
                 >
-                  <span className="min-w-0 break-words">{loading ? 'Processing...' : payTotal == null ? 'Checking fee…' : `Pay ₹${payTotal.toLocaleString('en-IN')} & book`}</span>
+                  <span className="min-w-0 break-words">{loading ? 'Processing...' : payTotal == null ? 'Checking fee…' : onlineDue > 0 ? `Pay ₹${onlineDue.toLocaleString('en-IN')} & book` : 'Pay from wallet & book'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

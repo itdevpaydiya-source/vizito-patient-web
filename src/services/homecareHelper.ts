@@ -25,6 +25,7 @@ export interface HcVisit {
 export interface HcPayment { amount: number; price?: number; platform_fee?: number; fee_kept?: number; wallet_amount?: number; method: string | null; transaction_number: string | null; payment_reference: string | null; receipt_number: string | null; paid_at: string | null; status: 'PAID' | 'REFUNDED' }
 export interface HcTimelineStep { code: 'REQUESTED' | 'CONFIRMED' | 'PROFESSIONAL_ASSIGNED' | 'VISITS_IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; label: string; state: 'completed' | 'current' | 'pending'; occurred_at: string | null }
 export interface HcOrder extends BookingActions {
+  service_id?: string | null; day_open?: string | null; day_close?: string | null; ended_early?: boolean;
   referral_document?: {id:string;file_name:string;mime_type:string;doc_type:string;doc_date:string|null}|null;
   agency_phone: string | null; branch_name?: string | null; branch_phone?: string | null; payments: HcPayment[]; timeline: HcTimelineStep[];
   home_pin?: { lat: number; lng: number } | null;
@@ -251,8 +252,8 @@ export const hcEnquiryViewApi = async (id: string): Promise<HcEnquiry> =>
 export const hcQuoteAcceptApi = async (quoteId: string, body: any): Promise<HcOrder> =>
   (await apiClient.post(`/home-care/quotes/${encodeURIComponent(quoteId)}/accept`, body)).data;
 
-export const hcQuoteDeclineApi = async (quoteId: string, reason: string): Promise<HcEnquiry> =>
-  (await apiClient.post(`/home-care/quotes/${encodeURIComponent(quoteId)}/decline`, { reason })).data;
+export const hcQuoteDeclineApi = async (quoteId: string, reason: string, counter?: { target_rate?: number }): Promise<HcEnquiry> =>
+  (await apiClient.post(`/home-care/quotes/${encodeURIComponent(quoteId)}/decline`, { reason, ...(counter ? { counter: true, target_rate: counter.target_rate } : {}) })).data;
 
 export const hcEnquiryWithdrawApi = async (id: string, reason: string): Promise<HcEnquiry> =>
   (await apiClient.post(`/home-care/enquiries/${encodeURIComponent(id)}/withdraw`, { reason })).data;

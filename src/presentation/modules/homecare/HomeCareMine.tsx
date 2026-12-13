@@ -143,7 +143,9 @@ export function OrderCard({
   onChanged,
   onReload,
   onBookAgain,
+  toolsOnly,
 }: {
+  toolsOnly?: boolean;
   o: HcOrder;
   expanded: boolean;
   onToggle: () => void;
@@ -219,9 +221,10 @@ export function OrderCard({
   };
 
   return (
-    <li className={`${card} space-y-4`} aria-label={`Home care ${o.order_number}`} data-testid="patient-hc-order-card">
+    <li className={`${card} space-y-4`} aria-label={`Home care ${o.order_number}`} data-testid="patient-hc-order-card" data-tools-only={toolsOnly ? '' : undefined}>
+      {toolsOnly && <h3 className="text-base font-black text-slate-900">Care plan &amp; support</h3>}
       {/* Top summary row */}
-      <button type="button" onClick={onToggle} className="w-full text-left flex items-start justify-between gap-3">
+      <button type="button" onClick={onToggle} className="hc-om-summary w-full text-left flex items-start justify-between gap-3">
         <span className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="block text-[10px] font-black uppercase tracking-wider text-rose-700">
@@ -284,7 +287,8 @@ export function OrderCard({
         <div className="space-y-5 pt-2 border-t border-slate-100">
           {/* Quick Actions Toolbar */}
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            {/* QA M2: SOS only while care is active, never on a finished booking */}
+            {!['COMPLETED', 'CANCELLED'].includes(o.status) && <button
               type="button"
               onClick={() => setShowSos(true)}
               data-testid="emergency-sos-btn"
@@ -292,7 +296,7 @@ export function OrderCard({
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Emergency SOS</span>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -304,7 +308,7 @@ export function OrderCard({
               <span>Tax Invoice</span>
             </button>
 
-            {['CONFIRMED', 'IN_PROGRESS'].includes(o.status) && (
+            {['REQUESTED', 'CONFIRMED', 'IN_PROGRESS'].includes(o.status) && pros.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowReplacement(true)}
@@ -350,7 +354,7 @@ export function OrderCard({
           )}
 
           {/* Order Metadata */}
-          <div className="text-xs text-slate-600 space-y-1 bg-slate-50/70 p-3 rounded-xl border border-slate-100">
+          <div className="hc-om-meta text-xs text-slate-600 space-y-1 bg-slate-50/70 p-3 rounded-xl border border-slate-100">
             <p>
               <b className="text-slate-700">Address:</b> {o.address}
               {o.landmark ? ` (near ${o.landmark})` : ''} · {o.pincode}
@@ -375,7 +379,7 @@ export function OrderCard({
               <p className={o.refund.status === 'REFUNDED' ? 'text-emerald-800 font-semibold' : 'text-amber-900 font-semibold'}>
                 <b>Refund:</b> {rupees(o.refund.amount)}{' '}
                 {o.refund.status === 'REFUNDED'
-                  ? `sent — reaches your account in 3–5 working days`
+                  ? (o.payment_mode === 'WALLET' || /wallet/i.test(o.refund.reference || '') ? 'added to your Vizito wallet' : 'sent — reaches your account in 3–5 working days')
                   : 'for unused visits — being processed by Vizito support (usually within 2 working days)'}
               </p>
             )}
@@ -593,7 +597,7 @@ export function OrderCard({
             ))}
 
           {/* Book again on completed / cancelled */}
-          {['COMPLETED', 'CANCELLED'].includes(o.status) && onBookAgain && (
+          {['COMPLETED', 'CANCELLED'].includes(o.status) && onBookAgain && !toolsOnly && (
             <div className="pt-2">
               <button
                 type="button"

@@ -64,7 +64,7 @@ export default function EmergencySosSheet({
             <HeartPulse className="w-5 h-5 animate-pulse text-white shrink-0" />
             <span>Emergency Rapid Response Protocol</span>
           </div>
-          <h2 className="text-2xl font-black text-white">Emergency Services & SOS</h2>
+          <p className="text-2xl font-black text-white">Get help now</p>
           <p className="text-rose-100 text-xs sm:text-sm mt-1">
             For critical respiratory, cardiac, or traumatic distress, call government emergency lines immediately.
           </p>
@@ -130,7 +130,7 @@ export default function EmergencySosSheet({
                   data-testid="log-sos-incident-btn"
                   className="w-full py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-900 font-bold text-xs transition"
                 >
-                  {logging ? 'Alerting Clinical Supervisor...' : 'Notify Agency Clinical Duty Supervisor'}
+                  {logging ? 'Alerting the agency…' : 'Alert the agency now'}
                 </button>
               </div>
             ) : (

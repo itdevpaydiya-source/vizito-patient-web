@@ -41,6 +41,9 @@ interface ParsedHcInvoice {
   paymentTone: 'paid' | 'warn' | 'refund';
   paymentMode: string;
   refundAmount: number;
+  platformFee: number;
+  paidTotal: number;
+  keptAmount: number;
 }
 
 function parseHcInvoice(invoice: any): ParsedHcInvoice {
@@ -71,6 +74,9 @@ function parseHcInvoice(invoice: any): ParsedHcInvoice {
   const rawMode = invoice?.payment?.mode || '';
   const paymentMode = rawMode ? paymentMethodLabel(rawMode) : '';
   const refundAmount = invoice?.refund?.amount ? Number(invoice.refund.amount) : 0;
+  const platformFee = Number(invoice?.platform_fee ?? 0);
+  const paidTotal = Number(invoice?.paid_total ?? total + platformFee);
+  const keptAmount = invoice?.refund ? Number(invoice.refund.kept ?? Math.max(0, paidTotal - refundAmount)) : 0;
 
   return {
     agencyName: sup.name || '',
@@ -99,6 +105,9 @@ function parseHcInvoice(invoice: any): ParsedHcInvoice {
     paymentTone,
     paymentMode,
     refundAmount,
+    platformFee,
+    paidTotal,
+    keptAmount,
   };
 }
 
@@ -113,8 +122,11 @@ export function homeCareInvoiceToDoc(invoice: any): InvoiceDoc {
         ]
       : [{ label: `GST (${d.taxRate}%)`, amount: d.taxAmount }]),
     { label: 'Total Invoice Amount', amount: d.total },
+    ...(d.platformFee > 0 ? [{ label: 'Vizito platform fee (paid to Vizito, not the agency)', amount: d.platformFee }] : []),
+    ...(d.advancePaid > 0 || d.refundAmount > 0 ? [{ label: 'Total paid by you', amount: d.paidTotal }] : []),
     { label: 'Advance Paid', text: `- ${inr(d.advancePaid)}`, tone: 'positive' },
-    ...(d.refundAmount > 0 ? [{ label: 'Refunded', text: `- ${inr(d.refundAmount)}`, tone: 'negative' as const }] : []),
+    ...(d.refundAmount > 0 ? [{ label: 'Refunded to you', text: `${inr(d.refundAmount)}`, tone: 'negative' as const }] : []),
+    ...(d.refundAmount > 0 && d.keptAmount > 0 ? [{ label: 'Kept (fee and charges)', amount: d.keptAmount }] : []),
   ];
 
   return {

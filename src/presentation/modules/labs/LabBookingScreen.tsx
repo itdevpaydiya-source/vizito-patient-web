@@ -1,6 +1,6 @@
 import ThemedSelect from '../../components/forms/ThemedSelect';
 import BookingForChip,{useFamilyBookingSelection} from '../family/BookingForChip';
-import {useSearchArea,addressAt} from '../../../services/location';
+import {useSearchArea,addressAt,getSearchArea,setSearchArea,pinLookup} from '../../../services/location';
 import {labCity,combinedEstimate,packageCentres} from './labFlowDetails';
 import LocationBar from '../../components/location/LocationBar';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -135,7 +135,15 @@ export default function LabBookingScreen() {
       if (!r) { setError('That care-team lab request was not found.'); return; }
       if (r.status !== 'OPEN') { setError('These tests are already booked. See My lab bookings.'); return; }
       setHcReq({ id: r.id, reason: r.reason, by: r.requested_by, agency: o.agency_name || 'the agency', patient: o.patient_name,patientProfileId:o.patient_profile_id });
-      if (!params.has('tests')) setChosen(r.tests.map((t) => t.code)); setMode('HOME');
+      // U1: tests + home collection in ONE URL update (two updates raced and dropped the tests).
+      { const codes = Array.from(new Set(r.tests.map((t) => t.code))); const updated = latestParams();
+        if (!updated.has('tests')) { updated.set('tests', codes.join(',')); chosenRef.current = codes; setChosenState(codes); }
+        if (updated.get('visit') !== 'HOME') { updated.set('visit', 'HOME'); updated.delete('date'); updated.delete('time'); }
+        navigationParams.current = updated; setParams(updated, { replace: true }); }
+      // U1: the care address is the location: no "Set your location" prompts.
+      if (/^\d{6}$/.test(o.pincode || '') && getSearchArea()?.pincode !== o.pincode) void pinLookup(o.pincode).then((p) => {
+        if (p) setSearchArea({ lat: p.lat, lng: p.lng, city: p.city, pincode: o.pincode, label: `${p.city} ${o.pincode}`, source: 'manual', at: Date.now() });
+      }).catch(() => undefined);
       // The care order stores one address string ("line, area, City, PIN"): take the city out of it
       // so it is not typed again (and not shown twice).
       const parts = (o.address || '').split(',').map((x) => x.trim()).filter((x) => x && x !== o.pincode && !/^\d{6}$/.test(x));

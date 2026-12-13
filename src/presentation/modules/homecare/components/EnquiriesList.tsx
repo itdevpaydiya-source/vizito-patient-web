@@ -99,9 +99,9 @@ export default function EnquiriesList({ onQuoteAccepted, initialEnquiryId, class
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
         {enquiries.map((enq) => {
-          const st = STATUS_MAP[enq.status] || { label: enq.status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+          const st = enq.status === 'ACCEPTED' && enq.coverage?.renewal_ended ? { label: 'Plan ended', cls: 'bg-slate-100 text-slate-700 border-slate-200' } : STATUS_MAP[enq.status] || { label: enq.status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
           const latestQuote: HcQuote | undefined = enq.quote || (enq.quotes && enq.quotes.find((q: any) => q.status === 'SENT')) || (enq.quotes && enq.quotes[0]);
           const quoteExpired = Boolean(latestQuote && latestQuote.status === 'EXPIRED');
           const hasQuote = Boolean(latestQuote && !quoteExpired && latestQuote.status === 'SENT');
@@ -114,7 +114,7 @@ export default function EnquiriesList({ onQuoteAccepted, initialEnquiryId, class
           return (
             <div
               key={enq.id}
-              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-teal-300 transition space-y-3 flex flex-col justify-between"
+              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-teal-300 transition space-y-3 flex flex-col justify-between min-w-0 max-w-full"
               data-testid="enquiry-card"
             >
               <div>

@@ -3,20 +3,21 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity, AlertCircle, ArrowLeft, ArrowRight, BadgeCheck, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronRight,
   Clock, Copy, FileText, FlaskConical, HeartHandshake, Home, Info, MapPin, Minus, Phone, Plus, RotateCcw, ShieldCheck,
-  Stethoscope, Syringe, Trash2, Upload, User, UserCheck, Wallet, X, Building2,
+  Stethoscope, Syringe, Trash2, Upload, User, UserCheck, Wallet, X, Building2, Star, Share2, Receipt,
 } from 'lucide-react';
+import HomeCareInvoiceModal from './components/HomeCareInvoiceModal';
 import { payOnline, PaymentCancelled, type PaidOnline } from '../../../services/razorpayCheckout';
 import { WalletPayPanel, useWalletBalance, walletSplit } from '../../../components/wallet/WalletPayPanel';
 import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
-  type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcReferral, type HcService,
+  type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcPayment, type HcReferral, type HcService, hcRateApi,
   hcUnstaffedTimesApi,
 } from '../../../services/homecareHelper';
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
 import { getFamilyMembersApi, getMyUserId, type PatientFamilyMember } from '../../../services/familyHelper';
 import { useFamilyBookingSelection } from '../family/BookingForChip';
-import { useSearchArea, addressAt, locateOnce, locationWasDenied, type LatLng } from '../../../services/location';
+import { useSearchArea, getSearchArea, setSearchArea, pinLookup, addressAt, locateOnce, locationWasDenied, type LatLng } from '../../../services/location';
 import { labError, myHomeVisitsApi, type MyHomeVisit } from '../../../services/labHelper';
 import { homeVisitView } from '../consultations/homeVisitStatus';
 import { PAYMENTS_SIMULATED, refundText, TestPaymentNote } from '../../../config/payments';
@@ -28,7 +29,7 @@ import LongTermEnquiryModal from './components/LongTermEnquiryModal';
 import { CareActionsChip } from './HomeCareCare';
 import {
   addOrderToCalendar, agenciesForPackage, agencyCountOfPackage, buildPackages, dateLong, dateTiny, dayChips,
-  durationText, earliestDate, earliestKeyOf, endTime, fullAddress, initialsOf, isoAdd, money, monthYear,
+  durationText, earliestDate, earliestKeyOf, endTime, fullAddress, initialsOf, isoAdd, isoFrom, money, monthYear,
   otherAgenciesForCategory, packageKeyOf, perLabel, personYears, professionalRole, resolveExplicitSelection,
   slotGroups, statusText, time12, VISIT_STATUS_LABEL,
   type HcPackage,
@@ -96,7 +97,7 @@ export interface Draft {
 
 const EMPTY_ADDRESS = { line: '', area: '', city: '', pincode: '', landmark: '' };
 
-export default function HomeCareV2({ referral, prefill }: { referral?: HcReferral | null; prefill?: HcOrder | null }) {
+export default function HomeCareV2({ referral, prefill, onBookAgain }: { referral?: HcReferral | null; prefill?: HcOrder | null; onBookAgain?: (o: HcOrder) => void }) {
   const [params, setParams] = useSearchParams();
   const area = useSearchArea();
   const navigate = useNavigate();
@@ -110,7 +111,13 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
   const serviceId = params.get('service');
   const orderId = params.get('order');
 
-  const [pin, setPin] = useState('');
+  // QA J2: a rebook keeps the PIN of the original care address.
+  // F3: the last PIN survives a refresh.
+  const [pin, setPin] = useState(() => {
+    if (prefill?.pincode && PIN_RE.test(prefill.pincode)) return prefill.pincode;
+    try { const s = localStorage.getItem('hc_pin') || ''; return PIN_RE.test(s) ? s : ''; } catch { return ''; }
+  });
+  useEffect(() => { try { if (PIN_RE.test(pin)) localStorage.setItem('hc_pin', pin); } catch { /* private mode */ } }, [pin]);
   const [savedPin, setSavedPin] = useState('');
   const [areaPincode, setAreaPincode] = useState('');
   const [services, setServices] = useState<HcService[] | null>(null);
@@ -131,7 +138,8 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
 
   const [draft, setDraft] = useState<Draft>(() => ({
     who: '', reason: '', condition: referral ? [referral.diagnosis, referral.instructions].filter(Boolean).join('. ').slice(0, 300) : '',
-    mobility: MOBILITY[0].value, notes: '', sessions: 1, date: isoAdd(1), time: '', gender: 'ANY',
+    // Y1: a doctor-advised course starts with the advised visit count. Y4: mobility starts unanswered.
+    mobility: '', notes: '', sessions: Math.max(1, Math.min(30, referral?.sessions || 1)), date: isoAdd(1), time: '', gender: 'ANY',
     address: { ...EMPTY_ADDRESS }, homePin: null, referralDoc: null, referralType: 'PRESCRIPTION', addressOpen: true,
   }));
 
@@ -183,9 +191,21 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Coverage follows the care address: a new valid PIN re-runs the agency/service check for that PIN.
+  // F4: mid-booking, a PIN the chosen agency doesn't serve stays on the address with an error
+  // instead of reloading the catalogue and throwing the patient back to step 1.
+  const [addrPinProblem, setAddrPinProblem] = useState('');
   useEffect(() => {
     const p = draft.address.pincode;
-    if (PIN_RE.test(p) && p !== pin) setPin(p);
+    setAddrPinProblem('');
+    if (!PIN_RE.test(p) || p === pin) return;
+    if (!agencyId || !serviceId) { setPin(p); return; }
+    let alive = true;
+    hcCatalogueApi(p).then(r => {
+      if (!alive) return;
+      if (r.services.some(s => s.id === serviceId && s.agency.id === agencyId)) setPin(p);
+      else setAddrPinProblem(`This agency doesn't visit PIN ${p}. Check the PIN, or go back and choose an agency that covers it.`);
+    }).catch(() => undefined);
+    return () => { alive = false; };
   }, [draft.address.pincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (!pin && (areaPincode || savedPin)) setPin(areaPincode || savedPin); }, [areaPincode, savedPin, pin]);
@@ -260,7 +280,7 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
   }, [prefill, services]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Details must be complete before "Review & pay".
-  const reviewReady = !!(selectedService && pkg && !reasonProblem(draft) && draft.address.line.trim().length >= 5
+  const reviewReady = !!(selectedService && pkg && !addrPinProblem && !reasonProblem(draft) && draft.address.line.trim().length >= 5
     && draft.address.city.trim().length >= 2 && PIN_RE.test(draft.address.pincode) && draft.time);
 
   function go(next: Record<string, string | null>, replace = false, keepScroll = false) {
@@ -331,7 +351,7 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
   if (pageStage === 'confirmed' && orderId) {
     return (
       <>
-        <ConfirmedPage orderId={orderId} onBookAgain={() => openService(tab || 'nursing')} />
+        <ConfirmedPage orderId={orderId} onBookAgain={o => (onBookAgain ? onBookAgain(o) : openService(tab || 'nursing'))} />
       </>
     );
   }
@@ -430,6 +450,7 @@ export default function HomeCareV2({ referral, prefill }: { referral?: HcReferra
             isRebook={isRebook}
             slotNotice={slotNotice}
             onClearSlotNotice={() => setSlotNotice('')}
+            pinProblem={addrPinProblem}
             onBack={toAgency}
             onChangeAgency={toAgency}
             onChangePackage={toService}
@@ -465,7 +486,16 @@ function LocationRow({ pin, onPin }: { pin: string; onPin: (p: string) => void }
   return (
     <div className="hc2-locrow">
       <LocationBar compact purpose="find home care near you" />
-      <form className="hc2-pinform" onSubmit={e => { e.preventDefault(); if (PIN_RE.test(value)) onPin(value); }}>
+      <form className="hc2-pinform" onSubmit={e => {
+        e.preventDefault();
+        if (!PIN_RE.test(value)) return;
+        onPin(value);
+        // F2: one location everywhere: a checked PIN becomes the top-bar search area too.
+        const cur = getSearchArea();
+        if (cur?.pincode !== value) void pinLookup(value).then(r => {
+          if (r) setSearchArea({ lat: r.lat, lng: r.lng, city: r.city, pincode: value, label: `${r.city} ${value}`, source: 'manual', at: Date.now() });
+        }).catch(() => undefined);
+      }}>
         <label htmlFor="hc2-pin">Home PIN for service coverage</label>
         <div>
           <input id="hc2-pin" inputMode="numeric" maxLength={6} value={value} onChange={e => setValue(e.target.value.replace(/\D/g, ''))} placeholder="6-digit PIN" />
@@ -1131,19 +1161,19 @@ export function AgencyStep({
 type DetailSection = 'who' | 'reason' | 'when' | 'referral' | 'more';
 
 export function SchedulePage({
-  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, addressSource, onAddressEdited, isRebook, slotNotice, onClearSlotNotice,
+  tab, pkg, service, draft, setDraft, family, familyError, savedAddresses, addressSource, onAddressEdited, isRebook, slotNotice, onClearSlotNotice, pinProblem,
   onBack, onChangeAgency, onChangePackage, onContinue,
 }: {
   tab: Tab; pkg: HcPackage; service: HcService; draft: Draft; setDraft: React.Dispatch<React.SetStateAction<Draft>>;
   family: PatientFamilyMember[]; familyError: string; savedAddresses: PatientAddress[]; addressSource?: 'location' | 'saved' | null; onAddressEdited?: () => void; isRebook?: boolean;
-  slotNotice?: string; onClearSlotNotice?: () => void;
+  slotNotice?: string; onClearSlotNotice?: () => void; pinProblem?: string;
   onBack: () => void; onChangeAgency: () => void; onChangePackage: () => void; onContinue: () => void;
 }) {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [course, setCourse] = useState(draft.sessions > 1);
-  const [open, setOpen] = useState<DetailSection[]>(['who', 'reason', 'when']);
+  const [open, setOpen] = useState<DetailSection[]>(['who', 'reason', 'when', 'more']);
   const [addressSheet, setAddressSheet] = useState(false);
   const [addressError, setAddressError] = useState('');
   const alertRef = useRef<HTMLDivElement>(null);
@@ -1177,13 +1207,15 @@ export function SchedulePage({
   }, [draft.date, draft.time, allSlots.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A service whose earliest start is later than the default "tomorrow" opens on that first real day.
+  // F5: until the patient picks a day, the schedule opens on the agency's earliest visit (today included).
+  const datePicked = useRef(false);
   useEffect(() => {
-    if (draft.date < minDate) {
+    if (draft.date < minDate || (!datePicked.current && draft.date !== minDate)) {
       setDraft(cur => ({ ...cur, date: minDate, time: '' }));
     }
   }, [minDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pickDate = (date: string) => { setDraft(cur => ({ ...cur, date, time: '' })); setError(''); onClearSlotNotice?.(); };
+  const pickDate = (date: string) => { datePicked.current = true; setDraft(cur => ({ ...cur, date, time: '' })); setError(''); onClearSlotNotice?.(); };
   const setSessions = (n: number) => setDraft(cur => ({ ...cur, sessions: Math.max(1, Math.min(30, n)) }));
   const openSection = (s: DetailSection) => setOpen(cur => (cur.includes(s) ? cur : [...cur, s]));
 
@@ -1466,6 +1498,7 @@ export function SchedulePage({
         >
           <div className="hc2-address-fields">
             {addressError && <p className="hc2-warn" role="alert">{addressError}</p>}
+            {pinProblem && <p className="hc2-warn" role="alert">{pinProblem}</p>}
             {savedAddresses.length > 0 && (
               <label className="hc2-field">Saved addresses
                 <select value="" onChange={e => { const a = savedAddresses.find(x => String(x.addressId) === e.target.value); if (a) applyAddress(a); }}>
@@ -1560,7 +1593,7 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
           line: draft.address.line.trim(), area: draft.address.area.trim() || undefined, landmark: draft.address.landmark.trim() || undefined,
           city: draft.address.city.trim(), pincode: draft.address.pincode, pin: draft.homePin || undefined,
         },
-        care_needs: [draft.reason, draft.condition.trim(), `Mobility: ${draft.mobility}`, draft.notes.trim()].filter(Boolean).join('. ').slice(0, 500),
+        care_needs: [draft.reason, draft.condition.trim(), draft.mobility ? `Mobility: ${draft.mobility}` : '', draft.notes.trim()].filter(Boolean).join('. ').slice(0, 500),
         preferred_gender: draft.gender,
         family_member_id: draft.who || undefined,
         payment_mode: payment ? 'UPI' : 'WALLET',
@@ -1608,7 +1641,7 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
               { key: 'Patient', icon: User, edit: 'schedule', body: <><b>{person}</b><small>{personSub}</small></> },
               { key: 'Service', icon: Home, edit: 'service', body: <><b>{service.name}</b><small>{[CATEGORY_COPY[tab].short, pkg.duration].filter(Boolean).join(' · ')}</small></> },
               { key: 'Agency', icon: BadgeCheck, edit: 'agency', body: <><b>{service.agency.name}</b><small>{[providerLabel(service), service.agency.hours].filter(Boolean).join(' · ')}</small></> },
-              { key: 'Schedule', icon: CalendarDays, edit: 'schedule', body: <><b>{dateLong(draft.date)}</b><small>{time12(draft.time)}{end ? ` – ${time12(end.time)}${end.nextDay ? ' (next day)' : ''}` : ''} · {draft.sessions} {unit}{draft.sessions === 1 ? '' : 's'}</small></> },
+              { key: 'Schedule', icon: CalendarDays, edit: 'schedule', body: <><b>{dateLong(draft.date)}</b><small>{time12(draft.time)}{end ? ` – ${time12(end.time)}${end.nextDay ? ' (next day)' : ''}` : ''} · {draft.sessions > 1 ? `1 ${unit} a day for ${draft.sessions} days` : `1 ${unit}`}</small>{draft.sessions > 1 && <small className="hc2-course-dates">{Array.from({ length: draft.sessions }, (_, i) => dateTiny(isoFrom(draft.date, i))).join(' · ')}</small>}</> },
               { key: 'Care address', icon: MapPin, edit: 'schedule', body: <><b>{addressText}</b>{draft.address.landmark && <small>{draft.address.landmark}</small>}</> },
               { key: 'Reason for care', icon: FileText, edit: 'schedule', body: <p className="hc2-review-needs">{[draft.reason, draft.condition.trim().replace(/[.\s]+$/, ''), draft.mobility].filter(Boolean).join('. ')}.{draft.referralDoc ? ` Referral attached: ${draft.referralDoc.file_name}.` : ''}</p> },
             ] as const).map(row => (
@@ -1676,13 +1709,17 @@ export function ReviewPage({ tab, pkg, service, draft, family, total, referralId
 
 // ── confirmation ───────────────────────────────────────────────────────────
 
-function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain: () => void }) {
+function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain: (o: HcOrder) => void }) {
   const [order, setOrder] = useState<HcOrder | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [rateNote, setRateNote] = useState('');
+  const [rateBusy, setRateBusy] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
@@ -1730,6 +1767,43 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
       ? `${paid ? (PAYMENTS_SIMULATED && !byWallet && !split ? 'Paid online · test mode' : paidHow) : 'Online payment pending'}${paid ? ` ${money(paidAmount)}` : ''}`
       : `Cash at visit (older booking) · ${money(order.total_amount)}`;
   const nextActionable = order.visits.some(v => !['COMPLETED', 'CANCELLED', 'FAILED', 'NO_SHOW'].includes(v.status));
+  const pausedNow = !!order.pause?.resume_on && order.pause.resume_on > isoAdd(0) && (!order.pause.from || order.pause.from <= isoAdd(0));
+  const liveVisit = order.visits.find(v => ['ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(v.status));
+  const allDone = !cancelled && order.visits.length > 0 && !nextActionable;
+  const anyDone = order.visits.some(v => v.status === 'COMPLETED');
+  const liveWho = liveVisit?.professional?.name || 'Your professional';
+  const finished = order.status === 'COMPLETED' || allDone;
+  const heroTitle = cancelled ? 'Home care cancelled'
+    : finished ? (anyDone ? 'Care completed' : 'Visits not done')
+    : liveVisit?.status === 'ON_THE_WAY' ? `${liveWho} is on the way`
+    : liveVisit?.status === 'ARRIVED' ? `${liveWho} has arrived`
+    : liveVisit?.status === 'IN_PROGRESS' ? 'Visit in progress'
+    : pausedNow ? 'Care paused'
+    : 'Home care booked';
+  const heroText = cancelled ? (refund?.status === 'REFUNDED' ? 'Your booking was cancelled and the refund is recorded.' : 'Your booking was cancelled.')
+    : finished ? (anyDone ? 'All visits are finished. You can rate the care and download the invoice.' : 'None of the visits took place. Check Progress for what happens next.')
+    : liveVisit?.status === 'ON_THE_WAY' ? 'Keep your visit code ready to share at the door.'
+    : liveVisit?.status === 'ARRIVED' ? 'Share your visit code with them to start the visit.'
+    : liveVisit?.status === 'IN_PROGRESS' ? 'Care is under way. Each visit is listed in Progress.'
+    : pro ? `${pro.name} is assigned. Your home care is confirmed.`
+    : 'Your booking is in. The agency will assign a professional before the visit.';
+  const rateVisit = order.visits.find(v => v.status === 'COMPLETED' && !v.patient_rating);
+  const submitRating = () => {
+    if (!rateVisit || rateBusy) return;
+    setRateBusy(true);
+    hcRateApi(rateVisit.id, stars, rateNote.trim())
+      .then(o => { setOrder(o); setNotice('Thank you. Your rating is saved.'); setStars(0); setRateNote(''); })
+      .catch(e => setNotice(labError(e, 'Could not save the rating. Please try again.')))
+      .finally(() => setRateBusy(false));
+  };
+  const shareBooking = async () => {
+    const text = `${order.service_name} from ${order.agency_name || 'agency'} · Booking ${order.order_number}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Home care booking', text, url: window.location.href });
+      else { await navigator.clipboard.writeText(`${text}\n${window.location.href}`); setNotice('Booking link copied. Paste it to share.'); }
+    } catch { /* share sheet closed */ }
+  };
+  const payRef =(p?: HcPayment) => { const r = p?.receipt_number || p?.transaction_number || p?.payment_reference || ''; return /^wallet:/i.test(r) ? 'Vizito wallet payment' : r; };
 
   return (
     <div className="hc2">
@@ -1740,8 +1814,8 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
         <div className="hc2-confirm-copy">
           <span className="hc2-confirm-check">{cancelled ? <X /> : <Check />}</span>
           <div>
-            <h1>{cancelled ? 'Home care cancelled' : 'Home care booked'}</h1>
-            <p>{cancelled ? (refund?.status === 'REFUNDED' ? 'Your booking was cancelled and the refund is recorded.' : 'Your booking was cancelled.') : order.status === 'CONFIRMED' ? 'Your home care service has been confirmed.' : order.status === 'IN_PROGRESS' ? 'Your care is under way. Each visit is listed in Progress.' : 'Your booking is in. The agency will confirm your professional.'}</p>
+            <h1>{heroTitle}</h1>
+            <p>{heroText}</p>
             <div className="hc2-booking-id">
               <span>Booking ID: <b>{order.order_number}</b></span>
               <button type="button" aria-label="Copy booking ID" onClick={() => void copy(order.order_number, 'order')}>{copied === 'order' ? <Check /> : <Copy />}</button>
@@ -1753,6 +1827,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
       </section>
 
       {notice && <div className="hc2-cancel-notice" role="status"><CheckCircle2 /><p>{notice}</p></div>}
+      {!cancelled && pausedNow && order.pause && <div className="hc2-cancel-notice is-paused" role="status"><AlertCircle /><p><b>Care is paused</b> from {order.pause.from} · restarts {order.pause.resume_on}{order.pause.reason ? ` · ${order.pause.reason}` : ''}. No visits happen while paused.</p></div>}
       {cancelled && refund && !notice && (
         <div className="hc2-cancel-notice" role="status"><RotateCcw /><p>
           {refund.status === 'REFUNDED' ? refundText(money(refund.amount)) : refund.status === 'NEEDS_SUPPORT' ? `Your ${money(refund.amount)} refund is being processed by our support team.` : 'No payment was taken, so there is nothing to refund.'}
@@ -1769,11 +1844,26 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
           </TabsList>
           <TabsContent value="overview">
           <div className="hc2-confirm-cards">
+            {rateVisit && (
+              <section className="hc2-card hc2-rate-card" aria-label="Rate your care">
+                <div className="hc2-review-head"><Star /><h2>How was your visit?</h2></div>
+                <p>Rate visit {rateVisit.seq}{rateVisit.professional ? ` with ${rateVisit.professional.name}` : ''}. Your rating helps the agency improve.</p>
+                <div className="hc2-rate-row">
+                  {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" aria-label={`${n} star${n === 1 ? '' : 's'}`} aria-pressed={n <= stars} className={n <= stars ? 'is-on' : ''} onClick={() => setStars(n)}><Star /></button>)}
+                </div>
+                {stars > 0 && (
+                  <div className="hc2-rate-row">
+                    <input aria-label="Feedback" value={rateNote} maxLength={300} onChange={e => setRateNote(e.target.value)} placeholder="Anything to share? (optional)" />
+                    <button type="button" className="hc2-rate-submit" disabled={rateBusy} onClick={submitRating}>{rateBusy ? 'Saving…' : 'Submit rating'}</button>
+                  </div>
+                )}
+              </section>
+            )}
             <section className="hc2-card hc2-code-card">
               <span className="hc2-code-icon"><BadgeCheck /></span>
               <div>
                 <small>Visit code</small>
-                {visit?.visit_code ? <>
+                {finished || cancelled ? <p>{cancelled ? 'No visit code is needed for a cancelled booking.' : 'All visits are finished, so no code is needed.'}</p> : visit?.visit_code ? <>
                   <b className="hc2-code">{visit.visit_code}</b>
                   <p>Share this code only when the professional arrives at your home.</p>
                 </> : <p>The visit code appears here once the visit is scheduled.</p>}
@@ -1784,19 +1874,18 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
               <div className="hc2-review-head"><UserCheck /><h2>Assigned professional</h2></div>
               {pro ? (
                 <div className="hc2-pro">
-                  <img src={pro.gender === 'MALE' ? '/images/healthcare/placeholders/caregiver-male.webp' : '/images/healthcare/placeholders/caregiver-female.webp'} alt="Representative photo of a care professional" />
+                  <span className="hc2-logo hc2-logo--md" aria-hidden><span>{initialsOf(pro.name)}</span></span>
                   <div>
                     <b>{pro.name}</b>
                     <span>{professionalRole(pro.role_label)}</span>
                     {(pro.qualification || pro.experience_years != null) && <small>{[pro.qualification, personYears(pro.experience_years)].filter(Boolean).join(' · ')}</small>}
                     <p>{pro.name} will contact you before the visit. You can also reach out to the agency if needed.</p>
-                    <em className="hc2-photo-note">Photo is representative.</em>
                   </div>
                 </div>
               ) : (
                 <div className="hc2-unassigned">
-                  <img src={order.preferred_gender === 'MALE' || order.category === 'PHYSIOTHERAPY' ? '/images/healthcare/placeholders/caregiver-male.webp' : '/images/healthcare/placeholders/caregiver-female.webp'} alt="Representative photo of a care professional" />
-                  <div><b>Being assigned</b><p>The agency assigns a qualified professional. Their name, qualification and experience will appear here before the visit — never a star rating.</p><em className="hc2-photo-note">Photo is representative.</em></div>
+                  <span className="hc2-logo hc2-logo--md" aria-hidden><UserCheck /></span>
+                  <div><b>Being assigned</b><p>The agency assigns a qualified professional. Their name, qualification and experience will appear here before the visit.</p></div>
                 </div>
               )}
             </section>
@@ -1854,7 +1943,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
                 <small>Payment</small>
                 <div className="hc2-payment-block">
                   {paidOnline ? (
-                    paid ? <><b>{paidHow} {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{order.payments[0]?.payment_reference || order.payments[0]?.transaction_number || ''}</small></> :
+                    paid ? <><b>{paidHow} {money(paidAmount)}</b><span>{order.payments[0]?.paid_at ? `Paid on ${new Date(order.payments[0].paid_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}</span><small>{payRef(order.payments[0])}</small></> :
                       <><b>Online payment pending</b><small>The agency will share a payment link if needed.</small></>
                   ) : (
                     <><b>Cash at visit · {money(order.total_amount)}</b><span>Booked before online-only payment. Pay the agency at the visit.</span></>
@@ -1889,7 +1978,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
               <button type="button" className="hc2-action is-danger" onClick={() => setCancelOpen(true)}><X /><span><b>Cancel booking</b><small>Refund follows the cancellation policy</small></span><ChevronRight /></button>
             )}
             {cancelled && (
-              <button type="button" className="hc2-action is-primary" onClick={onBookAgain}><RotateCcw /><span><b>Book again</b><small>Start a new home care booking</small></span><ChevronRight /></button>
+              <button type="button" className="hc2-action is-primary" onClick={() => onBookAgain(order)}><RotateCcw /><span><b>Book again</b><small>Same agency and service</small></span><ChevronRight /></button>
             )}
             {!cancelled && nextActionable && (
               <button type="button" className="hc2-action" onClick={() => addOrderToCalendar(order)}><CalendarCheck /><span><b>Add to calendar</b><small>Save the visit to your calendar</small></span><ChevronRight /></button>
@@ -1897,6 +1986,8 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
             {order.agency_phone && (
               <a className="hc2-action" href={`tel:${order.agency_phone}`}><Phone /><span><b>Contact agency</b><small>{order.agency_phone}</small></span><ChevronRight /></a>
             )}
+            {paid && <button type="button" className="hc2-action" onClick={() => setInvoiceOpen(true)}><Receipt /><span><b>Invoice</b><small>View, download PDF or print</small></span><ChevronRight /></button>}
+            <button type="button" className="hc2-action" onClick={() => void shareBooking()}><Share2 /><span><b>Share booking</b><small>Send the details to family</small></span><ChevronRight /></button>
             <Link className="hc2-action" to={`/home-care?tab=mine&open=${encodeURIComponent(order.id)}`}><FileText /><span><b>Booking details</b><small>Visit log, invoice and more</small></span><ChevronRight /></Link>
             {order.can_cancel === false && !cancelled && <p className="hc2-actions-note">{order.cancel_unavailable_reason || 'This booking can no longer be cancelled here. Contact support for help.'}</p>}
           </section>
@@ -1905,6 +1996,7 @@ function ConfirmedPage({ orderId, onBookAgain }: { orderId: string; onBookAgain:
       </div>
 
       {cancelOpen && <CancelDialog order={order} onClose={() => setCancelOpen(false)} onDone={(message, updated) => { setCancelOpen(false); setNotice(message); if (updated) setOrder(updated); else load(true); }} />}
+      {invoiceOpen && <HomeCareInvoiceModal isOpen onClose={() => setInvoiceOpen(false)} orderId={order.id} />}
       {trackOpen && <TrackDialog order={order} onClose={() => setTrackOpen(false)} />}
       {rescheduleOpen && <RescheduleDialog order={order} onClose={() => setRescheduleOpen(false)} onDone={message => { setRescheduleOpen(false); setNotice(message); load(true); }} />}
     </div>
@@ -1916,6 +2008,20 @@ function CancelDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const onWay = order.visits.some(v => v.status === 'ON_THE_WAY');
+  // QA J1: say how much comes back before the patient confirms (the server's figure is shown after).
+  const estimate = useMemo(() => {
+    const paidRows = order.payments.filter(p => p.status === 'PAID');
+    if (!paidRows.length) return null;
+    const total = paidRows.reduce((n, p) => n + Number(p.amount || 0), 0);
+    const fee = paidRows.reduce((n, p) => n + Number(p.platform_fee || 0), 0);
+    const price = paidRows.reduce((n, p) => n + Number(p.price ?? (Number(p.amount || 0) - Number(p.platform_fee || 0))), 0);
+    const unit = order.visits.length ? price / order.visits.length : price;
+    const unused = order.visits.filter(v => ['SCHEDULED', 'ON_THE_WAY'].includes(v.status)).length;
+    const late = onWay ? Math.min(Math.round(unit / 2), 300) : 0;
+    const back = Math.max(0, Math.round(unit * unused) - late);
+    const used = Math.max(0, Math.round(price - unit * unused));
+    return { back, fee, late, used, kept: Math.max(0, total - back) };
+  }, [order, onWay]);
 
   const cancel = async () => {
     if (busy) return;
@@ -1940,6 +2046,7 @@ function CancelDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () 
         <h2>Cancel this booking?</h2>
         <p>Booking <b>{order.order_number}</b> · {order.service_name}.</p>
         <div className="hc2-dialog-policy">
+          {estimate && <p className="hc2-dialog-refund"><b>You get about {money(estimate.back)} back</b> to your Vizito wallet{estimate.kept > 0 ? `; ${money(estimate.kept)} is kept (${[estimate.fee > 0 ? `${money(estimate.fee)} platform fee` : '', estimate.late > 0 ? `${money(estimate.late)} late cancellation` : '', estimate.used > 0 ? `${money(estimate.used)} for visits already done` : ''].filter(Boolean).join(', ')})` : ''}.</p>}
           {onWay ? <p><b>The professional is already on the way.</b> Half of one visit (at most ₹300) is kept and the rest of the unused visits goes back to your Vizito wallet. The platform fee is not refunded.</p> : <p>The price of every unused visit goes back to your Vizito wallet. The platform fee is not refunded.</p>}
         </div>
         <label className="hc2-field">Reason (optional)<textarea rows={2} maxLength={200} value={reason} onChange={e => setReason(e.target.value)} placeholder="Tell us why you are cancelling" /></label>
@@ -1982,12 +2089,38 @@ function TrackDialog({ order, onClose }: { order: HcOrder; onClose: () => void }
 function RescheduleDialog({ order, onClose, onDone }: { order: HcOrder; onClose: () => void; onDone: (message: string) => void }) {
   const visit = order.visits.find(v => !['COMPLETED', 'CANCELLED', 'FAILED', 'NO_SHOW'].includes(v.status)) || order.visits[0];
   const [date, setDate] = useState(visit?.date || isoAdd(1));
-  const [time, setTime] = useState(visit?.start_time?.slice(0, 5) || '09:00');
+  const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [blocked, setBlocked] = useState<Record<string, string>>({});
+  const curDate = visit?.date || '';
+  const curTime = visit?.start_time?.slice(0, 5) || '';
+  // QA J8: offer only the agency's real slots (open hours, 2 h ahead, staff free), never a free time box.
+  const slots = useMemo(() => {
+    if (order.kind === 'SHIFT') return Number(order.shift_hours) === 12 ? ['08:00', '20:00'] : curTime ? [curTime] : ['08:00'];
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const open = toMin(order.day_open || '07:00'), close = toMin(order.day_close || '20:00');
+    const dur = Number(order.duration_minutes || 60);
+    const out: string[] = [];
+    for (let m = open; m + dur <= close; m += 30) out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    return out;
+  }, [order, curTime]);
+  const usable = slots.filter(t => {
+    if (date === curDate && t === curTime) return false;
+    const at = new Date(`${date}T${t}:00+05:30`).getTime();
+    return at >= Date.now() + 2 * 3600000 && !blocked[t];
+  });
+  useEffect(() => {
+    setBlocked({});
+    if (!order.service_id || !date) return;
+    let live = true;
+    hcUnstaffedTimesApi(order.service_id, { pincode: order.pincode, date, times: slots, sessions: 1 }).then(b => { if (live) setBlocked(b); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [order.service_id, order.pincode, date, slots]);
+  useEffect(() => { if (time && !usable.includes(time)) setTime(''); }, [usable, time]);
 
   const save = async () => {
-    if (!visit || busy) return;
+    if (!visit || busy || !time) return;
     setBusy(true); setError('');
     try {
       await hcRescheduleApi(visit.id, date, time);
@@ -2002,8 +2135,16 @@ function RescheduleDialog({ order, onClose, onDone }: { order: HcOrder; onClose:
       <div className="hc2-dialog">
         <h2>Reschedule visit</h2>
         <p>The agency confirms the professional and time again after a change.</p>
-        <label className="hc2-field">New date<input type="date" min={isoAdd(0)} value={date} onChange={e => setDate(e.target.value)} /></label>
-        <label className="hc2-field">New start time<input type="time" value={time} onChange={e => setTime(e.target.value)} /></label>
+        {curDate && <p>Now booked: <b>{dateLong(curDate)} · {time12(curTime)}</b></p>}
+        <label className="hc2-field">New date<input type="date" min={isoAdd(0)} max={isoAdd(60)} value={date} onChange={e => setDate(e.target.value)} /></label>
+        <div className="hc2-field" role="group" aria-label="New start time">New start time
+          {usable.length ? (
+            <div className="hc2-slot-grid">
+              {usable.map(t => <button key={t} type="button" className={`hc2-slot ${time === t ? 'is-on' : ''}`} aria-pressed={time === t} onClick={() => setTime(t)}>{time12(t)}</button>)}
+            </div>
+          ) : <p className="hc2-muted">No free time on this date. Choose another date.</p>}
+          {Object.keys(blocked).length > 0 && usable.length > 0 && <small className="hc2-muted">{Object.keys(blocked).length} times hidden: no professional free.</small>}
+        </div>
         {error && <p className="hc2-pay-error" role="alert">{error}</p>}
         <div className="hc2-dialog-actions">
           <button type="button" className="hc2-btn hc2-btn--ghost" onClick={onClose}>Keep current</button>

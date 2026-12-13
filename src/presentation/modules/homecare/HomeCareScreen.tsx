@@ -47,7 +47,7 @@ export default function HomeCareScreen() {
           />
         </div>
       )}
-      <HomeCareV2 key={`${referral?.id || ''}-${rebookOrder?.id || ''}`} referral={referral} prefill={rebookOrder} />
+      <HomeCareV2 key={`${referral?.id || ''}-${rebookOrder?.id || ''}`} referral={referral} prefill={rebookOrder} onBookAgain={bookAgain} />
     </>
   );
 }

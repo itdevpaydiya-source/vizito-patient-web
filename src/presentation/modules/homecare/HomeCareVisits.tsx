@@ -178,7 +178,7 @@ export default function HomeCareVisits({ onBookAgain, doctorVisits }: { onBookAg
               />
               {view === 'care-tools' && (
                 <section aria-label="Care plan and support">
-                  <OrderCard o={detail} expanded onToggle={() => update({ view: '' })} onChanged={() => load()} onReload={load} onBookAgain={onBookAgain} />
+                  <OrderCard o={detail} expanded toolsOnly onToggle={() => update({ view: '' })} onChanged={() => load()} onReload={load} onBookAgain={onBookAgain} />
                 </section>
               )}
               {action && ((action === 'cancel' && detail.can_cancel) || (action === 'reschedule' && detail.can_reschedule)) && (

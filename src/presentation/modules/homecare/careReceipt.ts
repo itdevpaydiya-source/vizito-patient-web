@@ -128,7 +128,7 @@ export function careReceiptToDoc(o: HcOrder): InvoiceDoc {
     totals,
     notes: [
       `Booking ID ${o.order_number} · Booked on ${stamp(o.created_at)}`,
-      'Full refund if you cancel before the professional sets out; after that, half of one visit (max ₹300) is kept.',
+      'Cancel up to 2 hours before the next visit: unused visits go back to your Vizito wallet (the platform fee is kept). Within 2 hours, call the agency.',
       'Computer-generated receipt, no signature required.',
     ],
   };

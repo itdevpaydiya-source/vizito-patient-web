@@ -1,5 +1,6 @@
 import ThemedSelect from '../../../components/forms/ThemedSelect';
 import BookingForChip,{useFamilyBookingSelection} from '../../family/BookingForChip';
+import MemberEditor from '../../family/MemberEditor';
 import BookingDialog from '../../bookings/BookingDialog';
 import React, { useState, useEffect } from 'react';
 import HomePinField from '../../../components/location/HomePinField';
@@ -64,13 +65,25 @@ export default function LongTermEnquiryModal({
   // Family Members & Recipient
   const [familyMembers, setFamilyMembers] = useState<PatientFamilyMember[]>([]);
   const [familyMemberId, setFamilyMemberId] = useState<string>('');
+  const [myUserId, setMyUserId] = useState<number | null>(null);
+  const [addingMember, setAddingMember] = useState(false);
   useFamilyBookingSelection(familyMembers,setFamilyMemberId);
 
   // Form State
-  const [agenciesList, setAgenciesList] = useState<{ id: string; name: string; mode?: string | null; rating?: number | null; ratings?: number; hours?: string }[]>(agencies);
+  const [agenciesAll, setAgenciesList] = useState<{ id: string; name: string; mode?: string | null; rating?: number | null; ratings?: number; hours?: string; shiftPrices?: Record<number, number>; distance?: number | null }[]>(agencies);
   const [agencyId, setAgencyId] = useState<string>(preselectedAgencyId || '');
   const [careType, setCareType] = useState<string>(preselectedCareType);
   const [shiftPattern, setShiftPattern] = useState<string>(preselectedShiftPattern);
+  // O6: only agencies that offer the chosen shift length can receive the enquiry.
+  // Step 1 lists agencies that offer any shift care; step 2 greys out shifts the picked agency lacks.
+  const agenciesList = agenciesAll.filter((a) => !a.shiftPrices || Object.keys(a.shiftPrices).length > 0);
+  const priceHours = (a: { shiftPrices?: Record<number, number> }) => (a.shiftPrices?.[12] != null ? 12 : 24);
+  const pickedPrices = agenciesAll.find((a) => a.id === agencyId)?.shiftPrices;
+  useEffect(() => {
+    if (!pickedPrices) return;
+    const want = shiftPattern === 'LIVE_IN_24' ? 24 : 12;
+    if (pickedPrices[want] == null) setShiftPattern(pickedPrices[12] != null ? 'DAY_12' : 'LIVE_IN_24');
+  }, [agencyId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [mobility, setMobility] = useState<string>('ASSISTED');
   const [durationDays, setDurationDays] = useState<number>(30);
   const [startDate, setStartDate] = useState<string>(() => {
@@ -151,7 +164,13 @@ export default function LongTermEnquiryModal({
                 hours: s.agency.hours,
               },
             ]);
-          const unique = Array.from(new Map(entries).values());
+          // O2/O6: per agency, the shift lengths it really offers, its lowest shift price and distance.
+          const unique = Array.from(new Map(entries).values()).map((a) => {
+            const shifts = list.filter((s: HcService) => s.agency?.id === a.id && s.kind === 'SHIFT' && s.shift_hours);
+            const prices: Record<number, number> = {};
+            for (const s of shifts) { const h = Number(s.shift_hours); prices[h] = Math.min(prices[h] ?? Infinity, s.price); }
+            return { ...a, shiftPrices: prices, distance: list.find((s: HcService) => s.agency?.id === a.id)?.agency.distance_km ?? null };
+          });
           if (unique.length > 0) {
             setAgenciesList(unique);
             setAgencyId((curr) => {
@@ -165,7 +184,7 @@ export default function LongTermEnquiryModal({
   }, [addressPincode, agencies, preselectedAgencyId]);
 
   useEffect(() => {
-    getMyUserId().then((id) => (id ? getFamilyMembersApi(id) : []))
+    getMyUserId().then((id) => { if (id) setMyUserId(Number(id)); return id ? getFamilyMembersApi(id) : []; })
       .then((m) => setFamilyMembers(Array.isArray(m) ? m : []))
       .catch(() => setFamilyMembers([]));
 
@@ -356,7 +375,25 @@ export default function LongTermEnquiryModal({
                       {m.name || (m as any).fullName || 'Family Member'} ({m.relationship}{m.age != null ? `, ${m.age} y` : ''})
                     </button>
                   ))}
+                  {/* O1: most long-term care is for a parent: add them right here. */}
+                  {myUserId && (
+                    <button type="button" onClick={() => setAddingMember(true)}
+                      className="px-3 py-1.5 rounded-xl border border-dashed border-[var(--hc-deep)] text-xs font-bold text-[var(--hc-deep)] bg-white">
+                      + Add family member
+                    </button>
+                  )}
                 </div>
+                {addingMember && myUserId && (
+                  <MemberEditor userId={myUserId} onClose={() => setAddingMember(false)} onSaved={() => {
+                    setAddingMember(false);
+                    getFamilyMembersApi(myUserId).then((m) => {
+                      const list = Array.isArray(m) ? m : [];
+                      const added = list.find((x) => !familyMembers.some((o) => o.memberUserId === x.memberUserId));
+                      setFamilyMembers(list);
+                      if (added) setFamilyMemberId(String(added.memberUserId));
+                    }).catch(() => undefined);
+                  }} />
+                )}
               </div>
 
               {/* Agency Selection (explicit choice required — never auto-selected) */}
@@ -410,7 +447,13 @@ export default function LongTermEnquiryModal({
                                 <div className="text-[11px] text-slate-500 mt-0.5">
                                   {[
                                     ag.mode === 'INDIVIDUAL' ? 'Individual professional' : 'Home care agency',
-                                    ag.rating != null && (ag.ratings || 0) > 0 ? `★ ${Number(ag.rating).toFixed(1)} (${ag.ratings})` : '',
+                                    ag.rating != null && (ag.ratings || 0) > 0 ? `★ ${Number(ag.rating).toFixed(1)} (${ag.ratings})` : 'New on Vizito',
+                                    ag.distance != null ? `${Number(ag.distance).toFixed(1)} km` : '',
+                                  ].filter(Boolean).join(' · ')}
+                                </div>
+                                <div className="text-[11px] font-bold text-[var(--hc-deep)] mt-0.5">
+                                  {[
+                                    ag.shiftPrices?.[priceHours(ag)] != null ? `From ₹${Math.round(ag.shiftPrices[priceHours(ag)]).toLocaleString('en-IN')} per ${priceHours(ag)}-hour shift` : '',
                                   ].filter(Boolean).join(' · ')}
                                 </div>
                               </div>
@@ -438,7 +481,7 @@ export default function LongTermEnquiryModal({
                         <option value="">-- Select an agency ({agenciesList.length} available) --</option>
                         {agenciesList.map((ag) => (
                           <option key={ag.id} value={ag.id}>
-                            {ag.name}
+                            {[ag.name, ag.shiftPrices?.[priceHours(ag)] != null ? `from ₹${Math.round(ag.shiftPrices[priceHours(ag)]).toLocaleString('en-IN')}/${priceHours(ag)}h shift` : '', ag.rating != null && (ag.ratings || 0) > 0 ? `★ ${Number(ag.rating).toFixed(1)}` : '', ag.distance != null ? `${Number(ag.distance).toFixed(1)} km` : ''].filter(Boolean).join(' · ')}
                           </option>
                         ))}
                       </ThemedSelect>
@@ -604,10 +647,14 @@ export default function LongTermEnquiryModal({
                   Shift
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {SHIFT_OPTIONS.map((s) => (
+                  {SHIFT_OPTIONS.map((s) => {
+                    const offered = pickedPrices ? pickedPrices[s.id === 'LIVE_IN_24' ? 24 : 12] != null : true;
+                    return (
                     <button
                       key={s.id}
                       type="button"
+                      disabled={!offered}
+                      title={offered ? undefined : 'This agency does not offer this shift'}
                       onClick={() => setShiftPattern(s.id)}
                       className={`w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center gap-2.5 ${
                         shiftPattern === s.id
@@ -618,11 +665,12 @@ export default function LongTermEnquiryModal({
                       <s.icon className="size-5 shrink-0 text-[var(--hc-orange)]" aria-hidden="true" />
                       <div className="flex-1">
                         <div className="text-xs font-bold">{s.label}</div>
-                        <div className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5">{s.hint}</div>
+                        <div className="text-[11px] text-slate-500 font-normal leading-tight mt-0.5">{offered ? s.hint : 'Not offered by this agency'}</div>
                       </div>
                       {shiftPattern === s.id && <CheckCircle2 className="size-4 shrink-0 text-[var(--hc-deep)]" />}
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 

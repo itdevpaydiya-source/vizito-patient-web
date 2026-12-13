@@ -165,6 +165,7 @@ export function endTime(start: string, minutes: number): { time: string; nextDay
 
 export const isoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export const isoAdd = (days: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + days * 86400000));
+export const isoFrom = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
 /** While the date was chosen for the patient (not tapped), an empty day moves on to the next one shown. */
 export function nextDayToTry(days: string[], current: string, freeCount: number, auto: boolean): string | null {

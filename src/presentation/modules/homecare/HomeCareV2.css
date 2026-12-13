@@ -1043,3 +1043,27 @@ body[data-scroll-locked] dialog[open], body[style*="pointer-events: none"] dialo
   .hc2-pick-footer { flex-direction: column; align-items: stretch; }
   .hc2-pick-footer .hc2-btn { width: 100%; }
 }
+
+/* QA I9: rate card on the booked page */
+.hc2-rate-card p { margin: 6px 0 10px; color: #475569; font-size: 14px; }
+.hc2-rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.hc2-rate-row > button[aria-pressed] { background: none; border: 0; padding: 2px; cursor: pointer; color: #cbd5e1; }
+.hc2-rate-row > button[aria-pressed] svg { width: 26px; height: 26px; }
+.hc2-rate-row > button.is-on { color: #f59e0b; }
+.hc2-rate-row > button.is-on svg { fill: #fbbf24; }
+.hc2-rate-row input { flex: 1; min-width: 180px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.hc2-rate-submit { border: 0; border-radius: 10px; padding: 9px 14px; background: #0f766e; color: #fff; font-weight: 700; cursor: pointer; }
+.hc2-rate-submit:disabled { opacity: .6; }
+/* QA J8: reschedule slots */
+.hc2-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 8px; max-height: 220px; overflow: auto; }
+.hc2-slot { border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 6px; background: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.hc2-slot.is-on { border-color: #0f766e; background: #ecfdf5; color: #065f46; }
+.hc2-muted { color: #64748b; font-size: 13px; margin: 6px 0 0; }
+.hc2-dialog-refund { background: #ecfdf5; border-radius: 10px; padding: 8px 10px; }
+/* QA J11: Care plan & support shows tools only, not a second copy of the booking */
+[data-tools-only] .hc-om-summary, [data-tools-only] .hc-om-meta { display: none !important; }
+.hc2-course-dates { display: block; margin-top: 4px; color: #0f766e; font-weight: 600; }
+.hc2-cancel-notice.is-paused { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+/* F1: the PIN box always reads as a field */
+.hc2 .hc2-pinform input { background: #fff; border: 1.5px solid #94a3b8; color: var(--hc-ink); }
+.hc2 .hc2-pinform input:focus { outline: 2px solid var(--hc-green); outline-offset: 1px; border-color: var(--hc-green); }
