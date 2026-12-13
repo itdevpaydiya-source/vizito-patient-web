@@ -46,7 +46,7 @@ export const orderStatusLabel = (order: PatientOrder): string => ({
   CREATED: order.payment_method === 'CASH' ? 'Awaiting confirmation' : 'Awaiting payment',
   AWAITING_PAYMENT: 'Payment required',
   PAID: 'Paid, waiting for the pharmacy',
-  PROCESSING: 'Being packed',
+  PROCESSING: 'Confirmed · being packed',
   READY_FOR_PICKUP: 'Ready for pickup',
   // Billed delivery orders are OUT_FOR_DELIVERY at once; until a delivery person is named they are not on the way yet.
   OUT_FOR_DELIVERY: (order as PatientOrder & { delivery_person_name?: string | null }).delivery_person_name ? 'Out for delivery' : 'Packed, delivery being arranged',

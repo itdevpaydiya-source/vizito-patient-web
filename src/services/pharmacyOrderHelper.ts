@@ -196,6 +196,8 @@ export interface MedicineNearPharmacy {
   /** This pharmacy's own price per unit (MRP on the batch it dispenses first); null = no price yet. */
   price: number | null;
   available_qty: number | null;
+  /** "Closed now — opens 9:00 AM" / not taking online orders; null when the pharmacy can take an order now. */
+  closed_reason?: string | null;
   /** 'nearest' | 'lowest_price' — set only when there is more than one pharmacy to compare. */
   tags: string[];
 }
@@ -382,6 +384,8 @@ export interface DeliveryOptions {
   hours: { open: string; close: string } | null;
   available: boolean;
   reason?: string | null;
+  /** Online orders are taken only in the pharmacy's hours and while its "Accepting online orders" switch is on. */
+  closed_reason?: string | null;
 }
 
 export const getDeliveryOptionsApi = async (pharmacyId: string, pincode: string): Promise<DeliveryOptions> => {
@@ -395,6 +399,7 @@ export const getDeliveryOptionsApi = async (pharmacyId: string, pincode: string)
     hours: data.hours ?? null,
     available: Boolean(data.available),
     reason: data.reason ?? null,
+    closed_reason: data.closed_reason ?? null,
   };
 };
 

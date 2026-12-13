@@ -1226,6 +1226,7 @@ export default function PharmacyV2() {
                           {p.home_delivery ? <><Truck />Home delivery{p.delivery_fee != null ? (p.delivery_fee > 0 ? ` ${money(p.delivery_fee)}` : ' free') : ''}</> : <><Store />Store pickup only</>}
                           {p.available_qty != null && p.available_qty <= 10 && <span className="ph3-low"> · Only {p.available_qty} {(p as any).sell_loose ? 'single units' : 'left'}{(p as any).sell_loose ? ' left' : ''}</span>}
                         </p>
+                        {p.closed_reason && <p className="ph3-line ph3-low"><Clock />{p.closed_reason}</p>}
                       </div>
                       <div className="ph3-pharmacy-buy">
                         <b>{unit != null ? money(unit) : 'Price on request'}</b>
@@ -1582,11 +1583,12 @@ export default function PharmacyV2() {
                 type="button"
                 className="ph2-btn ph2-btn--primary ph2-btn--lg ph2-btn--block"
                 style={{ marginTop: 12 }}
-                disabled={placing || onlineAvailable === false || deliveryLoading || rxPending || overStock || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
+                disabled={placing || onlineAvailable === false || deliveryLoading || rxPending || overStock || !!delivery?.closed_reason || (fulfilment === 'DELIVERY' && (!deliveryText || !validPin(deliveryPin) || !delivery?.available || belowMinimum))}
                 onClick={() => void placeOrder()}
               >
                 {placing ? 'Placing order...' : quoteExpiredNow ? <>Quote expired</> : rxPending ? <>Awaiting pharmacist quote</> : <>Place order · {money(estimatedTotal)} <ArrowRight /></>}
               </button>
+              {delivery?.closed_reason && <p className="ph2-error" role="status" style={{ marginTop: 8 }}>{delivery.closed_reason}</p>}
               {overStock && !rxPending && <p className="ph2-muted" style={{ marginTop: 8 }}>Some items are not in stock at this pharmacy in that quantity. Fix the items marked above to place the order.</p>}
               {rxPending && (
                 <p className="ph2-muted" style={{ marginTop: 8 }}>{quoteExpiredNow ? 'This quote has expired. Cancel the request above and send it again to get a fresh quote.' : activeRequest ? 'You can place the order once the pharmacist\'s quote is ready.' : 'Send your prescription to the pharmacist above. You can place the order once the quote is ready.'}</p>

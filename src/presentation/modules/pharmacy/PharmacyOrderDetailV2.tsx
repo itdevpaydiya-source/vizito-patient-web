@@ -65,7 +65,7 @@ const statusExplanation = (order: PatientOrderV2): string => {
       : 'Your order is waiting for the online payment to be completed.';
     case 'AWAITING_PAYMENT': return 'Complete the payment to let the pharmacy start preparing your medicines.';
     case 'PAID': return 'We have your payment. The pharmacy has 30 minutes to accept the order; if it doesn\'t, the order is cancelled and refunded in full.';
-    case 'PROCESSING': return 'Your medicines are being packed and checked by the pharmacist.';
+    case 'PROCESSING': return 'Your order is confirmed. The pharmacist is packing and checking your medicines.';
     case 'READY_FOR_PICKUP': return 'Your medicines are packed and waiting at the pharmacy counter.';
     case 'OUT_FOR_DELIVERY': return order.delivery_person_name
       ? `Your medicines are on the way with ${order.delivery_person_name}. Share the delivery code only when you receive the order.`
