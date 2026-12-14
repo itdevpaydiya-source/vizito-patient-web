@@ -199,6 +199,8 @@ export default function PrescriptionRequestsScreen() {
             {orderPagination.visibleItems.map((o) => {
               const ended = orderEndedBy(o);
               const meta = ended === 'pharmacy' ? { label: 'Declined by pharmacy', className: 'bg-rose-50 text-rose-600' }
+                : ended === 'cant-fulfil' ? { label: "Pharmacy couldn't fulfil", className: 'bg-rose-50 text-rose-600' }
+                : ended === 'unpaid' ? { label: 'Payment not completed', className: 'bg-slate-100 text-slate-600' }
                 : ended === 'no-answer' ? { label: "Pharmacy didn't respond", className: 'bg-rose-50 text-rose-600' }
                 : orderStatusMeta[o.status] || { label: o.status, className: 'bg-slate-100 text-slate-600' };
               const [firstItem, ...restItems] = o.items || [];

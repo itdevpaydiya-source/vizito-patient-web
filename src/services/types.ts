@@ -185,8 +185,14 @@ export interface PatientOrder {
   // own id when they cancelled, anyone else = the pharmacy declined.
   cancelled_at?: string | null;
   cancelled_by?: string | null;
+  /** Set when a paid order was closed by the pharmacy as "Can't fulfil" (Out of stock, Damaged, Expired, Other). */
+  cant_fulfil_reason?: string | null;
   cancellation_reason?: string | null;
 }
 
-export const orderEndedBy = (o: PatientOrder): 'pharmacy' | 'no-answer' | 'you' | null =>
-  o.status !== 'CANCELLED' ? null : o.cancelled_by === 'SYSTEM' ? 'no-answer' : o.cancelled_by && o.cancelled_by !== o.patient_id ? 'pharmacy' : 'you';
+export const orderEndedBy = (o: PatientOrder): 'pharmacy' | 'cant-fulfil' | 'unpaid' | 'no-answer' | 'you' | null =>
+  o.status !== 'CANCELLED' ? null
+    : o.cancelled_by === 'SYSTEM_PAYMENT_EXPIRED' ? 'unpaid'
+    : o.cant_fulfil_reason ? 'cant-fulfil'
+    : o.cancelled_by === 'SYSTEM' ? 'no-answer'
+    : o.cancelled_by && o.cancelled_by !== o.patient_id ? 'pharmacy' : 'you';

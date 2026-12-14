@@ -64,7 +64,7 @@ const statusExplanation = (order: PatientOrderV2): string => {
       ? 'The pharmacy is confirming your order. Nothing is payable until you receive it.'
       : 'Your order is waiting for the online payment to be completed.';
     case 'AWAITING_PAYMENT': return 'Complete the payment to let the pharmacy start preparing your medicines.';
-    case 'PAID': return 'We have your payment. The pharmacy has 30 minutes to accept the order; if it doesn\'t, the order is cancelled and refunded in full.';
+    case 'PAID': return 'We have your payment. Your order is confirmed and the pharmacy will start packing it.';
     case 'PROCESSING': return 'Your order is confirmed. The pharmacist is packing and checking your medicines.';
     case 'READY_FOR_PICKUP': return 'Your medicines are packed and waiting at the pharmacy counter.';
     case 'OUT_FOR_DELIVERY': return order.delivery_person_name
@@ -73,6 +73,10 @@ const statusExplanation = (order: PatientOrderV2): string => {
     case 'COMPLETED': return delivery ? 'This order was delivered to you.' : 'This order was collected from the pharmacy.';
     case 'CANCELLED': return order.refused
       ? 'You refused this delivery. The medicines went back to the pharmacy. The delivery fee and the platform fee are not refunded.'
+      : order.cancelled_by === 'SYSTEM_PAYMENT_EXPIRED'
+      ? 'The payment was not completed within 15 minutes, so this order was cancelled and the medicines were released. Nothing was charged.'
+      : (order as any).cant_fulfil_reason
+      ? `The pharmacy couldn't fulfil this order (${(order as any).cant_fulfil_reason}). Your full payment, including the delivery and platform fees, goes back to your Vizito wallet.`
       : order.cancelled_by === 'SYSTEM'
       ? 'The pharmacy did not respond in time, so this order was cancelled.'
       : order.cancelled_by && order.cancelled_by !== order.patient_id
@@ -503,7 +507,9 @@ export default function PharmacyOrderDetailV2() {
               <div className="ph2-card-head"><div><h2>Cancellation</h2></div></div>
               <p className="ph2-muted">{statusExplanation(order)}</p>
               {order.cancel_refund_note && order.payment_status === 'PAID' && <p className="ph2-warn" style={{ marginTop: 8 }}>{order.cancel_refund_note}</p>}
-              {order.cancellation_reason && <p className="ph2-muted" style={{ marginTop: 8 }}>Reason: {order.cancellation_reason}</p>}
+              {/* Not repeated when the explanation above already says it (unpaid expiry, a plain "Can't fulfil" reason). */}
+              {order.cancellation_reason && order.cancelled_by !== 'SYSTEM_PAYMENT_EXPIRED' && order.cancellation_reason !== (order as any).cant_fulfil_reason
+                && <p className="ph2-muted" style={{ marginTop: 8 }}>Reason: {order.cancellation_reason}</p>}
             </section>
           )}
         </div>

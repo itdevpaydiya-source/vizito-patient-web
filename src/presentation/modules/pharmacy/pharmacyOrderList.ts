@@ -19,11 +19,13 @@ export function paymentSummary(o:PatientOrder) {
 export function orderListStatus(o:PatientOrder) {
  const ended=orderEndedBy(o);
  if(ended==='pharmacy')return 'Declined by pharmacy';
+ if(ended==='cant-fulfil')return "Pharmacy couldn't fulfil";
+ if(ended==='unpaid')return 'Payment not completed';
  if(ended==='no-answer')return "Pharmacy didn't respond";
  if(o.status==='CANCELLED')return 'Cancelled';
  if(o.status==='FULFILLMENT_FAILED')return 'Could not be fulfilled';
  if(canPayOrder(o))return o.payment_status==='FAILED' ? 'Payment unsuccessful' : 'Payment pending';
- return ({CREATED:'Awaiting pharmacy confirmation',AWAITING_PAYMENT:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PAID:o.payment_status==='PAID'?'Awaiting pharmacy confirmation':'Payment pending',PROCESSING:'Confirmed · being packed',READY_FOR_PICKUP:'Ready for pickup',OUT_FOR_DELIVERY:(o as PatientOrder & { delivery_person_name?: string | null }).delivery_person_name?'Out for delivery':'Packed, delivery being arranged',COMPLETED:'Completed'}[o.status] || o.status);
+ return ({CREATED:'Awaiting pharmacy confirmation',AWAITING_PAYMENT:o.payment_status==='PAID'?'Paid · order confirmed':'Payment pending',PAID:o.payment_status==='PAID'?'Paid · order confirmed':'Payment pending',PROCESSING:'Confirmed · being packed',READY_FOR_PICKUP:'Ready for pickup',OUT_FOR_DELIVERY:(o as PatientOrder & { delivery_person_name?: string | null }).delivery_person_name?'Out for delivery':'Packed, delivery being arranged',COMPLETED:'Completed'}[o.status] || o.status);
 }
 export function inDateRange(value:string,range:string,from='',to='',now=new Date()) {
  const date=new Date(value);if(range==='all')return true;

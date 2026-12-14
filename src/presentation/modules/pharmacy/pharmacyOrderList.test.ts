@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 import {EmptyState} from './PharmacyOrdersScreen';

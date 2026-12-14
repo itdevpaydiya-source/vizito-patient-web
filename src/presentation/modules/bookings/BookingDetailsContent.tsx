@@ -39,7 +39,13 @@ export function paymentOf(b: Booking) {
     return { paid: false, text: 'To be paid after visit' };
   }
   if (!b.pharmacy && !b.rental && !b.labOrder && !b.homeCare) {
-    return b.provider?.payment ? { paid: true, text: `Paid (${money(b.provider.payment.amount)})` } : { paid: false, text: 'To be paid at clinic' };
+    // Wallet-paid visits have no gateway payment record: read the booking's own payment status too.
+    const s = String(b.provider?.payment_status || b.paymentStatus || '').toUpperCase();
+    const total = money(b.provider?.payment?.amount ?? b.provider?.total_amount ?? b.totalAmount);
+    if (s === 'REFUNDED') return { paid: false, text: total ? `Refunded to your Vizito wallet (${total})` : 'Refunded to your Vizito wallet' };
+    if (b.provider?.payment || s === 'PAID') return { paid: true, text: total ? `Paid (${total})` : 'Paid' };
+    if (b.section === 'cancelled') return { paid: false, text: 'Nothing to pay (cancelled)' };
+    return { paid: false, text: 'To be paid at clinic' };
   }
   const status = b.pharmacy?.payment_status || b.rental?.delivery_address?.settlement?.payment_status || b.rental?.payment_status || b.rental?.delivery_address?.payment_status || b.provider?.payment_status || b.lab?.payment_status || b.care?.payment_status || b.paymentStatus;
   const amount = b.pharmacy?.total_amount ?? b.rental?.total_amount ?? b.provider?.total_amount ?? b.lab?.total_amount ?? b.care?.total_amount ?? b.totalAmount;

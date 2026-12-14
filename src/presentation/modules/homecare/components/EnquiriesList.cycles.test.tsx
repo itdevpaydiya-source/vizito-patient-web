@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { HcEnquiry, HcQuote } from '../../../../services/homecareHelper';
+import { MemoryRouter } from 'react-router-dom';
 import QuoteReviewModal from './QuoteReviewModal';
 import EnquiryTrackerModal from './EnquiryTrackerModal';
 
@@ -72,7 +73,8 @@ const enquiry: HcEnquiry = {
 describe('Long-term patient quotes & coverage UI', () => {
   it('labels next-cycle QuoteReviewModal with Cycle 2 of 3 and Days 15–28', () => {
     const html = renderToStaticMarkup(
-      <QuoteReviewModal isOpen quote={cycle2Quote} onClose={() => undefined} onAccepted={() => undefined} onDeclined={() => undefined} />,
+      // The modal links to the wallet, so it renders inside a router like in the app.
+      <MemoryRouter><QuoteReviewModal isOpen quote={cycle2Quote} onClose={() => undefined} onAccepted={() => undefined} onDeclined={() => undefined} /></MemoryRouter>,
     );
     expect(html).toContain('Cycle 2 of 3');
     expect(html).toContain('Days 15–28');
