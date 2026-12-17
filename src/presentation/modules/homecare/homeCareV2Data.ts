@@ -190,6 +190,9 @@ export function dayChips(count = 7): DayChip[] {
   });
 }
 
+/** Bookings open this many days ahead (the server enforces the same limit). */
+export const BOOK_AHEAD_DAYS = 60;
+
 export interface SlotGroup { label: string; slots: string[] }
 
 /** Real start times inside the agency's working hours, respecting the service's earliest start and a
@@ -207,11 +210,12 @@ export function slotGroups(service: HcService, date: string): SlotGroup[] {
     raw = (service.shift_hours || 12) >= 24 ? ['08:00'] : ['08:00', '20:00'];
   } else {
     const close = toMin(service.agency.day_close || '22:00');
-    for (let m = toMin(service.agency.day_open || '06:00'); m + duration <= close; m += 60) raw.push(hm(m));
+    // Starts are on the hour or half hour, the same steps the server accepts.
+    for (let m = Math.ceil(toMin(service.agency.day_open || '06:00') / 30) * 30; m + duration <= close; m += 30) raw.push(hm(m));
   }
   const out = raw.filter(t => {
     const at = new Date(`${date}T${t}:00+05:30`).getTime();
-    if (at < lead) return false;
+    if (at < lead || at > Date.now() + BOOK_AHEAD_DAYS * 86400000) return false;
     if (earliest && date === earliest.date && t < earliest.time) return false;
     return true;
   });

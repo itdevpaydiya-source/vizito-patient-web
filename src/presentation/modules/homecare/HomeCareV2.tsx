@@ -12,6 +12,7 @@ import { usePlatformFeeQuote } from '../../../services/walletPolicy';
 import {
   hcBookApi, hcCancelApi, hcCatalogueApi, hcCoverageApi, hcMineApi, hcOrderApi, hcRescheduleApi, TAB_OF,
   type HcCategory, type HcCoverage, type HcEnquiry, type HcOrder, type HcPayment, type HcReferral, type HcService, hcRateApi,
+  hcClosedDaysApi,
   hcUnstaffedTimesApi,
 } from '../../../services/homecareHelper';
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
@@ -25,10 +26,11 @@ import { recordsApi, type DocumentRecord } from '../records/recordsApi';
 import LocationBar from '../../components/location/LocationBar';
 import HomePinField from '../../components/location/HomePinField';
 import BookingDialog from '../bookings/BookingDialog';
+import { HcCalendar, monthOf, weekdayOf } from './components/HcCalendar';
 import LongTermEnquiryModal from './components/LongTermEnquiryModal';
 import { CareActionsChip } from './HomeCareCare';
 import {
-  addOrderToCalendar, agenciesForPackage, agencyCountOfPackage, buildPackages, dateLong, dateTiny, dayChips,
+  BOOK_AHEAD_DAYS, addOrderToCalendar, agenciesForPackage, agencyCountOfPackage, buildPackages, dateLong, dateTiny, dayChips,
   durationText, earliestDate, earliestKeyOf, endTime, fullAddress, initialsOf, isoAdd, isoFrom, money, monthYear,
   otherAgenciesForCategory, packageKeyOf, perLabel, personYears, professionalRole, resolveExplicitSelection,
   slotGroups, statusText, time12, VISIT_STATUS_LABEL,
@@ -1177,7 +1179,20 @@ export function SchedulePage({
   const [addressSheet, setAddressSheet] = useState(false);
   const [addressError, setAddressError] = useState('');
   const alertRef = useRef<HTMLDivElement>(null);
-  const days = dayChips(8);
+  const days = dayChips(7);
+  const lastDate = isoAdd(BOOK_AHEAD_DAYS);
+  const [moreDates, setMoreDates] = useState(false);
+  const laterDate = draft.date > days[days.length - 1].iso ? draft.date : '';
+  // Days nobody works (weekly off, leave, time off) are greyed out instead of failing after a tap.
+  const [closed, setClosed] = useState<string[]>([]);
+  const pin = draft.address.pincode;
+  useEffect(() => {
+    setClosed([]);
+    if (!PIN_RE.test(pin)) return;
+    let live = true;
+    hcClosedDaysApi(service.id, pin).then(d => { if (live) setClosed(d); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [service.id, pin]);
   const minDate = earliestDate(service);
   const rawGroups = slotGroups(service, draft.date);
   const rawKey = rawGroups.flatMap(g => g.slots).join(',');
@@ -1214,6 +1229,13 @@ export function SchedulePage({
       setDraft(cur => ({ ...cur, date: minDate, time: '' }));
     }
   }, [minDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The day we chose for the patient is a day off: open on the next working day instead.
+  useEffect(() => {
+    if (datePicked.current || !closed.includes(draft.date)) return;
+    for (let d = draft.date; d <= lastDate; d = isoFrom(d, 1)) {
+      if (!closed.includes(d)) { setDraft(cur => ({ ...cur, date: d, time: '' })); return; }
+    }
+  }, [closed, draft.date]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickDate = (date: string) => { datePicked.current = true; setDraft(cur => ({ ...cur, date, time: '' })); setError(''); onClearSlotNotice?.(); };
   const setSessions = (n: number) => setDraft(cur => ({ ...cur, sessions: Math.max(1, Math.min(30, n)) }));
@@ -1384,11 +1406,15 @@ export function SchedulePage({
                 <div className="hc2-field-label">Date</div>
                 <div className="hc2-days" role="group" aria-label="Start date">
                   {days.map(d => (
-                    <button key={d.iso} type="button" disabled={d.iso < minDate} aria-pressed={draft.date === d.iso} className={draft.date === d.iso ? 'is-active' : ''} onClick={() => pickDate(d.iso)}>
-                      <span>{d.week}</span><b>{d.day}</b><small>{d.month}</small>
+                    <button key={d.iso} type="button" disabled={d.iso < minDate || closed.includes(d.iso)} title={closed.includes(d.iso) ? 'Not working this day' : undefined} aria-pressed={draft.date === d.iso} className={draft.date === d.iso ? 'is-active' : ''} onClick={() => pickDate(d.iso)}>
+                      <span>{d.week}</span><b>{d.day}</b><small>{closed.includes(d.iso) ? 'Closed' : d.month}</small>
                     </button>
                   ))}
+                  <button type="button" className={laterDate ? 'is-active' : ''} aria-haspopup="dialog" aria-label={laterDate ? `${dateLong(laterDate)} chosen. Choose another date` : 'More dates'} onClick={() => setMoreDates(true)}>
+                    {laterDate ? <><span>{weekdayOf(laterDate)}</span><b>{laterDate.slice(8)}</b><small>{monthOf(laterDate)} · Change</small></> : <><CalendarDays className="hc2-days-more" /><small>More dates</small></>}
+                  </button>
                 </div>
+                {moreDates && <HcCalendar value={draft.date} min={minDate} max={lastDate} closed={closed} onClose={() => setMoreDates(false)} onPick={d => { setMoreDates(false); pickDate(d); }} />}
 
                 <div className="hc2-field-label">Available time slots</div>
                 {groups.length ? (
@@ -1403,6 +1429,7 @@ export function SchedulePage({
                     ))}
                   </Tabs>
                 ) : <p className="hc2-warn">{hiddenCount ? `${service.agency.name} has no one free on this date${draft.sessions > 1 ? ` for all ${draft.sessions} ${unit}s` : ''}. Choose another date${draft.sessions > 1 ? ` or fewer ${unit}s` : ''}.` : 'No times left on this date. Choose another date.'}</p>}
+                {draft.date === isoAdd(0) && service.kind === 'VISIT' && <p className="hc2-muted">{allSlots.length ? `Book at least 2 hours ahead. Earliest today: ${time12(allSlots[0])}.` : 'Visits need at least 2 hours’ notice, so today is full.'}</p>}
                 {groups.length > 0 && hiddenCount > 0 && <p className="hc2-muted">{hiddenCount} time{hiddenCount === 1 ? '' : 's'} hidden: no professional free{draft.sessions > 1 ? ` for every ${unit}` : ''}.</p>}
               </AccordionContent>
             </AccordionItem>

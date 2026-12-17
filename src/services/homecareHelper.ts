@@ -59,6 +59,11 @@ export const hcCatalogueApi = async (pincode: string, category?: HcCategory, lat
 export interface HcCoverage { id: string; name: string; pincodes: string[]; categories: HcCategory[] }
 export const hcCoverageApi = async (agencyId: string): Promise<HcCoverage> => (await apiClient.get(`/home-care/agencies/${encodeURIComponent(agencyId)}/coverage`)).data;
 /** Start times nobody at the agency can cover for every session (time -> reason). */
+/** Days (next 60) nobody works for this service: greyed out in the date picker. */
+export const hcClosedDaysApi = async (serviceId: string, pincode: string): Promise<string[]> => {
+  const r = await apiClient.get(`/home-care/services/${serviceId}/closed-days`, { params: { pincode } });
+  return Array.isArray(r.data?.closed) ? r.data.closed : [];
+};
 export const hcUnstaffedTimesApi = async (serviceId: string, p: { pincode: string; date: string; times: string[]; sessions: number }): Promise<Record<string, string>> =>
   (await apiClient.get(`/home-care/services/${serviceId}/unstaffed-times`, { params: { pincode: p.pincode, date: p.date, times: p.times.join(','), sessions: p.sessions } })).data?.blocked || {};
 export const hcBookApi = async (body: any): Promise<HcOrder> => (await apiClient.post('/home-care/orders', body)).data;

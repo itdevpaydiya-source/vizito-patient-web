@@ -324,6 +324,17 @@
 .hc2-days span { color: #64748b; font-size: 9px; font-weight: 700; }
 .hc2-days b { color: var(--hc-ink); font-size: 15px; line-height: 1.15; }
 .hc2-days small { color: #94a3b8; font-size: 8.5px; }
+.hc2-days .hc2-days-more { width: 18px; height: 18px; margin: 4px 0 3px; color: var(--hc-deep); }
+.hc2-cal-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 10px; color: var(--hc-ink); }
+.hc2-cal-head button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--hc-line); border-radius: 8px; background: #fff; }
+.hc2-cal-head svg { width: 18px; height: 18px; }
+.hc2-cal-head button:disabled { opacity: .35; }
+.hc2-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.hc2-cal-grid span { color: #64748b; font-size: 12px; font-weight: 600; padding: 4px 0; }
+.hc2-cal-grid button { min-height: 44px; border: 1px solid transparent; border-radius: 8px; background: #fff; color: var(--hc-ink); font-size: 15px; font-weight: 600; }
+.hc2-cal-grid button:hover:not(:disabled) { border-color: var(--hc-deep); background: #eff8f4; }
+.hc2-cal-grid button.is-active { background: var(--hc-deep); color: #fff; }
+.hc2-cal-grid button:disabled { background: #f8faf9; color: #a3b1c2; font-weight: 500; cursor: not-allowed; }
 
 .hc2-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .hc2-times > div { border: 1px solid #edf2f0; border-radius: 9px; padding: 9px; }
