@@ -44,8 +44,10 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const usable=(a:PatientAddress)=>byRadius?!!a.pin:covered.has(a.pincode||'');
 
  // ── Step 1: dates (14 days, free times per day) ──
- const [days,setDays]=useState<{date:string;times:string[]|null}[]>(()=>Array.from({length:7},(_,i)=>({date:istDay(i),times:null})));
- const [date,setDate]=useState(offer.next_slot?.date||istDay(0)),[time,setTime]=useState(params.get('hv_time')||''),[daysErr,setDaysErr]=useState('');
+ const requestedDate = params.get('date');
+ const calendarStart = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && requestedDate >= istDay(0) && requestedDate <= istDay(59) ? requestedDate : null;
+ const [days,setDays]=useState<{date:string;times:string[]|null}[]>(()=>Array.from(new Set([...Array.from({length:7},(_,i)=>istDay(i)),...(calendarStart?[calendarStart]:[])])).sort().map(date=>({date,times:null})));
+ const [date,setDate]=useState(calendarStart||offer.next_slot?.date||istDay(0)),[time,setTime]=useState(requestedDate&&!calendarStart?'':params.get('hv_time')||''),[daysErr,setDaysErr]=useState('');
  useEffect(()=>{let alive=true;const todo=days.filter(d=>d.times===null);if(!todo.length)return;
   Promise.all(todo.map(d=>homeVisitOfferApi(doctor.id,d.date).then(o=>({date:d.date,times:o.slots||[]})).catch(()=>null))).then(res=>{if(!alive)return;
    setDaysErr(res.some(r=>r===null)?'Some dates could not be loaded.':'');
@@ -56,7 +58,7 @@ export function DoctorHomeVisit({doctor,offer,pincode,onBack,backLabel='Back to 
  const loadingDays=days.some(d=>d.times===null);
  // If the chosen day has no times once loaded, move to the first day that has.
  // eslint-disable-next-line react-hooks/set-state-in-effect -- move off an empty day once dates load
- useEffect(()=>{if(loadingDays)return;if(day&&day.times&&day.times.length)return;const first=days.find(d=>d.times&&d.times.length);if(first&&first.date!==date){setDate(first.date);setTime('');}},[loadingDays]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{if(loadingDays)return;if(day?.times?.length){setTime(current=>day.times?.includes(current)?current:'');return;}const first=days.find(d=>d.times&&d.times.length);if(first&&first.date!==date){setDate(first.date);setTime('');}},[loadingDays]);// eslint-disable-line react-hooks/exhaustive-deps
  const reloadTimes=()=>setDays(cur=>cur.map(d=>({...d,times:null})));
 
  // ── Step 2: patient + address + reason ──
