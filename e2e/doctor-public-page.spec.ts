@@ -29,7 +29,6 @@ test('unknown doctor slug shows the public unavailable page', async ({ page }) =
 test('approved doctor page renders and shares real profile data at supported widths', async ({ page, context }, info) => {
   test.skip(!slug, 'Set VIZITO_PUBLIC_DOCTOR_SLUG to an approved real test profile');
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(patientOrigin).origin });
-  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }));
   await page.goto(doctorPage());
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Dr\./, { timeout: 30000 });
   for (const width of [390, 768, 1366, 1440]) {
@@ -47,50 +46,47 @@ test('approved doctor page renders and shares real profile data at supported wid
     await readMore.click();
     await expect(page.getByRole('button', { name: 'Read less' })).toHaveAttribute('aria-expanded', 'true');
   }
-  await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(page.getByText('Link copied', { exact: true })).toBeVisible();
-  await page.evaluate(() => Object.defineProperty(navigator, 'share', {
-    configurable: true,
-    value: async ({ url }: ShareData) => { document.body.dataset.sharedUrl = url; },
-  }));
-  await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(page.locator('body')).toHaveAttribute('data-shared-url', doctorPage());
-  await page.getByRole('button', { name: 'Copy link' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(doctorPage());
-  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/?text=' + encodeURIComponent(doctorPage()));
-  await expect(page.getByRole('link', { name: 'Get directions' }).first()).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\//);
+  const more = page.getByRole('button', { name: 'Show more reviews' });
+  if (await more.isVisible()) {
+    const response = page.waitForResponse(r => r.url().includes('/reviews?offset='));
+    await more.click();
+    expect((await response).ok()).toBe(true);
+  }
+  await expect(page.getByRole('link', { name: 'Directions' }).first()).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\//);
   const clinicPhone = page.getByRole('link', { name: 'Call clinic' }).first();
   if (await clinicPhone.isVisible()) await expect(clinicPhone).toHaveAttribute('href', /^tel:\+?\d+/);
   await expect(page.locator('iframe')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const share = page.getByRole('dialog', { name: 'Share this doctor' });
+  await share.getByRole('button', { name: 'Copy link' }).click();
+  await expect(share.getByText('Link copied')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(doctorPage());
+  expect(decodeURIComponent(await share.getByRole('link', { name: 'WhatsApp' }).getAttribute('href') ?? '')).toContain(doctorPage());
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download QR' }).click();
+  await share.getByRole('button', { name: 'Download QR' }).click();
   expect((await downloading).suggestedFilename()).toMatch(/\.png$/);
-  const seeAll = page.getByRole('button', { name: 'See all reviews' });
-  if (await seeAll.isVisible()) {
-    const response = page.waitForResponse(r => r.url().includes('/reviews?offset='));
-    await seeAll.click();
-    expect((await response).ok()).toBe(true);
-  }
+  await page.keyboard.press('Escape');
+  // A closed window must leave the page, not stay there unseen and still take focus.
+  await expect(share).toBeHidden();
 });
 
 test('logged-out booking keeps the selected slot in the sign-in destination', async ({ page }) => {
   test.skip(!slug, 'Set VIZITO_PUBLIC_DOCTOR_SLUG to an approved profile with an available slot');
   await page.goto(doctorPage());
-  await page.getByRole('button', { name: /^Next available/ }).click();
-  const book = page.getByRole('link', { name: 'Book appointment' });
-  const destination = await book.getAttribute('href');
+  // The button always names the day and time it books.
+  await page.getByRole('button', { name: /^(Book|Request) .+ at \d{1,2}:\d{2} (AM|PM)$/ }).click();
+  await expect(page).toHaveURL(/\/auth\/login\?next=/);
+  const destination = new URL(page.url()).searchParams.get('next');
   expect(destination).toMatch(/date=\d{4}-\d{2}-\d{2}/);
   expect(destination).toMatch(/(?:slot=\d+|hv_time=)/);
-  await book.click();
-  await expect(page).toHaveURL(/\/auth\/login\?next=/);
-  expect(new URL(page.url()).searchParams.get('next')).toBe(destination);
 });
 
 test('doctor with no reviews or experience omits zero values', async ({ page }) => {
   test.skip(!emptySlug, 'Set VIZITO_PUBLIC_DOCTOR_WITHOUT_REVIEWS to an approved profile with no reviews or experience');
   await page.goto(new URL('/doctor/' + encodeURIComponent(emptySlug!), patientOrigin).href);
-  await expect(page.getByText('New on Vizito')).toBeVisible();
-  await expect(page.getByText(/0 years experience|0\.0/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Dr\./, { timeout: 30000 });
+  await expect(page.getByRole('heading', { name: 'Patient reviews' })).toHaveCount(0);
+  await expect(page.getByText(/^0 years$|0\.0/)).toHaveCount(0);
 });
 
 test('doctor updates public history and patient books a preselected slot', async ({ page, browser }) => {
@@ -130,13 +126,10 @@ test('doctor updates public history and patient books a preselected slot', async
   await page.goto(doctorPage());
   await expect(page.getByText(history.education.degree, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(history.experience.role, { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Next available', exact: false }).click();
-  const book = page.getByRole('link', { name: 'Book appointment' });
-  const bookingHref = await book.getAttribute('href');
-  expect(bookingHref).toMatch(/slot=\d+/);
-  await book.click();
+  await page.getByRole('button', { name: /^Book .+ at \d{1,2}:\d{2} (AM|PM)$/ }).click();
   await expect(page).toHaveURL(/\/auth\/login\?next=/);
-  expect(new URL(page.url()).searchParams.get('next')).toBe(bookingHref);
+  const bookingHref = new URL(page.url()).searchParams.get('next');
+  expect(bookingHref).toMatch(/slot=\d+/);
   await page.getByPlaceholder('Enter 10-digit mobile or email').fill('9391475907');
   await page.getByPlaceholder('Enter your password').fill(patientPassword!);
   await page.getByRole('button', { name: /sign in|log in/i }).last().click();

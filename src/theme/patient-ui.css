@@ -649,6 +649,11 @@ dialog.bk-dialog {
   overscroll-behavior: contain;
 }
 
+/* The sheet is a flex box, which would keep a closed one on the page: invisible, but still taking focus and clicks. */
+dialog.vz-dialog:not([open]) {
+  display: none;
+}
+
 dialog.vz-dialog::backdrop,
 dialog.bk-dialog::backdrop {
   background: rgba(15, 23, 42, 0.45);
