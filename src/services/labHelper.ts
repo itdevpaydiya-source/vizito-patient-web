@@ -122,7 +122,13 @@ export const openSharedLabReportPdf = async (token: string) => {
 
 // ── Home Care H1: doctor home visits ──
 export interface HomeVisitArea { name: string; pincode: string }
-export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes?: string[]; nearest_area?: { name: string; pincode: string }; areas?: HomeVisitArea[]; distance_km?: number | null; radius_km?: number | null; slots?: string[]; next_slot?: { date: string; time: string; count: number } | null }
+export interface HomeVisitDoctor { doctor_partner_id: string; name: string; qualification: string | null; specialization: string | null; experience: number | null; fee: number; visit_minutes: number; pincodes?: string[]; nearest_area?: { name: string; pincode: string }; areas?: HomeVisitArea[]; distance_km?: number | null; radius_km?: number | null; slots?: string[]; slot_minutes?: Record<string, number>; visit_lengths?: number[]; next_slot?: { date: string; time: string; count: number } | null }
+/** "60 min", or "30 to 60 min" when the doctor's visits are longer on some days than on others. */
+export const homeVisitLength = (d: Pick<HomeVisitDoctor, 'visit_minutes' | 'visit_lengths'>): string => {
+  const all = d.visit_lengths?.length ? d.visit_lengths : [d.visit_minutes];
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return least === most ? `${least} min` : `${least} to ${most} min`;
+};
 /** "Kondapur · 500084" when the doctor named the area, else just the PIN code. */
 export const homeVisitAreaLabels = (d: Pick<HomeVisitDoctor, 'pincodes' | 'areas'>): string[] =>
   d.areas?.length ? d.areas.map(a => (a.name?.trim() ? `${a.name.trim()} · ${a.pincode}` : a.pincode)) : d.pincodes || [];

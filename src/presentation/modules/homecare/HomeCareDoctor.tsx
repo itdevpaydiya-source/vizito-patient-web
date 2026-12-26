@@ -13,7 +13,7 @@ import HomePinField from '../../components/location/HomePinField';
 import CancellationRefundPolicy from '../../components/CancellationRefundPolicy';
 import { paidLabel, TestPaymentNote } from '../../../config/payments';
 import {
-  bookHomeVisitApi, cancelHomeVisitApi, checkHomeVisitApi, homeVisitDoctorsApi, homeVisitOfferApi, labError, myHomeVisitsApi, rupees,
+  bookHomeVisitApi, cancelHomeVisitApi, checkHomeVisitApi, homeVisitDoctorsApi, homeVisitLength, homeVisitOfferApi, labError, myHomeVisitsApi, rupees,
   type HomeVisitDoctor, type MyHomeVisit,
 } from '../../../services/labHelper';
 import { getAddressesApi, type PatientAddress } from '../../../services/patientHelper';
@@ -73,6 +73,8 @@ export default function HomeCareDoctor() {
   const days = dayChips(8); // today + 7 days; the backend only offers times that are still bookable today
   const [date, setDate] = useState(days[0].iso);
   const [slots, setSlots] = useState<string[] | null>(null);
+  /** The visit length of each time. A doctor's visits can be longer on some days. */
+  const [minutesAt, setMinutesAt] = useState<Record<string, number>>({});
   const [time, setTime] = useState('');
   const [addr, setAddr] = useState({ line: '', area: '', landmark: '', city: '' });
   const [visitPin, setVisitPin] = useState<LatLng | null>(null);
@@ -183,6 +185,7 @@ export default function HomeCareDoctor() {
       .then((o) => {
         if (!alive) return;
         const free = o.slots || [];
+        setMinutesAt(o.slot_minutes || {});
         const next = nextDayToTry(dayChips(8).map((x) => x.iso), date, free.length, autoDate.current);
         if (next) { setDate(next); return; }
         // No free time on any day shown: go back to the opening day and show the empty message.
@@ -277,6 +280,7 @@ export default function HomeCareDoctor() {
 
   const addressText = [addr.line, addr.area, addr.city, pincode].map((s) => s.trim()).filter((s, i, a) => s && a.findIndex((x) => x.toLowerCase() === s.toLowerCase()) === i).join(', ');
   const member = family.find((f) => String(f.memberUserId) === familyMemberId);
+  const lengthText = (d: HomeVisitDoctor) => (time && minutesAt[time] ? `${minutesAt[time]} min` : homeVisitLength(d));
   const groups = (slots || []).reduce<{ label: string; slots: string[] }[]>((acc, t) => {
     const label = partOfDay(t);
     const g = acc.find((x) => x.label === label);
@@ -353,7 +357,7 @@ export default function HomeCareDoctor() {
                     <dl className="hcd-facts">
                       {kmAway(d.distance_km) && <div><dt>Distance</dt><dd className="hcd-dist"><Navigation aria-hidden="true" />{kmAway(d.distance_km)}</dd></div>}
                       {d.experience ? <div><dt>Experience</dt><dd>{d.experience} yrs</dd></div> : null}
-                      <div><dt>Visit length</dt><dd>About {d.visit_minutes} min</dd></div>
+                      <div><dt>Visit length</dt><dd>About {homeVisitLength(d)}</dd></div>
                     </dl>
                     <div className="hcd-card-foot">
                       <div><b>{rupees(d.fee)}</b><small>per home visit</small></div>
@@ -496,7 +500,7 @@ export default function HomeCareDoctor() {
               <section className="hc2-card hc2-rlist" aria-label="Booking summary">
                 {[
                   { key: 'Patient', icon: User, body: <><b>{member ? member.name : 'Yourself'}</b>{member && <small>{member.relationship}</small>}</> },
-                  { key: 'Doctor', icon: Stethoscope, body: <><b>{doc.name}</b><small>{[doc.specialization || doc.qualification, `about ${doc.visit_minutes} min`].filter(Boolean).join(' · ')}</small></>, edit: 'doctor' as Step },
+                  { key: 'Doctor', icon: Stethoscope, body: <><b>{doc.name}</b><small>{[doc.specialization || doc.qualification, `about ${lengthText(doc)}`].filter(Boolean).join(' · ')}</small></>, edit: 'doctor' as Step },
                   { key: 'Schedule', icon: CalendarDays, body: <><b>{dateLong(date)}</b><small>{time12(time)}</small></> },
                   { key: 'Visit address', icon: Home, body: <><b>{addressText}</b>{addr.landmark.trim() && <small>{addr.landmark.trim()}</small>}</> },
                   { key: 'Reason', icon: FileText, body: <p className="hc2-review-needs">{reason.trim()}</p> },
@@ -522,7 +526,7 @@ export default function HomeCareDoctor() {
             <div className="hc2-sum-title"><small>Doctor</small><button type="button" className="hc2-text-link" onClick={() => go('doctor')}>Change</button></div>
             <div className="hc2-sum-pkg">
               <span className="hc2-package-icon"><Stethoscope /></span>
-              <div><b>{doc.name}</b><span>{doc.specialization || doc.qualification || 'Home visit'}</span><small>Visit about {doc.visit_minutes} min</small></div>
+              <div><b>{doc.name}</b><span>{doc.specialization || doc.qualification || 'Home visit'}</span><small>Visit about {lengthText(doc)}</small></div>
               <div className="hc2-sum-price"><b>{rupees(doc.fee)}</b><small>per visit</small></div>
             </div>
           </div>
